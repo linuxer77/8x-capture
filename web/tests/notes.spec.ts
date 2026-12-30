@@ -10,7 +10,7 @@ import { shareRecording, signUp } from "./tools/share";
  * addresses, so nothing real is asked and nothing is spent.
  */
 const PORT = 8090;
-const asked: { sound: Buffer[]; plan: string[] } = { sound: [], plan: [] };
+const asked: { sound: Buffer[]; plan: string[]; questions: string[] } = { sound: [], plan: [], questions: [] };
 let server: Server;
 
 const plan = {
@@ -48,9 +48,11 @@ test.beforeAll(async ({}, info) => {
       const alternatives = [{ paragraphs: { paragraphs: [{ sentences }] } }];
       response.end(JSON.stringify({ results: { channels: [{ alternatives }] } }));
     } else {
-      asked.plan.push(body.toString());
+      const question = JSON.parse(body.toString()).response_format.json_schema.name === "answer";
+      asked[question ? "questions" : "plan"].push(body.toString());
       const usage = { prompt_tokens: 10, completion_tokens: 10 };
-      const message = { role: "assistant", content: JSON.stringify(plan) };
+      const reply = question ? { answer: "The total of an empty cart.", evidence: ["s2"] } : plan;
+      const message = { role: "assistant", content: JSON.stringify(reply) };
       const choices = [{ finish_reason: "stop", message }];
       response.end(JSON.stringify({ model: "deepseek-v4.1-flash-1214", choices, usage }));
     }
@@ -192,4 +194,82 @@ test("a video without speech sends nothing", async ({ page }) => {
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByText("No speech found in this video.")).toBeVisible({ timeout: 20_000 });
   expect(asked.sound).toHaveLength(before);
+});
+
+test("a team watches a private video, asks about it, and lets an agent read it", async ({ page, browser }, info) => {
+  const shot = async (name: string, on = page) =>
+    info.attach(name, { body: await on.screenshot({ fullPage: true }), contentType: "image/png" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  const path = await shareRecording(page, makeVideo(12, 1), 12);
+  await page.getByRole("button", { name: "Make a transcript" }).click();
+  await expect(page.getByRole("button", { name: /It should just say zero/ })).toBeVisible({ timeout: 20_000 });
+
+  // The transcript as Markdown, copied and as a file.
+  await page.getByRole("button", { name: "Copy as Markdown" }).click();
+  await expect.poll(copied).toContain(`- [00:04](${new URL(path, page.url())}?t=4) It should just say zero.`);
+  const saving = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download .md" }).click();
+  expect((await saving).suggestedFilename()).toMatch(/transcript\.md$/);
+
+  await page.getByRole("tab", { name: "Ask" }).click();
+  await page.getByRole("textbox", { name: "Your question" }).fill("What’s wrong?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The total of an empty cart.")).toBeVisible();
+  await page.getByRole("tabpanel", { name: "Ask" }).getByRole("button", { name: "Go to 00:04" }).click();
+  await expect.poll(() => time(page)).toBeCloseTo(4, 1);
+  expect(asked.questions[0]).toContain("What’s wrong?");
+  await shot("ask");
+
+  await page.goto("/workspaces");
+  await shot("no-workspaces");
+  await page.getByRole("textbox", { name: "Name" }).fill("Shop team");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Shop team" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy invite link" }).click();
+  await expect.poll(copied).toContain("/join/");
+  const invite = await copied();
+
+  await page.goto("/library");
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Add to workspace" }).click();
+  await expect(page.getByRole("combobox", { name: "Workspace" })).toContainText("Shop team");
+  await shot("choose");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("In a workspace")).toBeVisible();
+  await page.goto(path);
+  await page.getByRole("combobox", { name: "Who can watch" }).click();
+  await page.getByRole("option", { name: "Only you" }).click();
+
+  // Someone invited, from the link to watching.
+  const other = await (await browser.newContext({ storageState: undefined })).newPage();
+  await other.goto(path);
+  await expect(video(other)).toHaveCount(0);
+  await signUp(other, new URL(invite).pathname);
+  await shot("join", other);
+  await other.getByRole("button", { name: "Join workspace" }).click();
+  await expect(other.getByRole("heading", { name: "Members" })).toBeVisible();
+  await shot("workspace", other);
+  await other.goto(path);
+  await expect(video(other)).toBeVisible();
+
+  // A key an agent can use, until it's removed.
+  await page.goto("/account");
+  await page.getByRole("textbox", { name: /^Name, such as/ }).fill("Laptop");
+  await page.getByRole("button", { name: "Create key" }).click();
+  await page.getByRole("button", { name: "Copy key only" }).click();
+  await expect.poll(copied).toMatch(/^cap_/);
+  await shot("account");
+  const read = async (key: string) =>
+    page.request.post("/api/v1/mcp", {
+      headers: { authorization: `Bearer ${key}` },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_transcript", arguments: { video: path } } },
+    });
+  const key = await copied();
+  expect(await (await read(key)).text()).toContain("It should just say zero.");
+  await page.getByRole("button", { name: "Remove Laptop" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("Never used")).toHaveCount(0);
+  await expect.poll(async () => (await read(key)).status()).toBe(401);
+  await other.context().close();
 });

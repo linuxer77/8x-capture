@@ -117,6 +117,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
       </div>
       {url && notes && (
         <Notes
+          signedIn={signedIn}
           shareId={shareId}
           video={video}
           notes={notes}

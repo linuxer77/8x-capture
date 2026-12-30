@@ -1,6 +1,6 @@
 "use client";
 
-import { Film, LogIn, LogOut, UserPlus, Video } from "lucide-react";
+import { Film, LogIn, LogOut, UserPlus, UsersRound, Video } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -33,6 +33,9 @@ export function PageLinks({ path }: { path?: string }) {
       </Line>
       <Line href="/library" name="Recordings" current={path === "/library"}>
         <Film {...icon} />
+      </Line>
+      <Line href="/workspaces" name="Workspaces" current={path?.startsWith("/workspaces")}>
+        <UsersRound {...icon} />
       </Line>
     </>
   );

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { Initials } from "@/components/initials";
 import { LoadingMark } from "@/components/loading-mark";
-import { getUser } from "@/lib/server-api";
+import { getAgentKeys, getUser } from "@/lib/server-api";
+import { AgentKeys } from "./agent-keys";
 import { SignOut, SignOutEverywhere } from "./sign-out";
 
 export const metadata: Metadata = { title: "Account" };
@@ -43,6 +44,9 @@ async function Details() {
           <Row label="You sign in with">{methods.filter(Boolean).join(", ")}</Row>
           <Row label="Member since">{date.format(new Date(user.created_at))}</Row>
         </dl>
+      </Section>
+      <Section title="Coding agents">
+        <AgentKeys keys={await getAgentKeys()} />
       </Section>
       <Section title="This browser">
         <p className="max-w-[62ch] text-text-2">

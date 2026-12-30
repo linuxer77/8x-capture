@@ -18,6 +18,7 @@ use crate::{
     auth::{Limit, Viewer, hash_token, random_token, read_cookie},
     error::{ApiError, ApiJson, ErrorBody},
     videos::Video,
+    workspaces::WorkspaceVideo,
 };
 
 /// After a video is made private, a link someone already has works this long.
@@ -47,8 +48,8 @@ impl FromRequestParts<AppState> for Visitor {
 /// The video behind a link, if this person may see it. Private, expired,
 /// deleted and invented links all give the same answer.
 pub async fn watchable(db: &PgPool, share_id: &str, visitor: &Visitor) -> Result<Video, ApiError> {
-    let video = reachable(db, share_id, visitor.user).await?;
-    let locked = video.visibility == "password" && visitor.user != Some(video.owner_id);
+    let (video, inside) = reachable(db, share_id, visitor.user).await?;
+    let locked = video.visibility == "password" && !inside;
     if locked && !has_pass(db, &video, &visitor.headers).await? {
         return Err(ApiError::PasswordNeeded);
     }
@@ -62,8 +63,13 @@ pub async fn savable(db: &PgPool, share_id: &str, visitor: &Visitor) -> Result<V
     if allowed { Ok(video) } else { Err(ApiError::NotFound) }
 }
 
-/// Like `watchable`, but someone may still have to enter the password.
-async fn reachable(db: &PgPool, share_id: &str, user: Option<Uuid>) -> Result<Video, ApiError> {
+/// Like `watchable`, but someone may still have to enter the password. Also says
+/// whether they're the owner or in its workspace, and so never have to.
+async fn reachable(
+    db: &PgPool,
+    share_id: &str,
+    user: Option<Uuid>,
+) -> Result<(Video, bool), ApiError> {
     let video: Video = sqlx::query_as(
         "SELECT * FROM videos WHERE share_id = $1 AND (expires_at IS NULL OR expires_at > now())",
     )
@@ -72,7 +78,82 @@ async fn reachable(db: &PgPool, share_id: &str, user: Option<Uuid>) -> Result<Vi
     .await?
     .ok_or(ApiError::NotFound)?;
     let open = matches!(video.visibility.as_str(), "link" | "password") && video.status != "failed";
-    if open || user == Some(video.owner_id) { Ok(video) } else { Err(ApiError::NotFound) }
+    let own = user == Some(video.owner_id);
+    let member = match (video.workspace_id, user) {
+        (Some(workspace), Some(user)) if !own => is_member(db, workspace, user).await?,
+        _ => false,
+    };
+    let inside = own || (member && video.status != "failed");
+    if open || inside { Ok((video, inside)) } else { Err(ApiError::NotFound) }
+}
+
+async fn is_member(db: &PgPool, workspace: Uuid, user: Uuid) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM workspace_members WHERE workspace_id = $1 AND user_id = $2)",
+    )
+    .bind(workspace)
+    .bind(user)
+    .fetch_one(db)
+    .await
+}
+
+/// The newest videos in a workspace, for its members. To anyone else it doesn't exist.
+pub async fn workspace_videos(
+    db: &PgPool,
+    workspace: Uuid,
+    user: Uuid,
+) -> Result<Vec<WorkspaceVideo>, ApiError> {
+    if !is_member(db, workspace, user).await? {
+        return Err(ApiError::NotFound);
+    }
+    Ok(sqlx::query_as(
+        "SELECT v.id, v.share_id, v.title, v.duration_ms, v.has_poster, v.created_at,
+             u.name AS owner_name
+         FROM videos v JOIN users u ON u.id = v.owner_id
+         WHERE v.workspace_id = $1 AND v.status = 'ready'
+             AND (v.expires_at IS NULL OR v.expires_at > now())
+         ORDER BY v.id DESC LIMIT 100",
+    )
+    .bind(workspace)
+    .fetch_all(db)
+    .await?)
+}
+
+#[derive(sqlx::FromRow)]
+pub struct FoundVideo {
+    pub share_id: String,
+    pub title: String,
+    pub duration_ms: i32,
+    pub created_at: OffsetDateTime,
+    pub owner_name: String,
+    pub workspace: Option<String>,
+    pub has_transcript: bool,
+    pub has_plan: bool,
+}
+
+/// Someone's own videos and those in their workspaces, newest first.
+pub async fn videos_for(
+    db: &PgPool,
+    user: Uuid,
+    search: Option<&str>,
+) -> Result<Vec<FoundVideo>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT v.share_id, v.title, v.duration_ms, v.created_at, u.name AS owner_name,
+             w.name AS workspace,
+             EXISTS (SELECT FROM transcripts WHERE video_id = v.id AND status = 'ready') AS has_transcript,
+             EXISTS (SELECT FROM plans WHERE video_id = v.id AND status = 'ready') AS has_plan
+         FROM videos v JOIN users u ON u.id = v.owner_id LEFT JOIN workspaces w ON w.id = v.workspace_id
+         WHERE v.status = 'ready' AND (v.expires_at IS NULL OR v.expires_at > now())
+             AND (v.owner_id = $1 OR v.workspace_id IN
+                  (SELECT workspace_id FROM workspace_members WHERE user_id = $1))
+             AND ($2::text IS NULL OR strpos(lower(v.title), lower($2)) > 0 OR EXISTS
+                  (SELECT FROM transcript_lines WHERE video_id = v.id AND strpos(lower(text), lower($2)) > 0))
+         ORDER BY v.id DESC LIMIT 50",
+    )
+    .bind(user)
+    .bind(search)
+    .fetch_all(db)
+    .await
 }
 
 async fn has_pass(db: &PgPool, video: &Video, headers: &HeaderMap) -> Result<bool, sqlx::Error> {
@@ -122,7 +203,7 @@ pub async fn unlock(
     Path(share_id): Path<String>,
     ApiJson(input): ApiJson<UnlockInput>,
 ) -> Result<Response, ApiError> {
-    let video = reachable(&state.db, &share_id, visitor.user).await?;
+    let (video, _) = reachable(&state.db, &share_id, visitor.user).await?;
     let hash = video.password_hash.filter(|_| video.visibility == "password");
     let Some(hash) = hash else { return Ok(StatusCode::NO_CONTENT.into_response()) };
 

@@ -81,6 +81,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] No speech in the video: it says so, and nothing is sent
 - [x] Handoff: a plan with steps, checks and open questions. Every step links to its moment. You see what will be sent first
 - [x] Edit the plan, or copy it as Markdown for an issue or a coding agent
+- [x] Copy the transcript as Markdown, or download it as a .md file. Every line links to its moment
+- [x] Ask about the video. Answers come only from what was said and marked, with buttons to those moments. Anyone signed in who can watch may ask, 40 times an hour. Answers aren't kept
 - [x] A restart in the middle still finishes the job, once
 - [x] Monthly limits: 60 minutes of transcripts, 10 plans. Failures don't count
 - [x] Tried with the real Deepgram and DeepSeek. A 22-second recording is written down in about 2 seconds, with a line and a time for each sentence

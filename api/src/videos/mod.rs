@@ -62,6 +62,7 @@ pub struct Video {
     pub password_hash: Option<String>,
     pub comments_on: bool,
     pub downloads_on: bool,
+    pub workspace_id: Option<Uuid>,
 }
 
 impl Video {
@@ -126,6 +127,9 @@ pub struct OwnVideo {
     /// When it stops working and is deleted.
     #[serde(with = "time::serde::rfc3339::option", skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<OffsetDateTime>,
+    /// Its members can watch it too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_id: Option<Uuid>,
 }
 
 fn status(name: &str) -> VideoStatus {
@@ -154,6 +158,7 @@ impl From<Video> for OwnVideo {
             downloads_on: video.downloads_on,
             created_at: video.created_at,
             expires_at: video.expires_at,
+            workspace_id: video.workspace_id,
         }
     }
 }

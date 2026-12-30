@@ -1,6 +1,7 @@
 //! What's written about a video: its transcript, and the plan made from it.
 //! Both are only made when the owner asks.
 
+mod ask;
 pub mod jobs;
 mod plan;
 mod transcript;
@@ -22,6 +23,7 @@ use crate::{
     access::{self, Visitor},
     config::AiConfig,
     error::{ApiError, ErrorBody},
+    videos::bookmarks_of,
 };
 use plan::{Plan, PlanStatus};
 use transcript::{Line, TranscriptStatus};
@@ -47,6 +49,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(transcript::prepare_transcript, transcript::remove_transcript))
         .routes(routes!(transcript::start_transcript))
         .routes(routes!(transcript::correct_transcript))
+        .routes(routes!(ask::ask_video))
         .routes(routes!(plan::start_plan, plan::save_plan, plan::remove_plan))
 }
 
@@ -57,6 +60,8 @@ pub struct Notes {
     pub plan: Option<PlanStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan_body: Option<Plan>,
+    /// Whether questions about it can be answered, for someone signed in.
+    pub can_ask: bool,
     /// Present for the owner.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offers: Option<Offers>,
@@ -90,9 +95,13 @@ pub async fn read_notes(
         transcript = transcript.filter(|status| matches!(status, TranscriptStatus::Ready));
         plan = plan.filter(|status| matches!(status, PlanStatus::Ready));
     }
+    let lines = transcript::lines(&state.db, video.id).await?;
+    let marked = bookmarks_of(&state.db, video.id).await?;
+    let known = !lines.is_empty() || marked.iter().any(|mark| !mark.note.is_empty());
     let notes = Notes {
         transcript,
-        lines: transcript::lines(&state.db, video.id).await?,
+        can_ask: known && state.ai.planner.is_some(),
+        lines,
         plan,
         plan_body,
         offers: own.then(|| Offers {
@@ -101,6 +110,15 @@ pub async fn read_notes(
         }),
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(notes)).into_response())
+}
+
+pub async fn plan_of(db: &PgPool, video: Uuid) -> Result<Option<Plan>, sqlx::Error> {
+    let (status, plan) = plan::of_video(db, video).await?;
+    Ok(plan.filter(|_| matches!(status, Some(PlanStatus::Ready))))
+}
+
+pub async fn lines_of(db: &PgPool, video: Uuid) -> Result<Vec<Line>, sqlx::Error> {
+    transcript::lines(db, video).await
 }
 
 async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<crate::videos::Video, ApiError> {

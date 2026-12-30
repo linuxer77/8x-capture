@@ -243,6 +243,8 @@ Then build:
 - [x] Shows what will be sent, then asks
 - [x] Edit, and copy as Markdown
 - [x] Monthly limit, refusals and failures handled
+- [x] Transcript as Markdown, copied or as a file
+- [x] Ask about the video, answered with its moments
 
 **Done when**
 - [x] every citation in all five plans names the right moment, and clicking one goes there

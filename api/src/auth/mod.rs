@@ -51,6 +51,10 @@ impl Auth {
         self.config.public_url.starts_with("https://")
     }
 
+    pub fn public_url(&self) -> &str {
+        &self.config.public_url
+    }
+
     pub fn cookie(&self, name: &str, value: &str, max_age: i64) -> String {
         session::cookie(name, value, max_age, self.secure())
     }

@@ -3,13 +3,18 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { api, type Line, type Notes } from "@/lib/api";
+import { api, type Bookmark, type Line, type Notes } from "@/lib/api";
 import { clock } from "@/lib/format";
+import { transcriptMarkdown } from "@/lib/notes/text";
 import { Told, transcribe } from "@/lib/notes/transcribe";
+import { MarkdownButtons } from "./markdown-buttons";
 
 type TranscriptProps = {
   /** Only for the owner. */
   videoId?: string;
+  shareId: string;
+  title: string;
+  bookmarks: Bookmark[];
   notes: Notes;
   /** The line being said right now. */
   current?: number;
@@ -18,7 +23,7 @@ type TranscriptProps = {
   onChanged: () => Promise<void>;
 };
 
-export function Transcript({ videoId, notes, current, getUrl, onSeek, onChanged }: TranscriptProps) {
+export function Transcript({ videoId, shareId, title, bookmarks, notes, current, getUrl, onSeek, onChanged }: TranscriptProps) {
   const [progress, setProgress] = useState<number>();
   const [problem, setProblem] = useState<string>();
   const [quiet, setQuiet] = useState(false);
@@ -62,11 +67,13 @@ export function Transcript({ videoId, notes, current, getUrl, onSeek, onChanged 
     return (
       <>
         <Lines videoId={videoId} lines={lines} current={current} onSeek={onSeek} onChanged={onChanged} />
-        {videoId && (
-          <button type="button" onClick={() => void remove()} className="text-link mt-4 text-small text-text-2">
-            Remove transcript
-          </button>
-        )}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <MarkdownButtons
+            name={`${title} transcript`}
+            write={() => transcriptMarkdown(title, lines, bookmarks, `${location.origin}/v/${shareId}`)}
+          />
+          {videoId && <Button onClick={() => void remove()}>Remove transcript</Button>}
+        </div>
         {trouble}
       </>
     );

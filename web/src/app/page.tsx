@@ -114,6 +114,9 @@ export default function Home() {
             <Row term="For the handoff plan">
               The transcript, title and bookmarks go to DeepSeek through OpenDesign. Turn off Share when I stop to choose each time.
             </Row>
+            <Row term="When someone asks about it">
+              Their question goes to DeepSeek the same way, with the transcript and bookmarks. We don’t keep the answer.
+            </Row>
           </dl>
         </section>
 

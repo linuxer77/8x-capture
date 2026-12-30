@@ -16,7 +16,8 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - **Press Stop and it's shared:** the link, transcript and handoff make themselves. Turn that off to edit first
 - **Share** a link that anyone can watch without an account, with an optional password and expiry. You choose whether viewers can download it
 - **Hear back:** comments and reactions at a moment in the video
-- **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent
+- **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent. Both can be copied as Markdown
+- **Ask the video:** a question gets a short answer with the moments it comes from, or "the video doesn't say"
 
 ## Known limits
 
@@ -26,7 +27,7 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - Find private details can miss things, so watch the video before you share it. A busy recording takes about 1.5 times its length on a laptop
 - A box you place yourself doesn't follow a page that scrolls, and nothing hides what you say
 - Preparing a video with a camera is slow: one minute can take 37 seconds on a laptop
-- Transcripts stop at 60 minutes of video a month per person, and plans at 10
+- Transcripts stop at 60 minutes of video a month per person, and plans at 10. Questions about a video stop at 40 an hour
 - Not tried on Safari or an iPhone yet
 - One small server, and no automatic database backups yet
 

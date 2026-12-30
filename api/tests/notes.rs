@@ -261,6 +261,44 @@ async fn a_plan_can_follow_the_transcript_by_itself(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn questions_are_answered_from_the_video(db: PgPool) {
+    let (state, app, outside) = setup(&db).await;
+    let priya = person(&app, "priya").await;
+    let sam = person(&app, "sam").await;
+    let video = ready_video(&app, &priya).await;
+    let path = format!("/v1/share/{}/ask", video["share_id"].as_str().unwrap());
+    let question = json!({ "question": "What's wrong?", "before": [{ "question": "Hi?", "answer": "Hello." }] });
+    assert_eq!(post(&app, &path, &sam, question.clone()).await.body["code"], "nothing_to_ask");
+    assert_eq!(notes(&app, &sam, &video).await.body["can_ask"], false);
+
+    send_sound(&app, &priya, &video).await;
+    start(&app, &priya, &video, "/transcript/start").await;
+    outside.will_answer(200, heard());
+    jobs::run_next(&state).await.unwrap();
+    outside.asked();
+    assert_eq!(notes(&app, &sam, &video).await.body["can_ask"], true);
+    assert_eq!(post(&app, &path, "", question.clone()).await.status, 401);
+
+    // Anyone who can watch may ask. An invented moment is left out.
+    outside.will_answer(200, answer(json!({ "answer": "The total.", "evidence": ["s2", "s99"] })));
+    let reply = post(&app, &path, &sam, question.clone()).await;
+    assert_eq!(reply.body, json!({ "answer": "The total.", "moments": [3200] }));
+    let asked = outside.asked()[0].to_string();
+    assert!(
+        asked.contains("What's wrong?")
+            && asked.contains("Hello.")
+            && asked.contains("The total is wrong")
+    );
+
+    outside.will_answer(200, answer(json!("nonsense")));
+    assert_eq!(post(&app, &path, &sam, question.clone()).await.body["code"], "not_answered");
+    let hide = json!({ "visibility": "private" });
+    let own = format!("/v1/videos/{}", video["id"].as_str().unwrap());
+    change(&app, Method::PATCH, &own, &priya, hide).await;
+    assert_eq!(post(&app, &path, &sam, question).await.status, 404);
+}
+
+#[sqlx::test]
 async fn a_transcript_that_fails_is_not_counted(db: PgPool) {
     let (state, app, outside) = setup(&db).await;
     let priya = person(&app, "priya").await;

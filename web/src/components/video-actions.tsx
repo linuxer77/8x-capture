@@ -13,16 +13,16 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Ellipsis } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/button";
+import { InWorkspace } from "@/components/in-workspace";
 import { item, menu } from "@/components/menu";
 import { backdrop, panel } from "@/components/panel";
 import { TextField } from "@/components/text-field";
-import { api, type OwnVideo } from "@/lib/api";
+import { api, NO_CONNECTION, type OwnVideo } from "@/lib/api";
 import { listRecordings, updateRecording } from "@/lib/recorder/store";
-
-const NO_CONNECTION = "That didn’t reach the server. Check your connection, then try again.";
 
 type VideoActionsProps = {
   video: OwnVideo;
+  /** After a new title or workspace. */
   onRenamed: (video: OwnVideo) => void;
   onDeleted: () => void;
   /** More menu items, before the ones every video has. */
@@ -30,7 +30,7 @@ type VideoActionsProps = {
 };
 
 export function VideoActions({ video, onRenamed, onDeleted, children }: VideoActionsProps) {
-  const [open, setOpen] = useState<"rename" | "delete">();
+  const [open, setOpen] = useState<"rename" | "delete" | "workspace">();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [original, setOriginal] = useState(false);
@@ -93,6 +93,11 @@ export function VideoActions({ video, onRenamed, onDeleted, children }: VideoAct
             Rename
           </MenuItem>
           {video.status === "ready" && (
+            <MenuItem className={item} onSelect={() => show("workspace")}>
+              {video.workspace_id ? "Change workspace" : "Add to workspace"}
+            </MenuItem>
+          )}
+          {video.status === "ready" && (
             <MenuItem className={item} render={<a href={`/api/v1/videos/${video.id}/download`} />}>
               Download
             </MenuItem>
@@ -103,6 +108,16 @@ export function VideoActions({ video, onRenamed, onDeleted, children }: VideoAct
         </MenuContent>
       </Menu>
 
+      {open === "workspace" && (
+        <InWorkspace
+          video={video}
+          onClose={() => setOpen(undefined)}
+          onChanged={(next) => {
+            setOpen(undefined);
+            onRenamed(next);
+          }}
+        />
+      )}
       <Dialog open={open === "rename"} onOpenChange={(next) => !next && setOpen(undefined)}>
         <DialogBackdrop className={backdrop} />
         <DialogContent className={panel}>

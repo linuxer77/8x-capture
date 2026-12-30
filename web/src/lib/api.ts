@@ -11,5 +11,11 @@ export type Comments = components["schemas"]["Comments"];
 export type Plan = components["schemas"]["Plan"];
 export type Visibility = components["schemas"]["Visibility"];
 export type Status = components["schemas"]["Status"];
+export type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
+export type Workspace = components["schemas"]["Workspace"];
+export type WorkspaceVideo = components["schemas"]["WorkspaceVideo"];
+export type AgentKey = components["schemas"]["AgentKey"];
+
+export const NO_CONNECTION = "That didn’t reach the server. Check your connection, then try again.";
 
 export const api = createClient<paths>({ baseUrl: "/api" });

@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     AppState,
+    agents::moment,
     auth::CurrentUser,
     config::ServiceConfig,
     error::{ApiError, ApiJson, ErrorBody},
@@ -83,6 +84,34 @@ pub struct Step {
     pub evidence: Vec<i32>,
 }
 
+impl Plan {
+    /// For a coding agent. `link` is where the video is.
+    pub fn markdown(&self, link: &str) -> String {
+        let mut text = format!("\n{}\n", self.goal);
+        for (at, step) in self.steps.iter().enumerate() {
+            text += if at == 0 { "\n## Steps\n\n" } else { "" };
+            text += &format!("{}. **{}**\n", at + 1, step.title);
+            if !step.detail.is_empty() {
+                text += &format!("   {}\n", step.detail.replace('\n', "\n   "));
+            }
+            let seen: Vec<_> = step.evidence.iter().map(|ms| moment(link, *ms)).collect();
+            if !seen.is_empty() {
+                text += &format!("   Seen at {}\n", seen.join(", "));
+            }
+        }
+        for (heading, items, mark) in [
+            ("Done when", &self.acceptance_checks, "- [ ]"),
+            ("Open questions", &self.open_questions, "-"),
+        ] {
+            if !items.is_empty() {
+                text += &format!("\n## {heading}\n\n");
+                text.extend(items.iter().map(|item| format!("{mark} {item}\n")));
+            }
+        }
+        text
+    }
+}
+
 /// What the AI answers with. It names moments by id, so it can't make up a time.
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -103,7 +132,7 @@ struct DraftStep {
 }
 
 #[derive(Serialize)]
-struct Moment {
+pub struct Moment {
     id: String,
     at: String,
     #[serde(flatten)]
@@ -118,7 +147,7 @@ enum What {
 }
 
 /// Everything the AI is told about the video, and the time behind each id.
-fn moments(lines: Vec<Line>, bookmarks: Vec<Bookmark>) -> (Vec<Moment>, HashMap<String, i32>) {
+pub fn moments(lines: Vec<Line>, bookmarks: Vec<Bookmark>) -> (Vec<Moment>, HashMap<String, i32>) {
     let said = lines
         .into_iter()
         .enumerate()
@@ -174,10 +203,19 @@ pub struct Planner {
 }
 
 #[derive(Deserialize)]
-struct Reply {
+pub struct Reply {
     model: String,
     choices: Vec<Choice>,
     usage: Usage,
+}
+
+impl Reply {
+    /// Nothing if it was declined or cut off.
+    pub fn text(&self) -> Option<&str> {
+        let choice = self.choices.first()?;
+        let whole = !matches!(choice.finish_reason.as_deref(), Some("length" | "content_filter"));
+        choice.message.content.as_deref().filter(|_| whole && choice.message.refusal.is_none())
+    }
 }
 
 #[derive(Deserialize)]
@@ -207,22 +245,28 @@ impl Planner {
         Ok(Self { http, config })
     }
 
-    async fn ask(&self, question: &str) -> Result<Reply, Failure> {
+    /// Asks for an answer in the form of `T`.
+    pub async fn ask<T: schemars::JsonSchema>(
+        &self,
+        name: &str,
+        instructions: &str,
+        question: &str,
+    ) -> Result<Reply, Failure> {
         let settings = schemars::generate::SchemaSettings::default();
         let schema = settings
             .with(|settings| settings.inline_subschemas = true)
             .into_generator()
-            .into_root_schema_for::<Draft>();
+            .into_root_schema_for::<T>();
         let body = serde_json::json!({
             "model": MODEL,
             "max_tokens": 16_000,
             "messages": [
-                { "role": "system", "content": INSTRUCTIONS },
+                { "role": "system", "content": instructions },
                 { "role": "user", "content": question },
             ],
             "response_format": {
                 "type": "json_schema",
-                "json_schema": { "name": "plan", "strict": true, "schema": schema },
+                "json_schema": { "name": name, "strict": true, "schema": schema },
             },
         });
         let reply = self
@@ -423,7 +467,7 @@ async fn write(
     let mut question = walkthrough.clone();
     let (mut input_tokens, mut output_tokens) = (0, 0);
     for last in [false, true] {
-        let reply = planner.ask(&question).await?;
+        let reply = planner.ask::<Draft>("plan", INSTRUCTIONS, &question).await?;
         input_tokens += reply.usage.prompt_tokens;
         output_tokens += reply.usage.completion_tokens;
         let answer = reply.choices.into_iter().next();

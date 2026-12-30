@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type Notes } from "@/lib/api";
 
-const NONE: Notes = { lines: [] };
+const NONE: Notes = { lines: [], can_ask: false };
 
 async function getNotes(shareId: string) {
   const { data } = await api

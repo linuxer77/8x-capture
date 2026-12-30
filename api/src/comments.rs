@@ -18,6 +18,7 @@ use crate::{
     access::{self, Visitor},
     auth::{Limit, hash_token, random_token, read_cookie},
     error::{ApiError, ApiJson, ErrorBody},
+    videos::Video,
 };
 
 const LONGEST: usize = 2000;
@@ -83,6 +84,15 @@ async fn load(
     .bind(only)
     .fetch_all(db)
     .await
+}
+
+/// What people wrote, without the reactions, for someone allowed to watch the video.
+pub async fn written(db: &PgPool, video: &Video, user: Uuid) -> Result<Vec<Comment>, sqlx::Error> {
+    if !video.comments_on && user != video.owner_id {
+        return Ok(Vec::new());
+    }
+    let all = load(db, video.id, Some(user), None, None).await?;
+    Ok(all.into_iter().filter(|comment| matches!(comment.kind, CommentKind::Text)).collect())
 }
 
 #[derive(Serialize, ToSchema)]

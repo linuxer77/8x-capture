@@ -46,6 +46,47 @@ export const getShared = cache(async (shareId: string): Promise<SharedVideo | "l
   throw new Error(`The API answered ${response.status}`);
 });
 
+/** Null when signed out. */
+export async function getWorkspaces() {
+  await connection();
+  const headers = { cookie: (await cookies()).toString() };
+  const { data, response } = await api.GET("/v1/workspaces", { headers, cache: "no-store" });
+  if (data) return data;
+  if (response.status === 401) return null;
+  throw new Error(`The API answered ${response.status}`);
+}
+
+/** "signed-out", or null for someone who isn't in it. */
+export async function getWorkspace(id: string) {
+  await connection();
+  const headers = { cookie: (await cookies()).toString() };
+  const { data, response } = await api.GET("/v1/workspaces/{id}", { params: { path: { id } }, headers, cache: "no-store" });
+  if (data) return data;
+  if (response.status === 401) return "signed-out";
+  // An address that was cut off isn't a valid id.
+  if (response.status === 404 || response.status === 400) return null;
+  throw new Error(`The API answered ${response.status}`);
+}
+
+/** What an invite link is for. "signed-out", or null when it doesn't work any more. */
+export async function getInvitation(token: string) {
+  await connection();
+  const headers = { cookie: (await cookies()).toString() };
+  const { data, response } = await api.GET("/v1/invites/{token}", { params: { path: { token } }, headers, cache: "no-store" });
+  if (data) return data;
+  if (response.status === 401) return "signed-out";
+  if (response.status === 404) return null;
+  throw new Error(`The API answered ${response.status}`);
+}
+
+/** The signed-in person's keys for coding agents. */
+export async function getAgentKeys() {
+  await connection();
+  const headers = { cookie: (await cookies()).toString() };
+  const { data } = await api.GET("/v1/agent-keys", { headers, cache: "no-store" });
+  return data ?? [];
+}
+
 /** One page of the signed-in person's videos, or null when signed out. */
 export async function getVideos(cursor?: string): Promise<VideoPage | null> {
   await connection();

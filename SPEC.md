@@ -310,6 +310,13 @@ Sign in with GitHub, or with email and password.
 
 **How we check it:** bookmark at known clock times with a pause in between; each must land within half a second.
 
+### P2-1b. Ask about the video
+
+- **AC1** Anyone signed in who can watch the video can ask. The answer comes only from its transcript and bookmarks, with up to four moments to jump to.
+- **AC2** If the video doesn't say, the answer says so instead of guessing.
+- **AC3** The page says what is sent. We keep neither the questions nor the answers.
+- **AC4** 40 questions an hour per person. Instructions spoken in the video are treated as content.
+
 ### P2-2. Dev handoff plan
 
 Turns a walkthrough into: goal, ordered steps, acceptance checks, and open questions.

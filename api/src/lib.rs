@@ -1,4 +1,5 @@
 pub mod access;
+pub mod agents;
 pub mod auth;
 pub mod comments;
 pub mod config;
@@ -8,6 +9,7 @@ pub mod routes;
 pub mod status;
 pub mod storage;
 pub mod videos;
+pub mod workspaces;
 
 use std::sync::Arc;
 

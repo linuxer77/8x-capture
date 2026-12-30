@@ -79,8 +79,9 @@ function VideoCard({ video, original }: { video: OwnVideo; original?: string }) 
         <>
           <span className="flex items-center gap-1.5">
             <VisibilityIcon value={video.visibility} />
-            {visibilityLabels[video.visibility]}
+            {video.workspace_id && hidden ? "You and its workspace" : visibilityLabels[video.visibility]}
           </span>
+          {video.workspace_id && !hidden && <span>In a workspace</span>}
           <span className="inline-block first-letter:uppercase">
             <LocalTime at={video.created_at} />
           </span>

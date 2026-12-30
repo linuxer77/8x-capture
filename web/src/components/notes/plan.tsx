@@ -9,13 +9,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/react/dialog";
-import { Check, Copy, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Button } from "@/components/button";
 import { api, type Bookmark, type Notes, type Plan as PlanBody } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { toMarkdown } from "@/lib/notes/text";
+import { MarkdownButtons } from "./markdown-buttons";
 import { Moment } from "./moment";
 import { area } from "./transcript";
 
@@ -129,14 +130,7 @@ function Ask({ title, notes, bookmarks, label, onSend }: PlanProps & { label: st
 function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
   const { videoId, shareId, title, plan, again, onSeek, onChanged } = props;
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState<"yes" | "no">();
   const [problem, setProblem] = useState<string>();
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(undefined), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   if (editing && videoId) {
     return (
@@ -149,11 +143,6 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
         }}
       />
     );
-  }
-
-  async function copy() {
-    const text = toMarkdown(title, plan, `${location.origin}/v/${shareId}`);
-    setCopied(await navigator.clipboard.writeText(text).then(() => "yes" as const, () => "no" as const));
   }
 
   async function remove() {
@@ -192,14 +181,10 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
       <List heading="Done when" items={plan.acceptance_checks} />
       <List heading="Open questions" items={plan.open_questions} />
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button onClick={() => void copy()} aria-live="polite">
-          {copied === "yes" ? (
-            <Check aria-hidden size={16} strokeWidth={1.5} />
-          ) : (
-            <Copy aria-hidden size={16} strokeWidth={1.5} />
-          )}
-          {copied === "yes" ? "Copied" : copied === "no" ? "Couldn’t copy" : "Copy as Markdown"}
-        </Button>
+        <MarkdownButtons
+          name={`${title} handoff`}
+          write={() => toMarkdown(title, plan, `${location.origin}/v/${shareId}`)}
+        />
         {videoId && (
           <>
             <Button onClick={() => setEditing(true)}>Edit</Button>

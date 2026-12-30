@@ -3,12 +3,14 @@
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { type ComponentProps, useState } from "react";
 import type { Notes as NotesData, SharedVideo } from "@/lib/api";
+import { Ask } from "./ask";
 import { Bookmarks } from "./bookmarks";
 import { Comments } from "./comments";
 import { Plan } from "./plan";
 import { Transcript } from "./transcript";
 
 type NotesProps = {
+  signedIn: boolean;
   shareId: string;
   video: SharedVideo;
   notes: NotesData;
@@ -20,17 +22,18 @@ type NotesProps = {
   onChanged: () => Promise<void>;
 };
 
-const labels = { plan: "Handoff", transcript: "Transcript", bookmarks: "Bookmarks", comments: "Comments" };
+const labels = { plan: "Handoff", transcript: "Transcript", ask: "Ask", bookmarks: "Bookmarks", comments: "Comments" };
 type Tab = keyof typeof labels;
 
 /** Everything written about a video. Only what there is, or what the owner can make, is shown. */
-export function Notes({ shareId, video, notes, current, discussion, getUrl, onSeek, onChanged }: NotesProps) {
+export function Notes({ signedIn, shareId, video, notes, current, discussion, getUrl, onSeek, onChanged }: NotesProps) {
   const [chosen, setChosen] = useState<Tab>();
   const { offers } = notes;
   const videoId = video.own?.id;
   const there: Record<Tab, boolean> = {
     plan: Boolean(notes.plan || offers?.plan),
     transcript: Boolean(notes.transcript || offers?.transcript),
+    ask: notes.can_ask,
     bookmarks: video.bookmarks.length > 0,
     comments: Boolean(discussion && (discussion.data.on || videoId)),
   };
@@ -42,12 +45,12 @@ export function Notes({ shareId, video, notes, current, discussion, getUrl, onSe
   const shared = { videoId, notes, onSeek, onChanged };
   return (
     <Tabs value={tab} onValueChange={(next) => next && setChosen(next)} className="mt-10">
-      <TabsList aria-label="About this video" className="relative flex gap-6 border-b border-line">
+      <TabsList aria-label="About this video" className="relative flex gap-5 overflow-x-auto overflow-y-hidden border-b sm:gap-6 border-line">
         {tabs.map((value) => (
           <TabsTab
             key={value}
             value={value}
-            className="h-11 text-body font-medium text-text-2 transition-colors duration-(--dur-fast) hover:text-text aria-selected:text-text"
+            className="h-11 shrink-0 text-body font-medium text-text-2 transition-colors duration-(--dur-fast) hover:text-text aria-selected:text-text"
           >
             {labels[value]}
             {value === "comments" && !!discussion?.data.comments.length && (
@@ -65,7 +68,13 @@ export function Notes({ shareId, video, notes, current, discussion, getUrl, onSe
       {/* Kept, because it may be preparing the sound. */}
       {there.transcript && (
         <TabsPanel value="transcript" keepMounted className="pt-6">
-          <Transcript {...shared} current={current} getUrl={getUrl} />
+          <Transcript {...shared} shareId={shareId} title={video.title} bookmarks={video.bookmarks} current={current} getUrl={getUrl} />
+        </TabsPanel>
+      )}
+      {/* Kept, so that the answers aren't lost. */}
+      {there.ask && (
+        <TabsPanel value="ask" keepMounted className="pt-6">
+          <Ask shareId={shareId} signedIn={signedIn} onSeek={onSeek} />
         </TabsPanel>
       )}
       {there.bookmarks && (
