@@ -1,6 +1,6 @@
 # 8x Capture: roadmap
 
-Status: M0 and M1 work on a local machine. The live deployment waits for the hosting accounts.
+Status: M0, M1 and M2 work on a local machine. The live deployment waits for the hosting accounts.
 Related: [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN.md](DESIGN.md)
 
 ## How to use this
@@ -13,41 +13,29 @@ Related: [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN.md](DES
 ## Order and cut line
 
 ```
-M0 Setup ─► M1 Accounts ──────────┐
-   └──────► M2 Record + recover ──┴► M3 Upload + watch ─► M4 Library    ══ P0 complete
-                    │                        │
-                    ├► M5 Editor ◄───────────┤
-                    ├► M6 Bookmarks          ├► M8 Expiry + password
-                    │                        ├► M9 Comments
-                    │                        └► M7 Transcript + captions
-                    │                                  │
-                    └──────────► M10 Dev handoff ◄─────┘
-                                       │
-                             M11 Landing + submission                   ══ Submit
-                                       │
-                     M12 AI summary, views, search ─► M13 Live masks ─► M14 Auto-blur
+M0 Setup ─► M1 Accounts ─► M2 Record ─► M3 Share      ══ core product complete (P0), you test it
+                                           │
+                                           ▼
+                                        M4 Edit ─► M5 After sharing ─► M6 Launch      ══ submit
 ```
 
-**If time runs short, cut in this order:** M12–M14 (already after submission), then M9 reactions, then M8 password, then M9 completely.
+M3 to M5 have several parts. **Each part is still built, tested and committed by itself**, in the order written.
 
-**Never cut:** M0–M5, or the testing part of M11. A smaller product that always works is better than a large one that sometimes does.
+**If time runs short, cut in this order**, all from M5: reactions, then password, then comments.
+
+**Never cut:** M0 to M3, the editor, or the testing part of M6. A smaller product that always works is better than a large one that sometimes does.
 
 **Size** is relative: S is small, L is about four times S.
 
-| | Milestone | Size | Risk |
-|---|---|---|---|
-| M0 | Setup and first deploy | M | medium: accounts and Rust deploy |
-| M1 | Accounts | M | low |
-| M2 | Record and recover | L | **high** |
-| M3 | Export, upload, watch | L | medium: main steps already tested |
-| M4 | Library | S | low |
-| M5 | Editor | L | **high** |
-| M6 | Bookmarks | S | medium: floating controls |
-| M7 | Transcript and captions | M | low |
-| M8 | Expiry and password | S | low |
-| M9 | Comments and reactions | M | low |
-| M10 | Dev handoff | M | medium: output quality |
-| M11 | Landing and submission | M | low |
+| | Milestone | What it includes | Size | Risk |
+|---|---|---|---|---|
+| M0 | Setup | Project, checks, first deploy | M | medium: accounts and Rust deploy |
+| M1 | Accounts | Sign up, sign in | M | low |
+| M2 | Record | Record, save, recover | L | **high** |
+| M3 | Share | Export, upload, watch, library | L | medium: main steps already tested |
+| M4 | Edit | Trim, blur, highlight, bookmarks | L | **high** |
+| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | L | medium: quality of the plans |
+| M6 | Launch | Landing page, demo, submission | M | low |
 
 ---
 
@@ -104,29 +92,38 @@ M0 Setup ─► M1 Accounts ──────────┐
 **Needs:** M0. Can be built alongside M1. **Covers:** P0-2, P0-3, P0-4.
 
 Test first:
-- [ ] recording for 10 minutes with our tab in the background
-- [ ] killing Chrome and reading the data back
-- [ ] opening the screen picker and floating controls from one click
+- [x] recording for 10 minutes with our tab in the background
+- [x] killing Chrome and reading the data back
+- [x] opening the screen picker and floating controls from one click
 
 Then build:
-- [ ] Setup panel: devices, mic meter, camera preview, permission messages
-- [ ] Record screen, mixed audio and camera, with pause and resume
-- [ ] Save every second, and check free space
-- [ ] Recording state, 25-minute warning, 30-minute limit
-- [ ] Recovery on next visit
+- [x] Setup panel: devices, mic meter, camera preview, permission messages
+- [x] Record screen, mixed audio and camera, with pause and resume
+- [x] Save every second, and check free space
+- [x] Recording state, 25-minute warning, 30-minute limit
+- [x] Firefox, as well as Chrome and Edge
+- [x] Recovery on next visit
 
 **Done when**
-- [ ] 10 out of 10 killed recordings recover, losing 3 seconds or less
+- [x] 10 out of 10 killed recordings recover, losing 3 seconds or less
 - [ ] sound and picture are within 100 ms after 10 minutes
-- [ ] a pause leaves no gap
-- [ ] "Stop sharing" in the browser keeps the recording
-- [ ] losing the mic mid-recording does not stop it
-- [ ] a refused permission gives the right message
+- [x] a pause leaves no gap
+- [x] "Stop sharing" in the browser keeps the recording
+- [x] losing the mic mid-recording does not stop it
+- [x] a refused permission gives the right message
 - [ ] tried by hand with a real mic and camera
 
-## M3. Export, upload and watch
+**Tested with stand-ins:** Chrome's fake mic and camera, an unplugged mic and a full disk that the test pretends, and closing the recorded tab in place of pressing "Stop sharing". Killed recordings lost under 1 second each.
 
-**Needs:** M1, M2. **Covers:** P0-5, P0-6, P0-7, P1-1.
+**Firefox** records too, tested in the real browser with a stand-in for the screen. It shares a window or a screen, not a single tab.
+
+**Not tested yet:** recording a window or a whole screen, a laptop going to sleep, and the real screen picker with the floating controls open.
+
+## M3. Share
+
+**Needs:** M1, M2. **Covers:** P0-5, P0-6, P0-7, P0-8, P1-1.
+
+### Export, upload and watch
 
 - [ ] Export to MP4 with H.264 and AAC in a worker, with real progress
 - [ ] Preview image from the finished video
@@ -146,9 +143,7 @@ Then build:
 - [ ] a fake MP4 is refused
 - [ ] a 30-minute export finishes without crashing the tab
 
-## M4. Library
-
-**Needs:** M3. **Covers:** P0-8.
+### Library
 
 - [ ] List with images, details and visibility
 - [ ] Rename, copy link, download, delete
@@ -166,9 +161,11 @@ Then build:
 
 ---
 
-## M5. Editor
+## M4. Edit
 
-**Needs:** M2, M3. **Covers:** P1-2.
+**Needs:** M2, M3. **Covers:** P1-2, P2-1.
+
+### Editor
 
 - [ ] Trim by dragging and by typing
 - [ ] Hide masks: strong blur and solid box
@@ -186,9 +183,7 @@ Then build:
 - [ ] edits survive a reload and signing in
 - [ ] export time for a real 5-minute recording is measured and written down
 
-## M6. Bookmarks
-
-**Needs:** M2, M5 (for trimming). **Covers:** P2-1.
+### Bookmarks
 
 - [ ] Floating controls with Bug, Change and Decision
 - [ ] Edit, add a note, move and delete afterwards
@@ -199,9 +194,11 @@ Then build:
 - [ ] bookmarks land within half a second, across a pause and a trim
 - [ ] they can be added while working in another window
 
-## M7. Transcript and captions
+## M5. After sharing
 
-**Needs:** M3. **Covers:** P1-3.
+**Needs:** M3, M4. **Covers:** P1-3, P1-4, P2-2, P2-3, part of P1-6.
+
+### Transcript and captions
 
 - [ ] Background jobs with retry
 - [ ] Audio from the finished video, sent only on request, then deleted
@@ -215,36 +212,7 @@ Then build:
 - [ ] restarting the API mid-job still finishes the job once
 - [ ] words that were trimmed out are not in the transcript
 
-## M8. Expiry and password
-
-**Needs:** M3. **Covers:** P2-3, part of P1-6.
-
-- [ ] Expiry choices, extend and remove
-- [ ] Hourly clean-up of files and data
-- [ ] Password with limited attempts
-
-**Done when**
-- [ ] with a two-minute expiry, the page, the API and a copied file link all stop on time
-- [ ] the file is gone from R2 after clean-up
-- [ ] title and image stay hidden before the password is entered
-
-## M9. Comments and reactions
-
-**Needs:** M3. **Covers:** P1-4.
-
-- [ ] Comment at the current time, signed in or with a name
-- [ ] Timeline markers and jumping
-- [ ] Reactions
-- [ ] Delete, turn off, rate limits
-
-**Done when**
-- [ ] two browsers can hold a conversation at 00:14
-- [ ] HTML and scripts appear as plain text
-- [ ] a guest cannot delete someone else's comment
-
-## M10. Dev handoff
-
-**Needs:** M6, M7. **Covers:** P2-2.
+### Dev handoff
 
 - [ ] Write five test walkthroughs **before** the prompt
 - [ ] Structured plan with checked citations
@@ -258,7 +226,30 @@ Then build:
 - [ ] planted instructions have no effect
 - [ ] the real cost per plan is measured and written down
 
-## M11. Landing and submission
+### Expiry and password
+
+- [ ] Expiry choices, extend and remove
+- [ ] Hourly clean-up of files and data
+- [ ] Password with limited attempts
+
+**Done when**
+- [ ] with a two-minute expiry, the page, the API and a copied file link all stop on time
+- [ ] the file is gone from R2 after clean-up
+- [ ] title and image stay hidden before the password is entered
+
+### Comments and reactions
+
+- [ ] Comment at the current time, signed in or with a name
+- [ ] Timeline markers and jumping
+- [ ] Reactions
+- [ ] Delete, turn off, rate limits
+
+**Done when**
+- [ ] two browsers can hold a conversation at 00:14
+- [ ] HTML and scripts appear as plain text
+- [ ] a guest cannot delete someone else's comment
+
+## M6. Launch
 
 **Needs:** everything that will be shown. **Covers:** the four deliverables.
 
@@ -276,21 +267,23 @@ Then build:
 
 ---
 
-## After submission
+## Later, after submission
 
-### M12. AI summary, views and search
-**Needs:** M7. Covers P1-5 and the rest of P1-6.
+Not numbered, because none of it is needed to submit.
+
+### AI summary, views and search
+Covers P1-5 and the rest of P1-6.
 - [ ] Title, summary and chapters on request, never replacing your own title
 - [ ] View counts without storing addresses
 - [ ] Search inside transcripts that opens at the right moment
 
-### M13. Live masks
-**Needs:** M5. Covers P2-4. Starts with an experiment.
+### Live masks
+Covers P2-4. Starts with an experiment.
 - [ ] **Done when** 10 minutes of masked recording in a background tab drops under 2% of frames, and the hidden area is not in the local file either
 - [ ] If the experiment fails, stop here and write down why
 
-### M14. Auto-blur
-**Needs:** M5. Covers P2-5.
+### Auto-blur
+Covers P2-5.
 - [ ] Fix the known failures: text while scrolling, missed emails, memory use
 - [ ] **Done when** it finds every fake secret in the test recordings, including while scrolling, and the user reviews each suggestion before export
 - [ ] It ships as "suggestions" and never as a guarantee
@@ -307,7 +300,7 @@ Then build:
 | M0 | Cloudflare account with R2 switched on (may ask for a card) |
 | M1 | A GitHub sign-in app (I will give the exact settings) |
 | M3 | Safari or an iPhone for a two-minute check |
-| M7 | Groq API key |
-| M10 | Claude API key with a small spending limit |
+| M5 | Groq API key |
+| M5 | Claude API key with a small spending limit |
 
 Keys go straight into Railway or a local `.env` file. **Do not paste them into the chat:** this session is being logged for the repository.

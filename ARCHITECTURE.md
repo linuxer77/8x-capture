@@ -83,19 +83,28 @@ camera ────────────────────────�
 
 WebM is safest for saving. H.264 inside it means we can turn it into MP4 later without re-encoding.
 
+**Firefox records VP8**, because it can't record H.264. Those recordings are repacked as WebM, and will be re-encoded to H.264 at export (Firefox 160 reports it can do that). In Firefox the screen picker opens first and the floating controls need a second click, because opening them uses up the first one and the picker would be refused.
+
 **Camera as a separate track.** Browsers slow down drawing in background tabs, so merging the camera live is risky. Kept separate, the bubble can also be moved or removed after recording. The cost: a recording with a camera has to be re-encoded at export.
 
-**Floating controls** use Document Picture-in-Picture (available in Chrome 157 here). Two things need testing early: opening it and the screen picker from a single click, and the fact that it appears in full-screen recordings.
+**Floating controls** use Document Picture-in-Picture. One click opens both, but only in this order: controls first, then the screen picker. Afterwards the click is too old and the browser refuses. If the window can't open, the page has the same controls. They do appear in whole-screen recordings, and we say so.
+
+**Sound.** The tab and the mic are mixed into one track. That track exists even with neither, because without it a screen where nothing moves loses its last second. Tab sound has the browser's phone-call processing turned off: by default Chrome records a tab in mono with noise removal.
+
+**Background tabs.** Timers there can stall, so the 30-minute limit, the free-space check and the clock follow the arriving data, not a timer.
 
 ### 3.2 Local storage
 
-IndexedDB holds one row per second of data, plus a row describing the recording: devices, start times, pauses, bookmarks and edits.
+While recording, IndexedDB holds one row per second of data, plus a row describing the recording.
+
+When it ends, or is recovered, the pieces are **repacked** into one file per track (MP4, or WebM from Firefox) in the browser's private file system. Picture and sound are copied, not re-encoded. In Chrome the sound is moved 50 ms earlier at this point, because passing through our mixer makes it arrive late. This is needed because the browser's raw file can't be seeked reliably. The pieces are deleted only after the new file is safe, so a crash during repacking loses nothing.
 
 - When stopping, wait for every pending write before marking it finished.
+- A tab holds a browser lock while it records. If the recording isn't finished and nobody holds the lock, it was cut off.
 - Ask the browser for persistent storage so it is not cleared under disk pressure.
 - On load, any recording not marked finished is offered for recovery.
 
-I tested recovery by dropping the end of a recording: the remaining 12 seconds converted into a valid 12.1-second MP4. That simulates a crash. Killing the real browser is still to be tested.
+I tested recovery by dropping the end of a recording: the remaining 12 seconds converted into a valid 12.1-second MP4. That simulates a crash. `web/tests/crash.spec.ts` kills the real browser: 10 of 10 came back, each missing under 1 second.
 
 ### 3.3 Export
 
@@ -314,7 +323,7 @@ Storage adds up every month, which is another argument for expiring videos. R2 c
 |---|---|---|
 | Upload after editing | The original stays private; simpler server | Link is ready later than with upload-while-recording |
 | Edit in the browser | No video servers to pay for | Slower on weak laptops; the tab must stay open |
-| Chrome and Edge for recording | One well-tested path | Firefox and Safari users can only watch at first |
+| Chrome, Edge and Firefox for recording | Covers most desktop browsers | Firefox recordings need a full re-encode at export; Safari users can only watch at first |
 | Camera as a separate track | Reliable in background tabs; movable | Camera recordings always need the full export |
 | Plain MP4, one quality | Simple, plays everywhere | No automatic lower quality on slow connections |
 | Rust | Low memory, strict states, your preference | Slower first version |
@@ -326,10 +335,8 @@ Each is tested in the milestone that needs it, before building on top.
 
 | Unknown | Fallback |
 |---|---|
-| One click opens both the screen picker and floating controls | Two clicks |
 | Recording 10+ minutes with our tab in the background | Shorter limit and a warning |
 | Screen and camera staying in sync | Correct the offset at export |
 | Memory use when exporting 30 minutes | Write the output to disk; lower the limit |
-| Real browser kill and recovery | None. This has to work |
 | Playback on Safari and iPhone | Needs a real device |
 | Live masks in a background tab | Drop P2-4 |

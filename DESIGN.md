@@ -244,7 +244,7 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 │    Record in your browser. Blur what's private.           │
 │         The original never leaves your computer.          │
 │           [ Start recording ]   Watch the demo            │
-│           Chrome and Edge. No account to record.          │
+│      Chrome, Edge and Firefox. No account to record.      │
 │   ┌───────────────────────────────────────────────────┐   │
 │   │             glass X, then the real demo           │   │
 └───┴───────────────────────────────────────────────────┴───┘

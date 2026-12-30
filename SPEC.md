@@ -290,7 +290,7 @@ Sign in with GitHub, or with email and password.
 - **AC3** They stay on the right moment through pauses and trimming.
 - **AC4** Viewers see them on the timeline.
 
-**Edge cases:** a web page cannot catch a key press while you are in another app. The floating controls are the answer, and they work in Chrome and Edge only. Elsewhere bookmarks can be added after recording.
+**Edge cases:** a web page cannot catch a key press while you are in another app. The floating controls are the answer, and they work in Chrome, Edge and recent Firefox. Elsewhere bookmarks can be added after recording.
 
 **How we check it:** bookmark at known clock times with a pause in between; each must land within half a second.
 
@@ -356,7 +356,8 @@ Measured on this laptop (no hardware video encoding): a 20-second 1080p test cli
 | | Record and edit | Watch |
 |---|---|---|
 | Chrome, Edge (desktop) | Yes | Yes |
-| Firefox, Safari (desktop) | Not at first; explained clearly | Yes |
+| Firefox (desktop) | Yes, a window or a whole screen. It can't share a single tab or the computer's sound | Yes |
+| Safari (desktop) | Not at first; explained clearly | Yes |
 | Phones | No, phone browsers cannot capture the screen | Yes |
 
 **Proposed free limits** (they protect a small budget): 30 minutes per video, 25 videos, 2 GB per account, 60 minutes of transcription and 10 AI plans a month.
