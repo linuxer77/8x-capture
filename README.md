@@ -39,7 +39,7 @@ You need Docker, Rust 1.99 or newer, Node 24 or newer, and Chrome for the browse
 ./types    # after changing the API: regenerate the website's types
 ```
 
-`./dev` creates local keys in `api/.env`. That file is never committed. Transcripts need `GROQ_API_KEY` there, and plans need `OPENDESIGN_API_KEY`. Without them, everything else works.
+`./dev` creates local keys in `api/.env`. That file is never committed. Transcripts need `DEEPGRAM_KEY` there, and plans need `OPENDESIGN_API_KEY`. Without them, everything else works.
 
 ## Put it online
 

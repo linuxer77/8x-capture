@@ -2,11 +2,14 @@
 
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     Json, Router,
-    extract::{Multipart, State},
+    extract::{Query, State},
     http::{HeaderMap, Method, StatusCode},
     response::IntoResponse,
     routing::post as route_post,
@@ -47,13 +50,12 @@ impl Outside {
 async fn hear(
     State(outside): State<Outside>,
     headers: HeaderMap,
-    mut form: Multipart,
+    Query(asked): Query<HashMap<String, String>>,
+    sound: String,
 ) -> impl IntoResponse {
-    let mut asked = json!({ "key": headers["authorization"].to_str().unwrap() });
-    while let Some(field) = form.next_field().await.unwrap() {
-        let name = field.name().unwrap().to_owned();
-        asked[name] = String::from_utf8_lossy(&field.bytes().await.unwrap()).into();
-    }
+    let mut asked = json!(asked);
+    asked["key"] = headers["authorization"].to_str().unwrap().into();
+    asked["sound"] = sound.into();
     outside.next(asked)
 }
 
@@ -64,14 +66,14 @@ async fn think(State(outside): State<Outside>, Json(asked): Json<Value>) -> impl
 async fn setup(db: &PgPool) -> (AppState, Router, Outside) {
     let outside = Outside::default();
     let router = Router::new()
-        .route("/audio/transcriptions", route_post(hear))
+        .route("/listen", route_post(hear))
         .route("/chat/completions", route_post(think))
         .with_state(outside.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let service = |key: &str| Some(ServiceConfig { key: key.into(), url: url.clone() });
-    let ai = AiConfig { groq: service("speech-key"), opendesign: service("plan-key") };
+    let ai = AiConfig { deepgram: service("speech-key"), opendesign: service("plan-key") };
     let state = state_with(db.clone(), &storage_config(), None, ai);
     (state.clone(), routes::router(state), outside)
 }
@@ -98,20 +100,13 @@ async fn start(app: &Router, cookie: &str, video: &Value, what: &str) -> Reply {
 }
 
 fn heard() -> Value {
-    let line = |start: f64, end: f64, text: &str| json!({ "start": start, "end": end, "text": text, "avg_logprob": -0.2, "compression_ratio": 1.1, "no_speech_prob": 0.01 });
-    let mut made_up = line(9.0, 12.0, " Thank you.");
-    made_up["no_speech_prob"] = 0.9.into();
-    made_up["avg_logprob"] = (-1.4).into();
-    // Segments begin with the silence before them. Words don't.
-    let word = |start: f64, end: f64| json!({ "word": "", "start": start, "end": end });
-    let mut words: Vec<_> = (0..9).map(|at| word(1.0 + f64::from(at) * 0.2, 3.0)).collect();
-    words.extend([word(3.2, 4.0), word(4.0, 5.0), word(5.0, 6.0), word(6.0, 99.0)]);
-    words.extend([word(9.0, 10.0), word(10.0, 12.0)]);
-    json!({ "text": "", "words": words, "segments": [
-        line(0.0, 3.2, " The total is wrong\nwhen the cart is empty."),
-        line(3.2, 99.0, " It should say zero."),
-        made_up,
-    ]})
+    let sentence =
+        |start: f64, end: f64, text: &str| json!({ "start": start, "end": end, "text": text });
+    let paragraphs = json!([
+        { "sentences": [sentence(1.0, 3.0, "The total is wrong\nwhen the cart is empty."), sentence(3.0, 3.1, "...")] },
+        { "sentences": [sentence(3.2, 99.0, "It should say zero.")] },
+    ]);
+    json!({ "results": { "channels": [{ "alternatives": [{ "paragraphs": { "paragraphs": paragraphs } }] }] } })
 }
 
 fn answer(plan: Value) -> Value {
@@ -168,16 +163,16 @@ async fn sound_becomes_a_transcript_once(db: PgPool) {
 
     let asked = outside.asked();
     assert_eq!(asked.len(), 2);
-    assert_eq!(asked[1]["key"], "Bearer speech-key");
-    assert_eq!(asked[1]["file"], "the sound");
-    assert_eq!(asked[1]["model"], "whisper-large-v3-turbo");
+    assert_eq!(asked[1]["key"], "Token speech-key");
+    assert_eq!(asked[1]["sound"], "the sound");
+    assert_eq!(asked[1]["mip_opt_out"], "true", "they must not keep it");
 
     let done = notes(&app, "", &video).await;
     assert_eq!(done.headers["cache-control"], "no-store");
     assert_eq!(done.body["transcript"], "ready");
     assert!(done.body["offers"].is_null());
     let lines = done.body["lines"].as_array().unwrap();
-    assert_eq!(lines.len(), 2, "made-up words are left out");
+    assert_eq!(lines.len(), 2, "a line without words is left out");
     assert_eq!(lines[0]["text"], "The total is wrong when the cart is empty.");
     assert_eq!((&lines[0]["start_ms"], &lines[0]["end_ms"]), (&json!(1000), &json!(3000)));
     // Never past the end of the video.
@@ -248,7 +243,10 @@ async fn a_transcript_that_fails_is_not_counted(db: PgPool) {
     // Nobody speaks: that's an answer, not a failure.
     send_sound(&app, &priya, &video).await;
     start(&app, &priya, &video, "/transcript/start").await;
-    outside.will_answer(200, json!({ "segments": [] }));
+    outside.will_answer(
+        200,
+        json!({ "results": { "channels": [{ "alternatives": [{ "transcript": "" }] }] } }),
+    );
     jobs::run_next(&state).await.unwrap();
     assert_eq!(notes(&app, &priya, &video).await.body["transcript"], "silent");
 
@@ -383,7 +381,7 @@ async fn real_deepseek_writes_careful_plans(db: PgPool) {
     let nothing = ["Testing, testing.", "Is this on?", "Okay, looks like it's recording."];
     let key = std::env::var("OPENDESIGN_API_KEY").expect("set OPENDESIGN_API_KEY");
     let url = "https://amr-link.open-design.ai/v1".to_owned();
-    let ai = AiConfig { groq: None, opendesign: Some(ServiceConfig { key, url }) };
+    let ai = AiConfig { deepgram: None, opendesign: Some(ServiceConfig { key, url }) };
     let state = state_with(db.clone(), &storage_config(), None, ai);
     let app = routes::router(state.clone());
     let priya = person(&app, "priya").await;

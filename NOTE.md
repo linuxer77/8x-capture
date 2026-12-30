@@ -21,6 +21,6 @@ Loom is good at "watch this". Developers often need a bit more: show the bug wit
 
 ## How it's built
 
-Next.js on Vercel. A Rust API with PostgreSQL on AWS Lightsail. Private S3 storage. Transcripts by Whisper on Groq, plans by DeepSeek, and both only when you ask.
+Next.js on Vercel. A Rust API with PostgreSQL on AWS Lightsail. Private S3 storage. Transcripts by Deepgram, plans by DeepSeek, and both only when you ask.
 
 The demo on the home page was recorded, blurred, shared, commented on and turned into a plan with the app itself. The app in that recording is invented.

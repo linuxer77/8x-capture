@@ -11,7 +11,10 @@ step() { # name, command...
 }
 no_secrets() {
   ! git ls-files -co --exclude-standard -z | grep -zv '^web/package-lock.json$' |
-    xargs -0 grep -nIE '\b(tk_|keen_|sk-ant-|gsk_|ghp_|gho_|github_pat_|monid_live_|cfat_|cfut_)[A-Za-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY' /dev/null
+    xargs -0 grep -nIE '\b(tk_|keen_|sk-ant-|gsk_|ghp_|gho_|github_pat_|monid_live_|cfat_|cfut_)[A-Za-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY' /dev/null &&
+    # Some keys have no telling prefix, so this computer's own ones are looked for too.
+    ! git ls-files -co --exclude-standard -z |
+      xargs -0 grep -nIFf <(cat api/.env infra/server/*.env 2>/dev/null | sed -nE 's/^[A-Z0-9_]*(KEY|SECRET|PASSWORD)=(.{20,})$/\2/p') /dev/null
 }
 types_current() {
   (cd api && ./target/debug/capture-api openapi) >"$logs/openapi.json" &&
@@ -28,7 +31,7 @@ web() {
     API_URL=http://127.0.0.1:8081 NEXT_TELEMETRY_DISABLED=1 step web-build npx next build)
 }
 browser() {
-  (cd api && PORT=8081 PUBLIC_URL=http://localhost:3100 GROQ_API_KEY=test GROQ_BASE_URL=http://127.0.0.1:8090 \
+  (cd api && PORT=8081 PUBLIC_URL=http://localhost:3100 DEEPGRAM_KEY=test DEEPGRAM_BASE_URL=http://127.0.0.1:8090 \
     OPENDESIGN_API_KEY=test OPENDESIGN_BASE_URL=http://127.0.0.1:8090 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
   (cd web && API_URL=http://127.0.0.1:8081 exec npx next start -p 3100) >"$logs/web" 2>&1 & local site=$!
   curl -s --retry 40 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3100/api/readyz

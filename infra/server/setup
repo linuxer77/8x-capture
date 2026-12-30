@@ -63,6 +63,6 @@ S3_BUCKET=$bucket
 S3_ACCESS_KEY_ID=$key_id
 S3_SECRET_ACCESS_KEY=$key_secret
 PUBLIC_URL=$site
-$(grep -E '^(GROQ_API_KEY|OPENDESIGN_API_KEY)=' ../../api/.env)
+$(grep -E '^(DEEPGRAM_KEY|OPENDESIGN_API_KEY)=' ../../api/.env)
 END
 echo "Done: $ip. Secrets are in server.env and api.env, which git ignores. Next: ./deploy"

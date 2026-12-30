@@ -14,7 +14,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M2 | Record | Record, save, recover after a crash | Built and tested here. Needs your try with a real mic, camera and screen |
 | M3 | Share | Export, upload, watch, library | Built and tested here. Completes the core product |
 | M4 | Edit | Trim, blur, highlight, bookmarks | Built and tested here. Needs your try |
-| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here, with the real Groq and DeepSeek. Needs your try |
+| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here, with the real Deepgram and DeepSeek. Needs your try |
 | M6 | Launch | Landing page, demo, submission | Landing page, demo, README and note are done. Going online is next |
 
 **Later, after submission:** AI summary, view counts, search, automatic hiding while recording.
@@ -82,7 +82,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Edit the plan, or copy it as Markdown for an issue or a coding agent
 - [x] A restart in the middle still finishes the job, once
 - [x] Monthly limits: 60 minutes of transcripts, 10 plans. Failures don't count
-- [x] Tried with the real Groq and DeepSeek: a 22-second video had its transcript in 2 seconds and its plan in 7. Lines are within 0.1 s of what was said
+- [x] Tried with the real Deepgram and DeepSeek. A 22-second recording is written down in about 2 seconds, with a line and a time for each sentence
 - [ ] Tried with a real voice. So far with a computer voice, in English
 - [x] Expiry: 1 hour, 24 hours, 7 days or a date. Then the page, the API and even a copied file link stop working, and everything is deleted
 - [x] Password: until it's entered, the title and picture stay hidden. A new password locks everyone out. Guesses are limited

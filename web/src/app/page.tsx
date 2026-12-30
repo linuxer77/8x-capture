@@ -109,7 +109,7 @@ export default function Home() {
               The finished copy, its title and your bookmarks. Stored in Mumbai until you delete the video.
             </Row>
             <Row term="When you ask for a transcript">
-              The sound of the shared copy goes to Groq, which writes it down.
+              The sound of the shared copy goes to Deepgram, which writes it down and doesn’t keep it.
             </Row>
             <Row term="When you ask for a plan">
               The transcript, title and bookmarks go to DeepSeek through OpenDesign. You see exactly what first.

@@ -83,7 +83,7 @@ export function Transcript({ videoId, notes, current, getUrl, onSeek, onChanged 
       <p className="text-text-2">
         {status === "failed"
           ? "The transcript couldn’t be made. The video is fine, and this didn’t count towards your monthly limit."
-          : "Turn what’s said into text and captions. This sends the video’s sound to Groq, a speech-to-text service. We delete our copy of the sound afterwards."}
+          : "Turn what’s said into text and captions. This sends the video’s sound to Deepgram, a speech-to-text service. Neither of us keeps the sound afterwards."}
       </p>
       <Button className="mt-4" onClick={() => void start()}>
         {status === "failed" ? "Try again" : "Make a transcript"}

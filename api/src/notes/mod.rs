@@ -35,7 +35,7 @@ pub struct Ai {
 impl Ai {
     pub fn new(config: AiConfig) -> Result<Self, String> {
         Ok(Self {
-            speech: config.groq.map(transcript::Speech::new).transpose()?,
+            speech: config.deepgram.map(transcript::Speech::new).transpose()?,
             planner: config.opendesign.map(plan::Planner::new).transpose()?,
         })
     }

@@ -12,10 +12,6 @@ const PORT = 8090;
 const asked: { sound: Buffer[]; plan: string[] } = { sound: [], plan: [] };
 let server: Server;
 
-const line = (start: number, end: number, text: string) => ({
-  ...{ start, end, text },
-  ...{ avg_logprob: -0.2, compression_ratio: 1.2, no_speech_prob: 0.01 },
-});
 const plan = {
   goal: "The cart shows the right total, also when it’s empty.",
   steps: [
@@ -36,16 +32,15 @@ test.beforeAll(async ({}, info) => {
   server = createServer(async (request, response) => {
     const body = Buffer.concat(await request.toArray());
     response.setHeader("content-type", "application/json");
-    if (request.url === "/audio/transcriptions") {
-      const type = request.headers["content-type"]!;
-      const form = await new Response(body, { headers: { "content-type": type } }).formData();
-      asked.sound.push(Buffer.from(await (form.get("file") as File).arrayBuffer()));
-      const segments = [
-        line(0, 4, " The cart total shows NaN when it’s <empty>."),
-        line(4, 8, " It should just say zero."),
-        line(8, 12, " And it ignores the shop’s currency."),
+    if (request.url?.startsWith("/listen?")) {
+      asked.sound.push(body);
+      const sentences = [
+        { start: 0, end: 4, text: "The cart total shows NaN when it’s <empty>." },
+        { start: 4, end: 8, text: "It should just say zero." },
+        { start: 8, end: 12, text: "And it ignores the shop’s currency." },
       ];
-      response.end(JSON.stringify({ segments }));
+      const alternatives = [{ paragraphs: { paragraphs: [{ sentences }] } }];
+      response.end(JSON.stringify({ results: { channels: [{ alternatives }] } }));
     } else {
       asked.plan.push(body.toString());
       const usage = { prompt_tokens: 10, completion_tokens: 10 };

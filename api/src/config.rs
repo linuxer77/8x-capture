@@ -14,7 +14,7 @@ pub struct Config {
 #[derive(Default)]
 pub struct AiConfig {
     /// Speech to text.
-    pub groq: Option<ServiceConfig>,
+    pub deepgram: Option<ServiceConfig>,
     /// Handoffs, written by DeepSeek.
     pub opendesign: Option<ServiceConfig>,
 }
@@ -115,7 +115,7 @@ impl Config {
             })
         };
         let ai = AiConfig {
-            groq: service("GROQ_API_KEY", "GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            deepgram: service("DEEPGRAM_KEY", "DEEPGRAM_BASE_URL", "https://api.deepgram.com/v1"),
             opendesign: service(
                 "OPENDESIGN_API_KEY",
                 "OPENDESIGN_BASE_URL",

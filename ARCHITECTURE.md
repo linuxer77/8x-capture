@@ -13,7 +13,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
 | Backend hosting | **AWS Lightsail**, one small server with a fixed address |
 | Database | PostgreSQL on the same server |
 | Video files | **Amazon S3**, private bucket. Any S3-compatible storage works |
-| Speech to text | Whisper large v3 turbo on Groq |
+| Speech to text | Nova-3 by Deepgram |
 | Plans | DeepSeek V4.1 Flash, through OpenDesign |
 
 ```
@@ -30,7 +30,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
  └───┬────┘            └────▲─────┘              └───┬────┘
      ▼                      │ signs links, checks, deletes
  ┌──────────────────────────┴──────┐
- │ Rust API + job worker (server)  │──► Groq (audio, only if asked)
+ │ Rust API + job worker (server)  │──► Deepgram (audio, only if asked)
  └───────────────┬─────────────────┘──► DeepSeek (text, only if asked)
                  ▼
             PostgreSQL
@@ -239,7 +239,7 @@ Signed links are not cached near the viewer. That is fine at this size. At large
 ## 6. AI pipeline
 
 ```
-finished video ─► mono audio (browser) ─► S3 ─► Whisper ─► timed segments
+finished video ─► mono audio (browser) ─► S3 ─► Deepgram ─► timed sentences
                                                               │
                      bookmarks + notes ───────────────────────┤
                                                               ▼
@@ -250,11 +250,11 @@ Nothing runs by itself. The owner presses a button, and sees what is sent.
 
 ### Speech to text
 
-**Groq, `whisper-large-v3-turbo`,** at $0.04 an hour of audio, or about **$0.003 for 5 minutes**. It returns word and segment times, which captions and citations need. Files up to 25 MB on the free tier: over an hour and a half of audio at 32 kbps.
+**Deepgram, `nova-3`,** at a list price of $0.0043 a minute, or about **$0.02 for 5 minutes**. It finds the language itself and returns sentences with their times, which captions and citations need.
 
-Alternative: the same model on Cloudflare at about $0.0005 a minute, slightly cheaper and one fewer company. I did not confirm that it returns word times. Speech to text sits behind one interface, so switching is easy.
+We started with Whisper on Groq. It's about six times cheaper, but it invents words in silence and its sentence times can be a second early, so it needed corrections. Deepgram returned nothing for silence and for noise when we tried it. Speech to text sits behind one interface, so switching is easy.
 
-The browser takes the sound from the shared copy, so nothing that was trimmed off is in it. If it is silent, nothing is sent. The audio file is deleted after transcription. Whisper sometimes invents words in silence, so segments it is unsure about are dropped. Its sentence times can be a second early, so each line is timed by its first and last word instead: within 0.1 seconds in our test.
+The browser takes the sound from the shared copy, so nothing that was trimmed off is in it. If it is silent, nothing is sent. The audio file is deleted after transcription.
 
 ### Summaries and plans
 
@@ -270,7 +270,7 @@ Plan shape: `goal`, `steps[] {title, detail, evidence[]}`, `acceptance_checks[]`
 
 **Measured on 30 December 2026** with five short walkthroughs: about 680 tokens in and 450 out, so about $0.0004 a plan at list price. Each took 2 to 10 seconds.
 
-**Data note:** OpenDesign says it stores no prompts or answers. The interface says where the text goes before it's sent. Groq's retention terms still need checking before launch.
+**Data note:** OpenDesign says it stores no prompts or answers. The interface says where the text goes before it's sent. Deepgram may keep some sound to improve its models unless each request says no (`mip_opt_out=true`). Ours do, and a test checks it. Then it keeps the sound only while it works on it.
 
 **Later:** bookmark screenshots would help with "this button here". They would come only from the blurred copy.
 
@@ -341,7 +341,7 @@ Storage adds up every month, which is another argument for expiring videos. S3 a
 | Password guessing | Argon2id and rate limits by account and address |
 | Script in titles or comments | Shown as text only; strict content security policy |
 | Fake or huge uploads | Signed size and type, quota before upload, real check afterwards |
-| Leaked keys | Storage, Groq and OpenDesign keys only on the backend |
+| Leaked keys | Storage, Deepgram and OpenDesign keys only on the backend |
 | Private text in logs | Never log titles, transcripts, comments or signed links |
 
 ## 9. Testing

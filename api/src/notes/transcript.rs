@@ -22,7 +22,7 @@ use crate::{
     videos::discard_file,
 };
 
-/// Half an hour of speech is about 7 MB. The service accepts up to 25.
+/// Half an hour of speech is about 7 MB.
 const MAX_AUDIO: i64 = 20_000_000;
 const LONGEST_LINE: usize = 1000;
 
@@ -246,70 +246,62 @@ fn one_line(text: &str) -> String {
     text.replace('\0', "").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Speech to text, at a service that works like OpenAI's.
+/// Speech to text, by Deepgram.
 pub struct Speech {
     http: reqwest::Client,
     config: ServiceConfig,
 }
 
+/// Each part is missing when nobody speaks.
 #[derive(Deserialize)]
 struct Heard {
-    #[serde(default)]
-    segments: Vec<Segment>,
-    #[serde(default)]
-    words: Vec<Word>,
+    results: Results,
 }
 
 #[derive(Deserialize)]
-struct Word {
-    start: f64,
-    end: f64,
-}
-
-impl Heard {
-    /// A segment's own times can be a second off, because they include the
-    /// silence before it. Its first and last word are much closer.
-    fn segments(self) -> Vec<Segment> {
-        let Self { mut segments, words } = self;
-        let counts: Vec<_> =
-            segments.iter().map(|segment| segment.text.split_whitespace().count()).collect();
-        // Not so in languages without spaces, which keep the rough times.
-        if counts.iter().sum::<usize>() == words.len() {
-            let mut rest = &words[..];
-            for (segment, count) in segments.iter_mut().zip(counts) {
-                let (own, after) = rest.split_at(count);
-                if let [first, ..] = own {
-                    segment.start = first.start;
-                }
-                if let [.., last] = own {
-                    segment.end = last.end;
-                }
-                rest = after;
-            }
-        }
-        segments
-    }
+struct Results {
+    channels: Vec<Channel>,
 }
 
 #[derive(Deserialize)]
-struct Segment {
+struct Channel {
+    alternatives: Vec<Alternative>,
+}
+
+#[derive(Deserialize)]
+struct Alternative {
+    paragraphs: Option<Paragraphs>,
+}
+
+#[derive(Deserialize)]
+struct Paragraphs {
+    paragraphs: Vec<Paragraph>,
+}
+
+#[derive(Deserialize)]
+struct Paragraph {
+    sentences: Vec<Sentence>,
+}
+
+#[derive(Deserialize)]
+struct Sentence {
     start: f64,
     end: f64,
     text: String,
-    #[serde(default)]
-    avg_logprob: f64,
-    #[serde(default)]
-    compression_ratio: f64,
-    #[serde(default)]
-    no_speech_prob: f64,
 }
 
-impl Segment {
-    /// The model makes words up when nobody speaks. These are the signs it
-    /// gives, with the limits its makers use.
-    fn is_speech(&self) -> bool {
-        let made_up = self.no_speech_prob > 0.6 && self.avg_logprob < -1.0;
-        !made_up && self.compression_ratio <= 2.4 && self.text.chars().any(char::is_alphanumeric)
+impl Heard {
+    /// The sound has one channel, and we ask for one reading of it.
+    fn sentences(self) -> Vec<Sentence> {
+        let first = self.results.channels.into_iter().next();
+        let first = first.and_then(|channel| channel.alternatives.into_iter().next());
+        let paragraphs = first.and_then(|reading| reading.paragraphs);
+        paragraphs
+            .into_iter()
+            .flat_map(|found| found.paragraphs)
+            .flat_map(|paragraph| paragraph.sentences)
+            .filter(|sentence| sentence.text.chars().any(char::is_alphanumeric))
+            .collect()
     }
 }
 
@@ -323,21 +315,19 @@ impl Speech {
     }
 
     async fn listen(&self, sound: Vec<u8>) -> Result<Heard, Failure> {
-        let file = reqwest::multipart::Part::bytes(sound)
-            .file_name("sound.webm")
-            .mime_str("audio/webm")?;
-        let form = reqwest::multipart::Form::new()
-            .part("file", file)
-            .text("model", "whisper-large-v3-turbo")
-            .text("response_format", "verbose_json")
-            .text("timestamp_granularities[]", "segment")
-            .text("timestamp_granularities[]", "word")
-            .text("temperature", "0");
         let reply = self
             .http
-            .post(format!("{}/audio/transcriptions", self.config.url))
-            .bearer_auth(&self.config.key)
-            .multipart(form)
+            .post(format!("{}/listen", self.config.url))
+            .query(&[
+                ("model", "nova-3"),
+                ("detect_language", "true"),
+                ("smart_format", "true"),
+                // Otherwise they may keep some of it to improve their models.
+                ("mip_opt_out", "true"),
+            ])
+            .header("authorization", format!("Token {}", self.config.key))
+            .header("content-type", "audio/webm")
+            .body(sound)
             .send()
             .await?;
         let status = reply.status();
@@ -362,8 +352,7 @@ pub async fn work(state: &AppState, job: &Job) -> Result<(), Failure> {
     let heard = speech.listen(sound).await?;
 
     let ms = |seconds: f64| ((seconds * 1000.0) as i32).clamp(0, video.duration_ms);
-    let segments = heard.segments();
-    let lines: Vec<_> = segments.iter().filter(|segment| segment.is_speech()).collect();
+    let lines = heard.sentences();
     let mut change = state.db.begin().await?;
     if !job.finish(&mut change).await? {
         return Ok(());
@@ -404,26 +393,4 @@ pub async fn give_up(
     // They didn't get it, so it doesn't count.
     spend(change, video.owner_id, -i64::from(video.duration_ms), 0).await?;
     discard_file(change, &video.audio_key()).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn made_up_lines_are_dropped() {
-        let line = |text: &str, no_speech_prob, avg_logprob, compression_ratio| Segment {
-            start: 0.0,
-            end: 1.0,
-            text: text.into(),
-            avg_logprob,
-            compression_ratio,
-            no_speech_prob,
-        };
-        assert!(line("The total is wrong.", 0.1, -0.2, 1.2).is_speech());
-        assert!(line("Quiet but clear.", 0.7, -0.4, 1.2).is_speech());
-        assert!(!line("Thank you.", 0.9, -1.3, 0.8).is_speech());
-        assert!(!line("no no no no no no no no", 0.1, -0.2, 3.0).is_speech());
-        assert!(!line(" ... ", 0.1, -0.2, 1.0).is_speech());
-    }
 }
