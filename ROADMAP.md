@@ -201,7 +201,7 @@ Then build:
 - [x] Markers on the shared timeline
 - [x] Fallback where floating controls are not available
 - [x] Draw while recording: pen, arrow and box. Each can be removed afterwards
-- [x] The small window opens from the same click in Firefox too
+- [x] Firefox opens no window by itself: the controls are at the bottom of the page, with a button that moves them into one
 
 **Done when**
 - [x] bookmarks land within half a second, across a pause and a trim
@@ -280,8 +280,9 @@ Then build:
 - [x] Private recordings offer **Manage access** before the link
 - [x] Account page with details, this browser and every device
 - [x] The demo plays and grows as you scroll
-- [x] Prism light on the landing page and every page inside
-- [x] A bar that floats, with sign in, sign up and a profile menu
+- [x] Prism light on the landing page only
+- [x] A plain bar on the landing page with a way into the app, and a sidebar on every page inside
+- [x] Recording controls on one line, and no extra window in Firefox
 - [x] Landing page headings and descriptions of two lines at most
 - [x] Tab icon for browsers that ask for `favicon.ico`
 

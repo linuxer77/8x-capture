@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
-import { FloatingControls } from "@/components/recording-controls";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useSyncExternalStore } from "react";
+import { FloatingControls, type Live, PageControls } from "@/components/recording-controls";
 import { clock } from "@/lib/format";
 import { recorder } from "@/lib/recorder/session";
 
@@ -36,5 +36,19 @@ export function RecorderHost() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [live]);
 
-  return controls ? <FloatingControls session={session} target={controls} /> : null;
+  return (
+    <>
+      {controls && <FloatingControls session={session} target={controls} />}
+      {live && (
+        <Suspense>
+          <OnPage live={session} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/** The editor has its own use for the same keys. */
+function OnPage({ live }: { live: Live }) {
+  return <PageControls live={live} keys={usePathname() === "/record"} />;
 }

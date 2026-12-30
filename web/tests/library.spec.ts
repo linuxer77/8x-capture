@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { addRecording, makeVideo } from "./tools/recordings";
 
-test("the next step is clear for local, private and shared recordings", async ({ page, context, isMobile }, info) => {
+test("the next step is clear for local, private and shared recordings", async ({ page, context }, info) => {
   test.setTimeout(60_000);
   const shot = async (name: string) => {
     // Menus and dialogs have finished opening by then.
@@ -22,8 +22,7 @@ test("the next step is clear for local, private and shared recordings", async ({
   await expect.poll(() => main.locator("li img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(300);
   // The page doesn't jump when the first recording arrives.
   expect(await title.boundingBox()).toEqual(before);
-  // On a phone the links are in the menu.
-  if (!isMobile) await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recordings" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Recordings" })).toHaveAttribute("aria-current", "page");
   await shot("local");
   await expect(main.getByRole("link", { name: /^Edit Recording from/ })).toHaveAttribute("href", `/edit/${id}`);
 

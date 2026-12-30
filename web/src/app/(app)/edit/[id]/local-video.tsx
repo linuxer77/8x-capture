@@ -94,7 +94,7 @@ export function LocalVideo({ id }: { id: string }) {
             <ProgressValue className="font-mono text-small tabular-nums" />
           </div>
           <ProgressTrack className="mt-3 h-1 overflow-hidden rounded-full bg-line-strong">
-            <ProgressIndicator className="h-full rounded-full bg-(image:--spectrum)" />
+            <ProgressIndicator className="h-full rounded-full bg-text" />
           </ProgressTrack>
         </Progress>
       );

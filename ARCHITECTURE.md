@@ -83,13 +83,13 @@ camera ────────────────────────�
 
 WebM is safest for saving. H.264 inside it means we can turn it into MP4 later without re-encoding.
 
-**Firefox records VP8**, because it can't record H.264. Those recordings are repacked as WebM, and will be re-encoded to H.264 at export (Firefox 160 reports it can do that). In Firefox the order below is reversed: the screen picker first, then the floating controls in the same click. The other way round, opening the window uses up the click and the picker is refused.
+**Firefox records VP8**, because it can't record H.264. Those recordings are repacked as WebM, and will be re-encoded to H.264 at export (Firefox 160 reports it can do that).
 
 **Camera as a separate track.** Browsers slow down drawing in background tabs, so merging the camera live is risky. Kept separate, the bubble can also be moved or removed after recording. The cost: a recording with a camera has to be re-encoded at export.
 
-**Floating controls** use Document Picture-in-Picture. One click opens both. In Chrome only in this order: controls first, then the screen picker. Afterwards the click is too old and the browser refuses. If the window can't open, the page has the same controls. They do appear in whole-screen recordings, and we say so.
+**Floating controls** use Document Picture-in-Picture. In Chrome and Edge one click opens both, and only in this order: controls first, then the screen picker. Afterwards the click is too old and the browser refuses. Firefox makes that window large and shows it empty first, so there it opens only with its own button. The same controls are always at the bottom of our page. They do appear in whole-screen recordings, and we say so.
 
-**Drawings** made while recording are stored as timed edits, like bookmarks, and painted by the same code in the editor and in the exported copy. A website can't draw over other apps, so people draw on the live picture in the floating window.
+**Drawings** made while recording are stored as timed edits, like bookmarks, and painted by the same code in the editor and in the exported copy. A website can't draw over other apps, so people draw on the live picture, in the floating window or in our page.
 
 **Sound.** The tab and the mic are mixed into one track. That track exists even with neither, because without it a screen where nothing moves loses its last second. Tab sound has the browser's phone-call processing turned off: by default Chrome records a tab in mono with noise removal.
 

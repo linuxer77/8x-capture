@@ -14,7 +14,7 @@ const gap = "mt-24 sm:mt-40";
 export default function Home() {
   return (
     <div className="flex-1 overflow-x-clip [--side:clamp(20px,4vw,56px)]">
-      <SiteHeader current="home" />
+      <SiteHeader home />
       <main>
         <div className="mx-auto max-w-[440px] px-(--side)">
           <Unfinished />
@@ -30,9 +30,9 @@ export default function Home() {
             <div className="prism-rim overflow-hidden rounded-video">
               <Image
                 src="/demo/record.webp"
-                alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, the drawing tools, and a Bug bookmark that was just saved"
+                alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, above one row of controls and drawing tools"
                 width={1200}
-                height={946}
+                height={753}
                 unoptimized
                 className="w-full"
               />

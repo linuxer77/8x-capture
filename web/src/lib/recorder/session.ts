@@ -105,18 +105,28 @@ export function canRecordTabs() {
 }
 
 type PictureInPicture = {
-  requestWindow(options: { width: number; height: number; preferInitialWindowPlacement: boolean }): Promise<Window>;
+  requestWindow(options: {
+    width: number;
+    height: number;
+    preferInitialWindowPlacement: boolean;
+    disallowReturnToOpener: boolean;
+  }): Promise<Window>;
 };
 
-/** The small window's size, without and with the picture to draw on. */
-export const CONTROLS = { small: [400, 176], drawing: [760, 603] } as const;
+/** The small window's size, without and with the picture to draw on. Chrome allows nothing lower than 52. */
+export const CONTROLS = { small: [332, 52], drawing: [800, 502] } as const;
 
 async function openControls() {
   const api = (window as { documentPictureInPicture?: PictureInPicture }).documentPictureInPicture;
   if (!api || controls) return;
   const [width, height] = CONTROLS.small;
   try {
-    const opened = await api.requestWindow({ width, height, preferInitialWindowPlacement: true });
+    const opened = await api.requestWindow({
+      width,
+      height,
+      preferInitialWindowPlacement: true,
+      disallowReturnToOpener: true,
+    });
     opened.addEventListener("pagehide", () => {
       if (controls !== opened) return;
       controls = undefined;
@@ -160,12 +170,11 @@ async function start({ mic, camera, tabAudio, saveWhenDone }: Inputs) {
 
   let screen: MediaStream;
   try {
-    // Both need the same click. In Chrome the window goes first: once the picker
-    // has been open for a few seconds, a new window is no longer allowed. In
-    // Firefox the window uses up the click, so there the picker is asked first.
-    const windowFirst = canRecordTabs();
-    if (windowFirst) await openControls();
-    const choosing = navigator.mediaDevices.getDisplayMedia({
+    // Both need the same click, and the window goes first: once the picker has
+    // been open for a few seconds, a new window is no longer allowed. In Firefox
+    // the window is large and empty, so there it only opens when asked for.
+    if (canRecordTabs()) await openControls();
+    screen = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
       // Left on, the browser treats this like a phone call: mono, with noise removal.
       audio: tabAudio && { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -173,12 +182,6 @@ async function start({ mic, camera, tabAudio, saveWhenDone }: Inputs) {
       surfaceSwitching: "include",
       systemAudio: tabAudio ? "include" : "exclude",
     } as DisplayMediaStreamOptions);
-    const opening = windowFirst ? undefined : openControls();
-    try {
-      screen = await choosing;
-    } finally {
-      await opening;
-    }
   } catch (error) {
     release();
     update({ phase: "idle", problem: explainScreen(error) });

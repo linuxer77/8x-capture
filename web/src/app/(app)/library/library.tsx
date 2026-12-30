@@ -41,7 +41,7 @@ export function Library({ shared }: { shared: Shared }) {
           alt=""
           width={440}
           height={248}
-          className="-mb-6 max-w-full mask-b-from-60% mask-b-to-78% mix-blend-lighten"
+          className="-mb-6 max-w-full mask-b-from-60% mask-b-to-78% mix-blend-lighten grayscale"
         />
         <h2 className="text-title-2">Your recordings will appear here</h2>
         <p className="mt-3 text-text-2">They stay in this browser, on this computer, until you share them.</p>

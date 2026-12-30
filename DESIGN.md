@@ -23,7 +23,7 @@ Where those two disagree, the brand README wins: the symbol is **two opposing tr
 
 ### The balance
 
-**Mostly black, crossed by prism light.** The landing page is where the light is strong. Inside the app it is faint, near the top, and never competes with a recording.
+**Prism light belongs to the landing page.** Everything after it is black, white and grey, so that the only colours on screen are the ones in a recording.
 
 ### Never
 
@@ -55,13 +55,12 @@ Taken from the logo, always in this order:
   #fff 0%, #7deaff 16%, #9171ff 32%, #fff 50%, #ffb447 72%, #ff8cae 86%, #fff 100%);
 ```
 
-**Allowed in six places:**
-1. the logo
-2. glass artwork
-3. the played part of the video timeline
-4. export and upload progress
-5. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
-6. glass edges: the top bar, pictures on the landing page and recordings in the library have a fine line that turns to colour at two corners
+**Only on the landing page**, in three places:
+1. glass artwork
+2. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
+3. glass edges: pictures have a fine line that turns to colour at two corners
+
+The logo keeps its colours everywhere. Inside the app, progress and the played part of a video are white, and glass artwork is grey.
 
 Never on text or buttons, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
 
@@ -145,19 +144,20 @@ Heights: 32 small, 40 normal, 48 landing. On touch screens everything can be tap
 ### Recording controls (floating)
 
 ```
-┌──────────────────────────────────────────┐
-│ ● Recording  02:14   ▮▮▮▯▯   ⏸   ■ Stop  │
-│ ✎ ↗ ▭         ● ● ●             ↶  ⌫     │
-│ [● Bug]    [◆ Change]    [■ Decision]    │
-└──────────────────────────────────────────┘
+┌────────────────────────────────────────┐
+│ ● 02:14 │ ⏸  ●  ◆  ■  ✎ │ (■)          │
+└────────────────────────────────────────┘
 ```
 
-- The live picture appears above the controls only while a drawing tool is on. Turning the tool off clears the drawings and shrinks the window again.
+- One line, 332 by 52, icons only, each with its name on hover. The white circle stops.
+- The same bar sits at the bottom of our own page, on dark glass. In Chrome and Edge it is also a window above other apps. In Firefox that window only opens when asked for.
+- ✎ adds the tools to the same line, and the live picture above it: ✎ ↗ ▭, three colours, undo, clear and close. Closing clears the drawings and shrinks the window again.
+- A website can't make a window see-through or remove its title bar.
 - Red, yellow and blue are ink, chosen to stand out on any page. They aren't used anywhere else in the interface.
 
-- Paused: the dot becomes hollow and the word changes to "Paused".
-- Mic problem: the meter is replaced by "No sound from mic".
-- Pressing a bookmark confirms with the saved time for 1 second.
+- Paused: the dot becomes hollow and the time stands still.
+- Mic problem: an amber crossed-out mic replaces the dot. The record page says it in words.
+- Pressing a bookmark shows a tick and the saved time for a moment.
 
 ### Timeline
 
@@ -165,7 +165,7 @@ One shared component for the player and the editor.
 
 ```
  ●        ◆                   ■              bookmarks
- ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|────────────────────    played part in spectrum
+ ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬|────────────────────    played part in white
  ○     ○○        ○                           comments
  00:14                              01:32
 ```
@@ -181,15 +181,19 @@ One shared component for the player and the editor.
 - **Highlight:** everything outside is dimmed by 60%.
 - Handles look 10px and respond at 24px. Arrow keys move by 1px, or 10px with Shift.
 - Each mask has a named bar on the timeline: "Hide 1", "Highlight 1". Boxes that follow one thing share a row, and show their ends once selected.
-- **Find private details:** progress is white, not spectrum. The result is a list with a switch for each thing, on at first. Private text is shown in mono, so that it can be compared letter by letter.
+- **Find private details:** the result is a list with a switch for each thing, on at first. Private text is shown in mono, so that it can be compared letter by letter.
 
 ### Top bar
 
-- Floats 16px from the top (12 on phones) and scrolls away with the page. Dark glass with a glass edge.
-- **Left:** the logo. **Centre:** the links, in the middle of the bar whatever is beside them. The landing page links to its own sections, the app to Record and Recordings.
-- **Right, signed out:** Sign in, Sign up. Neither is white, because the page has its own white button. Below 840px: Sign up and a menu.
-- **Right, signed in:** the person's initials. They open a menu with their name and email, Record, Recordings, Account and Sign out.
-- Signing in from a page comes back to it. Sign-in pages have no bar.
+- Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
+- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** Sign in for guests, and **Dashboard**, the way into the app. It isn't white, because the page has its own white button.
+
+### Sidebar
+
+- On every page inside, from the left edge, always in view. It replaces the top bar.
+- **Top:** the logo, Record, Recordings. **Bottom:** the person's name, which opens their account, and Sign out. Guests see Sign in and Sign up.
+- 224 wide with names. Below 1024 it's 64 wide with icons only. On a phone it's a bar along the bottom with three places.
+- Signing in from a page comes back to it. Sign-in pages have no sidebar.
 
 ### Video row or card
 
@@ -406,7 +410,7 @@ Screenshots at 390, 768 and 1440 wide, looked at one by one:
 
 - [ ] the first screen makes it obvious what is recorded and where to start
 - [ ] one white button, and it is the right one
-- [ ] spectrum only in the six allowed places
+- [ ] spectrum only on the landing page, apart from the logo
 - [ ] a very long title, and one with no spaces
 - [ ] empty, loading, failed and offline states
 - [ ] no sideways scrolling at 390, and nothing broken at 200% zoom

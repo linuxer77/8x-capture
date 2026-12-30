@@ -33,7 +33,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Choose a microphone and camera, and see that they work
 - [x] Record a tab, with pause
 - [ ] Record a window and a whole screen (built, needs a person to choose one)
-- [x] A small window opens by itself with the controls, in Chrome and in Firefox
+- [x] A one-line bar with the controls, at the bottom of the page. In Chrome it's also a small window above other apps. Firefox opens no window unless you ask
 - [x] Draw while recording: pen, arrow and box in three colours, undo and clear. Drawings are in the shared video, and each can be removed in the editor
 - [x] Save to this computer every second
 - [x] "Save a file when I stop", for people who don't want to depend on the browser's storage
@@ -90,7 +90,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 ## M6: Launch
 
 - [x] Landing page where scrolling opens the glass X into a real recording, and visitors hide something themselves
-- [x] Prism light across the site
+- [x] Prism light on the landing page only. Inside, everything is black, white and grey
+- [x] **Dashboard** in the landing page's bar leads into the app, where a sidebar replaces the bar
 - [x] Demo made with the app itself: `design/demo/make.mjs`
 - [x] README and the submission note
 - [ ] Online, and tested there

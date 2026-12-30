@@ -44,7 +44,15 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
   await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
   await expect(page).toHaveTitle(/● Recording 00:0/);
   await expect(controls.locator("video")).toHaveCount(0);
-  await controls.setViewportSize({ width: 400, height: 176 });
+  await controls.setViewportSize({ width: 332, height: 52 });
+  // Everything is in it, on one line.
+  for (const button of await controls.getByRole("button").all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(332);
+    expect(box.y + box.height).toBeLessThanOrEqual(52);
+  }
+  await info.attach("page", { body: await page.screenshot(), contentType: "image/png" });
   await info.attach("mini", { body: await controls.screenshot(), contentType: "image/png" });
 
   await controls.getByRole("button", { name: "Pause" }).click();
@@ -105,7 +113,7 @@ test("what's drawn while recording is in the shared video, until it's cleared", 
   const floating = page.context().waitForEvent("page");
   await choose(page).click();
   const controls = await floating;
-  await controls.setViewportSize({ width: 760, height: 603 });
+  await controls.setViewportSize({ width: 800, height: 502 });
   await expect(page.getByRole("timer")).toHaveText("00:01", { timeout: 10_000 });
 
   const surface = controls.getByRole("img", { name: /Draw on it/ });
@@ -117,6 +125,7 @@ test("what's drawn while recording is in the shared video, until it's cleared", 
     await controls.mouse.move(...at(to), { steps: 12 });
     await controls.mouse.up();
   };
+  await controls.getByRole("button", { name: "Draw" }).click();
   await controls.getByRole("button", { name: "Box", exact: true }).click();
   await expect(controls.locator("video")).toBeVisible();
   // Over the top left corner, which is the part of the shared file that's checked below.
@@ -259,9 +268,9 @@ test("a silent microphone is pointed out before and during recording", async ({ 
   await choose(page).click();
   const controls = await floating;
   await expect(page.getByText("No sound from mic").first()).toBeVisible({ timeout: 12_000 });
-  await controls.setViewportSize({ width: 360, height: 300 });
+  await controls.setViewportSize({ width: 332, height: 52 });
   const stop = (await controls.getByRole("button", { name: "Stop" }).boundingBox())!;
-  expect(stop.x + stop.width).toBeLessThanOrEqual(360);
+  expect(stop.x + stop.width).toBeLessThanOrEqual(332);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(video(page)).toBeVisible();
 });

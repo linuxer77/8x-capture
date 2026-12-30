@@ -10,14 +10,7 @@ import { clock } from "@/lib/format";
 import { canRecord, canRecordTabs, LIMIT_MS, recorder, WARN_MS } from "@/lib/recorder/session";
 import { minutesOfSpace } from "@/lib/recorder/store";
 import { useDevice } from "@/lib/recorder/use-device";
-import {
-  BookmarkButtons,
-  type Live,
-  PauseButton,
-  RecordingState,
-  Sound,
-  StopButton,
-} from "@/components/recording-controls";
+import { type Live, RecordingState, Sound } from "@/components/recording-controls";
 import { DeviceRow } from "./device-row";
 
 const noChange = () => () => {};
@@ -26,11 +19,10 @@ const SAVE_FILE = "save-file";
 export function RecordScreen() {
   const session = useSyncExternalStore(recorder.subscribe, recorder.get, recorder.getServer);
   const supported = useSyncExternalStore(noChange, canRecord, () => undefined);
-  const controls = recorder.getControls();
 
   if (supported === undefined) return <LoadingMark />;
   if (!supported) return <Unsupported />;
-  if ("elapsedMs" in session) return <Recording live={session} floating={!!controls} />;
+  if ("elapsedMs" in session) return <Recording live={session} />;
   if (session.phase === "done") return null;
   return (
     <Setup choosing={session.phase === "choosing"} problem={"problem" in session ? session.problem : undefined} />
@@ -187,7 +179,7 @@ function CameraPreview({ track }: { track: MediaStreamTrack }) {
 
 const surfaceNames = { tab: "a tab", window: "a window", screen: "your whole screen", unknown: "what you chose" };
 
-function Recording({ live, floating }: { live: Live; floating: boolean }) {
+function Recording({ live }: { live: Live }) {
   const saving = live.phase === "saving";
   const time = clock(live.elapsedMs);
 
@@ -201,26 +193,19 @@ function Recording({ live, floating }: { live: Live; floating: boolean }) {
       <div className="mt-6 flex h-5 items-center">
         <Sound live={live} />
       </div>
-      <div className="mt-8 flex gap-3">
-        <PauseButton live={live} />
-        <StopButton live={live} />
-      </div>
-      <div className="mt-3 w-full max-w-[340px]">
-        <BookmarkButtons live={live} />
-      </div>
       <p className="mt-8 max-w-[42ch] text-text-2" role="status">
         {saving
           ? "Keep this tab open for a moment."
           : live.elapsedMs >= WARN_MS
             ? `This recording stops by itself at ${clock(LIMIT_MS)}. Everything is kept.`
             : live.surface === "screen"
-              ? "You’re sharing your whole screen, so these controls appear in the recording too."
+              ? "You’re sharing your whole screen, so the controls appear in the recording too."
               : `You’re recording ${surfaceNames[live.surface]}. It’s saved on this computer every second.`}
       </p>
-      {!floating && !saving && "documentPictureInPicture" in window && (
-        <Button className="mt-4" onClick={() => void recorder.openControls()}>
-          Open the drawing window
-        </Button>
+      {!saving && (
+        <p className="mt-3 max-w-[42ch] text-text-2">
+          Press B to mark a bug, C for a change, D for a decision.
+        </p>
       )}
     </div>
   );

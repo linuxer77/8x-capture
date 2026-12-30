@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoadingMark } from "@/components/loading-mark";
-import { SiteHeader } from "@/components/site-header";
 import { LocalVideo } from "./local-video";
 
 export const metadata: Metadata = { title: "Recording" };
 
 export default function EditPage({ params }: PageProps<"/edit/[id]">) {
   return (
-    <>
-      <SiteHeader />
-      <main className="mx-auto w-full max-w-[1200px] flex-1 px-6 pt-4 pb-16">
-        <Suspense fallback={<LoadingMark />}>
-          <Content params={params} />
-        </Suspense>
-      </main>
-    </>
+    <main className="mx-auto w-full max-w-[1200px] flex-1 px-5 pt-6 pb-16 sm:px-8">
+      <Suspense fallback={<LoadingMark />}>
+        <Content params={params} />
+      </Suspense>
+    </main>
   );
 }
 

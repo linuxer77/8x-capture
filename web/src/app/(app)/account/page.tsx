@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { Initials } from "@/components/initials";
 import { LoadingMark } from "@/components/loading-mark";
-import { SiteHeader } from "@/components/site-header";
 import { getUser } from "@/lib/server-api";
 import { SignOut, SignOutEverywhere } from "./sign-out";
 
@@ -12,17 +11,14 @@ export const metadata: Metadata = { title: "Account" };
 
 export default function AccountPage() {
   return (
-    <>
-      <SiteHeader current="account" wide />
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
-        <h1 className="page-title flex min-h-11 items-center">Account</h1>
-        <div className="mt-10 max-w-[960px] sm:mt-14">
-          <Suspense fallback={<LoadingMark />}>
-            <Details />
-          </Suspense>
-        </div>
-      </main>
-    </>
+    <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
+      <h1 className="page-title flex min-h-11 items-center">Account</h1>
+      <div className="mt-10 max-w-[960px] sm:mt-14">
+        <Suspense fallback={<LoadingMark />}>
+          <Details />
+        </Suspense>
+      </div>
+    </main>
   );
 }
 

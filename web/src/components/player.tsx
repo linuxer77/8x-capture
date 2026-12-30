@@ -295,7 +295,7 @@ export function Player({
         >
           <SliderControl className="group flex h-11 cursor-pointer items-center">
             <SliderTrack className="relative h-1 w-full rounded-full bg-line-strong transition-[height] duration-(--dur-fast) group-hover:h-2">
-              <SliderIndicator className="h-full rounded-full bg-(image:--spectrum)" />
+              <SliderIndicator className="h-full rounded-full bg-text" />
               <SliderThumb
                 aria-label="Position"
                 className="h-5 w-0.5 rounded-full bg-text has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-text"

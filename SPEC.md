@@ -148,7 +148,7 @@ Sign in with GitHub, or with email and password.
 - **AC4** Pressing the browser's own "Stop sharing" ends the recording normally and keeps it.
 - **AC5** Works with our tab in the background for at least 10 minutes.
 - **AC6** Audio and video stay within 100 ms of each other after 10 minutes.
-- **AC7** A small window opens with the recording. It has pause, stop, bookmarks and drawing tools: pen, arrow and box in three colours, undo and clear. The live picture appears there only while a tool is on.
+- **AC7** A small bar has pause, stop, bookmarks and drawing tools: pen, arrow and box in three colours, undo and clear. It's at the bottom of our page, and in Chrome and Edge also in a window of one line above other apps. Firefox opens that window only when asked. The live picture appears only while drawing.
 - **AC8** Drawings show in the shared copy from the moment they're drawn until they're cleared. They're stored as edits, so each can be removed afterwards and the original stays clean.
 
 **Limits:** 30 minutes per recording, with a warning at 25. Up to 1080p at 30 frames per second.
@@ -305,7 +305,7 @@ Sign in with GitHub, or with email and password.
 - **AC3** They stay on the right moment through pauses and trimming.
 - **AC4** Viewers see them on the timeline.
 
-**Edge cases:** a web page cannot catch a key press while you are in another app. The floating controls are the answer, and they work in Chrome, Edge and recent Firefox. Elsewhere bookmarks can be added after recording.
+**Edge cases:** a web page cannot catch a key press while you are in another app. The floating controls are the answer. They open by themselves in Chrome and Edge, and with a button in recent Firefox. Elsewhere bookmarks can be added after recording.
 
 **How we check it:** bookmark at known clock times with a pause in between; each must land within half a second.
 

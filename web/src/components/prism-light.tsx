@@ -21,19 +21,3 @@ export function SplitLight({ className }: { className: string }) {
     </span>
   );
 }
-
-/** The light at the top of every page inside the app. */
-export function PageLight() {
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px] overflow-clip mask-b-from-30% mix-blend-lighten"
-    >
-      <PrismLight
-        kind="fan"
-        className="-top-52 -right-72 h-[760px] w-[1350px] -scale-x-100 opacity-34 max-sm:-top-40 max-sm:-right-80 max-sm:h-[520px] max-sm:w-[920px]"
-      />
-      <PrismLight kind="beam" className="-top-64 -left-96 h-[600px] w-[1060px] opacity-20 max-sm:hidden" />
-    </div>
-  );
-}

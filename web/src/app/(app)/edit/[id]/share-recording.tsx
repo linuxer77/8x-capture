@@ -169,7 +169,7 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
             <ProgressValue className="font-mono text-small tabular-nums" />
           </div>
           <ProgressTrack className="mt-3 h-1 overflow-hidden rounded-full bg-line-strong">
-            <ProgressIndicator className="h-full rounded-full bg-(image:--spectrum) transition-[width] duration-(--dur-base)" />
+            <ProgressIndicator className="h-full rounded-full bg-text transition-[width] duration-(--dur-base)" />
           </ProgressTrack>
         </Progress>
         {uploading && <CopyLink shareId={state.video.share_id} />}

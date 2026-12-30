@@ -1,12 +1,24 @@
 "use client";
 
-import { Eraser, MoveUpRight, Pause, Pencil, Play, RectangleHorizontal, Square, Undo2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  Check,
+  Eraser,
+  MicOff,
+  MoveUpRight,
+  Pause,
+  Pencil,
+  PictureInPicture2,
+  Play,
+  RectangleHorizontal,
+  Square,
+  Undo2,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
-import { Button } from "@/components/button";
 import { Level } from "@/components/level";
-import type { BookmarkLabel, DrawingTool } from "@/lib/edits";
+import type { DrawingTool } from "@/lib/edits";
 import { clock } from "@/lib/format";
 import { pageKey } from "@/lib/keys";
 import { paintDrawings } from "@/lib/paint";
@@ -14,132 +26,98 @@ import { CONTROLS, recorder, type Session } from "@/lib/recorder/session";
 
 export type Live = Extract<Session, { elapsedMs: number }>;
 
+function Dot({ live }: { live: Live }) {
+  return (
+    <span
+      aria-hidden
+      className={`size-2.5 shrink-0 rounded-full ${live.phase === "paused" ? "ring-2 ring-inset ring-record" : "bg-record"} ${
+        live.phase === "recording" ? "recording-pulse" : ""
+      }`}
+    />
+  );
+}
+
 export function RecordingState({ live }: { live: Live }) {
-  const paused = live.phase === "paused";
   return (
     <span className="flex items-center gap-2 text-small">
-      <span
-        aria-hidden
-        className={`size-2.5 rounded-full ${paused ? "ring-2 ring-inset ring-record" : "bg-record"} ${
-          live.phase === "recording" ? "recording-pulse" : ""
-        }`}
-      />
-      {paused ? "Paused" : live.phase === "saving" ? "Saving…" : "Recording"}
+      <Dot live={live} />
+      {live.phase === "paused" ? "Paused" : live.phase === "saving" ? "Saving…" : "Recording"}
     </span>
   );
 }
 
 export function Sound({ live }: { live: Live }) {
   if (live.mic === "none") return <span className="text-small text-text-2">Mic off</span>;
-  // They wrap in the small window, so that they never push Stop out of it.
-  const warning = "min-w-0 text-small text-balance whitespace-normal text-warning";
-  if (live.mic === "lost") return <span className={warning}>Mic disconnected</span>;
-  if (live.mic === "silent") return <span className={warning}>No sound from mic</span>;
+  const problem = micProblems[live.mic];
+  if (problem) return <span className="text-small text-warning">{problem}</span>;
   return <Level analyser={live.phase === "recording" ? live.analyser : undefined} />;
 }
 
-export function PauseButton({ live, small = false }: { live: Live; small?: boolean }) {
-  const paused = live.phase === "paused";
-  const Icon = paused ? Play : Pause;
-  return (
-    <Button
-      onClick={paused ? recorder.resume : recorder.pause}
-      disabled={live.phase === "saving"}
-      aria-label={small ? (paused ? "Resume" : "Pause") : undefined}
-      variant={small ? "icon" : "secondary"}
-      className={small ? "" : "w-28"}
-    >
-      <Icon aria-hidden size={16} strokeWidth={1.5} />
-      {!small && (paused ? "Resume" : "Pause")}
-    </Button>
-  );
-}
-
-export function StopButton({ live, onStop }: { live: Live; onStop?: () => void }) {
-  return (
-    <Button
-      variant="primary"
-      disabled={live.phase === "saving"}
-      onClick={() => {
-        onStop?.();
-        recorder.stop();
-      }}
-    >
-      <Square aria-hidden size={12} fill="currentColor" strokeWidth={0} />
-      Stop
-    </Button>
-  );
-}
-
-const keys: Record<string, BookmarkLabel> = { b: "bug", c: "change", d: "decision" };
-
-/** Marks this moment. B, C and D do the same while `target` has the focus. */
-export function BookmarkButtons({ live, target = window }: { live: Live; target?: Window }) {
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      const label = keys[pageKey(event) ?? ""];
-      if (label && !event.repeat) recorder.mark(label);
-    };
-    target.document.addEventListener("keydown", listener);
-    return () => target.document.removeEventListener("keydown", listener);
-  }, [target]);
-
-  return (
-    <div className="grid w-full grid-cols-3 gap-2" role="group" aria-label="Bookmark this moment">
-      {Object.entries(keys).map(([key, label]) => (
-        <Button
-          key={label}
-          onClick={() => recorder.mark(label)}
-          disabled={live.phase === "saving"}
-          aria-keyshortcuts={key.toUpperCase()}
-          title={`${bookmarkLabels[label]} (${key.toUpperCase()})`}
-          className="gap-2! px-2! text-small!"
-        >
-          <BookmarkMark label={label} size={10} />
-          {live.marked?.label === label ? `Saved ${clock(live.marked.at * 1000)}` : bookmarkLabels[label]}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-/** The controls and drawing tools, in a small window that stays above other apps. */
-export function FloatingControls({ session, target }: { session: Session; target: Window }) {
-  // Some desktops ignore the size we ask for, so this works at whatever it gets.
-  return createPortal(
-    <div className="flex h-dvh flex-col overflow-hidden bg-surface">
-      {"elapsedMs" in session ? (
-        <LiveControls live={session} target={target} />
-      ) : (
-        <p className="m-auto max-w-[34ch] px-4 text-center text-text-2">
-          Choose what to record. The controls and drawing tools will be here.
-        </p>
-      )}
-    </div>,
-    target.document.body,
-  );
-}
-
+const marks = [
+  { key: "b", label: "bug" },
+  { key: "c", label: "change" },
+  { key: "d", label: "decision" },
+] as const;
 const tools = [
   { tool: "pen", name: "Pen", Icon: Pencil },
   { tool: "arrow", name: "Arrow", Icon: MoveUpRight },
   { tool: "box", name: "Box", Icon: RectangleHorizontal },
 ] as const;
 const colors = { Red: "#ff3b30", Yellow: "#ffd60a", Blue: "#2f7bff" };
+const icon = { "aria-hidden": true, size: 16, strokeWidth: 1.75 };
 
-function LiveControls({ live, target }: { live: Live; target: Window }) {
+/** The controls in a small window that stays above other apps. */
+export function FloatingControls({ session, target }: { session: Session; target: Window }) {
+  return createPortal(
+    // Some desktops ignore the size we ask for, so this works at whatever it gets.
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
+      {"elapsedMs" in session ? (
+        <Controls live={session} target={target} />
+      ) : (
+        <p className="m-auto px-3 text-center text-small text-text-2">Choose what to record</p>
+      )}
+    </div>,
+    target.document.body,
+  );
+}
+
+/** The same controls at the bottom of our own page. */
+export function PageControls({ live, keys }: { live: Live; keys: boolean }) {
+  return <Controls live={live} target={window} keys={keys} />;
+}
+
+type ControlsProps = {
+  live: Live;
+  target: Window;
+  /** Whether B, C and D mark a moment while `target` has the focus. */
+  keys?: boolean;
+};
+
+function Controls({ live, target, keys = true }: ControlsProps) {
   const [tool, setTool] = useState<DrawingTool>();
   const [color, setColor] = useState(colors.Red);
   const pen = recorder.pen();
   const drawn = !!pen?.shown().length;
+  const onPage = target === window;
+  const saving = live.phase === "saving";
+  const paused = live.phase === "paused";
 
-  function choose(next: DrawingTool) {
-    const off = next === tool;
+  useEffect(() => {
+    if (!keys) return;
+    const listener = (event: KeyboardEvent) => {
+      const mark = marks.find(({ key }) => key === pageKey(event));
+      if (mark && !event.repeat) recorder.mark(mark.label);
+    };
+    target.document.addEventListener("keydown", listener);
+    return () => target.document.removeEventListener("keydown", listener);
+  }, [target, keys]);
+
+  function choose(next?: DrawingTool) {
     // Without the picture you can't see what you drew, so it doesn't stay behind.
-    if (off) pen?.clear();
-    setTool(off ? undefined : next);
-    if (!off && tool) return;
-    const [width, height] = off ? CONTROLS.small : CONTROLS.drawing;
+    if (!next) pen?.clear();
+    setTool(next);
+    if (onPage || (next && tool)) return;
+    const [width, height] = next ? CONTROLS.drawing : CONTROLS.small;
     try {
       target.resizeTo(width + target.outerWidth - target.innerWidth, height + target.outerHeight - target.innerHeight);
     } catch {
@@ -147,68 +125,165 @@ function LiveControls({ live, target }: { live: Live; target: Window }) {
     }
   }
 
+  const place = onPage
+    ? tool
+      ? "fixed inset-0 z-40 flex flex-col bg-canvas"
+      : "pointer-events-none fixed inset-x-0 bottom-0 z-40 max-sm:bottom-16"
+    : "contents";
   return (
-    <>
+    <div className={place}>
       {tool && <DrawingSurface live={live} tool={tool} color={color} />}
-      <div className={`shrink-0 p-3 whitespace-nowrap ${tool ? "" : "my-auto"}`}>
-        <div className="mx-auto flex max-w-[480px] flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <RecordingState live={live} />
-            <span className="font-mono text-small tabular-nums">{clock(live.elapsedMs)}</span>
-            <Sound live={live} />
-            <span className="flex shrink-0 gap-2">
-              <PauseButton live={live} small />
-              <StopButton live={live} onStop={() => window.focus()} />
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2" role="group" aria-label="Draw">
-            <span className="flex gap-1">
-              {tools.map(({ tool: name, name: label, Icon }) => (
-                <Button
-                  key={name}
-                  variant="icon"
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={tool === name}
-                  disabled={live.phase === "saving"}
-                  onClick={() => choose(name)}
-                  className="aria-pressed:bg-text aria-pressed:text-canvas"
-                >
-                  <Icon aria-hidden size={16} strokeWidth={1.5} />
-                </Button>
-              ))}
-            </span>
-            <span className="flex">
-              {Object.entries(colors).map(([name, value]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  aria-pressed={color === value}
-                  onClick={() => setColor(value)}
-                  className="press grid size-8 place-items-center rounded-small"
-                >
-                  <span
-                    className={`size-4 rounded-full ring-offset-2 ring-offset-surface ${color === value ? "ring-2 ring-text" : ""}`}
-                    style={{ background: value }}
-                  />
-                </button>
-              ))}
-            </span>
-            <span className="flex gap-1">
-              <Button variant="icon" aria-label="Undo drawing" title="Undo drawing" disabled={!drawn} onClick={() => pen?.undo()}>
-                <Undo2 aria-hidden size={16} strokeWidth={1.5} />
-              </Button>
-              <Button variant="icon" aria-label="Clear drawings" title="Clear drawings" disabled={!drawn} onClick={() => pen?.clear()}>
-                <Eraser aria-hidden size={16} strokeWidth={1.5} />
-              </Button>
-            </span>
-          </div>
-          <BookmarkButtons live={live} target={target} />
-        </div>
+      <div
+        role="group"
+        aria-label="Recording controls"
+        className={`pointer-events-auto flex min-h-13 w-fit max-w-full shrink-0 flex-wrap items-center justify-center gap-0.5 px-2 whitespace-nowrap ${
+          onPage ? "floating mx-auto my-4 rounded-[18px] ring-1 ring-line-strong" : "m-auto"
+        } ${tool ? "my-1!" : ""}`}
+      >
+        <Status live={live} />
+        <Divider />
+        <DockButton
+          name={paused ? "Resume" : "Pause"}
+          disabled={saving}
+          onClick={paused ? recorder.resume : recorder.pause}
+        >
+          {paused ? <Play {...icon} /> : <Pause {...icon} />}
+        </DockButton>
+        {marks.map(({ key, label }) => (
+          <DockButton
+            key={label}
+            name={bookmarkLabels[label]}
+            hint={keys ? key.toUpperCase() : undefined}
+            disabled={saving}
+            onClick={() => recorder.mark(label)}
+          >
+            <BookmarkMark label={label} size={11} />
+          </DockButton>
+        ))}
+        {tool ? (
+          <>
+            <Divider />
+            {tools.map(({ tool: name, name: label, Icon }) => (
+              <DockButton
+                key={name}
+                name={label}
+                pressed={tool === name}
+                disabled={saving}
+                onClick={() => choose(name)}
+              >
+                <Icon {...icon} />
+              </DockButton>
+            ))}
+            <Divider />
+            {Object.entries(colors).map(([name, value]) => (
+              <DockButton key={name} name={name} pressed={color === value} ring onClick={() => setColor(value)}>
+                <span
+                  className={`size-3.5 rounded-full ring-offset-2 ring-offset-canvas ${color === value ? "ring-2 ring-text" : ""}`}
+                  style={{ background: value }}
+                />
+              </DockButton>
+            ))}
+            <Divider />
+            <DockButton name="Undo drawing" disabled={!drawn} onClick={() => pen?.undo()}>
+              <Undo2 {...icon} />
+            </DockButton>
+            <DockButton name="Clear drawings" disabled={!drawn} onClick={() => pen?.clear()}>
+              <Eraser {...icon} />
+            </DockButton>
+            <DockButton name="Finish drawing" onClick={() => choose()}>
+              <X {...icon} />
+            </DockButton>
+          </>
+        ) : (
+          <DockButton name="Draw" disabled={saving} onClick={() => choose("pen")}>
+            <Pencil {...icon} />
+          </DockButton>
+        )}
+        {onPage && !tool && !recorder.getControls() && "documentPictureInPicture" in window && (
+          <DockButton
+            name="Keep controls above other apps"
+            disabled={saving}
+            onClick={() => void recorder.openControls()}
+          >
+            <PictureInPicture2 {...icon} />
+          </DockButton>
+        )}
+        <Divider />
+        <button
+          type="button"
+          aria-label="Stop"
+          title="Stop"
+          disabled={saving}
+          onClick={() => {
+            if (!onPage) window.focus();
+            recorder.stop();
+          }}
+          className="press grid size-8 place-items-center rounded-full bg-action text-on-action hover:bg-[#e4e4e6] disabled:opacity-60"
+        >
+          <Square aria-hidden size={11} fill="currentColor" strokeWidth={0} />
+        </button>
       </div>
-    </>
+    </div>
+  );
+}
+
+const micProblems: Partial<Record<Live["mic"], string>> = { lost: "Mic disconnected", silent: "No sound from mic" };
+
+/** The time, or for a moment the bookmark that was just made. Always as wide, so nothing beside it moves. */
+function Status({ live }: { live: Live }) {
+  const problem = micProblems[live.mic];
+  return (
+    <span className="flex w-16 items-center justify-center gap-1.5 text-small" title={problem}>
+      {live.marked ? (
+        <Check aria-hidden size={12} strokeWidth={2.5} className="shrink-0" />
+      ) : problem ? (
+        <MicOff aria-hidden size={12} strokeWidth={2} className="shrink-0 text-warning" />
+      ) : (
+        <Dot live={live} />
+      )}
+      <span className="font-mono tabular-nums">
+        {live.marked && <span className="sr-only">Saved </span>}
+        {clock(live.marked ? live.marked.at * 1000 : live.elapsedMs)}
+      </span>
+      <span className="sr-only">
+        {live.phase === "saving" ? "Saving…" : live.phase === "paused" ? "Paused" : problem}
+      </span>
+    </span>
+  );
+}
+
+function Divider() {
+  return <span aria-hidden className="mx-1.5 h-5 w-px shrink-0 bg-line-strong" />;
+}
+
+type DockButtonProps = {
+  name: string;
+  /** A key that does the same. */
+  hint?: string;
+  pressed?: boolean;
+  /** Shows that it's pressed by itself. */
+  ring?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+};
+
+function DockButton({ name, hint, pressed, ring, disabled, onClick, children }: DockButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      aria-pressed={pressed}
+      aria-keyshortcuts={hint}
+      title={hint ? `${name} (${hint})` : name}
+      disabled={disabled}
+      onClick={onClick}
+      className={`press grid size-8 shrink-0 place-items-center rounded-control text-text hover:bg-white/10 disabled:opacity-40 ${
+        ring ? "" : "aria-pressed:bg-text aria-pressed:text-canvas"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -248,7 +323,9 @@ function DrawingSurface({ live, tool, color }: { live: Live; tool: DrawingTool; 
           muted
           playsInline
           aria-hidden
-          onResize={({ currentTarget: { videoWidth, videoHeight } }) => videoHeight && setRatio(videoWidth / videoHeight)}
+          onResize={({ currentTarget: { videoWidth, videoHeight } }) =>
+            videoHeight && setRatio(videoWidth / videoHeight)
+          }
           className="size-full"
         />
         <canvas
