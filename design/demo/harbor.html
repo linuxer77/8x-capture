@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Harbor customers</title>
+<style>
+@font-face { font-family: "Instrument Sans"; src: url(../light/fonts/instrument.woff2); font-weight: 400 700; }
+@font-face { font-family: "Geist Mono"; src: url(../light/fonts/mono.woff2); font-weight: 400 700; }
+html, body { margin: 0; overflow: hidden; background: #f3f3f1; }
+canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<canvas></canvas>
+<script src="../light/demo.js"></script>
+<script>
+const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d");
+canvas.width = innerWidth * devicePixelRatio; canvas.height = innerHeight * devicePixelRatio;
+let from;
+const play = () => { drawDemo(pen, from === undefined ? 0 : Math.min(DEMO.length, (performance.now() - from) / 1000)); requestAnimationFrame(play); };
+window.start = () => { from = performance.now(); };
+Promise.all(['500 17px "Instrument Sans"', '600 17px "Instrument Sans"', '500 17px "Geist Mono"'].map((font) => document.fonts.load(font))).then(() => { play(); document.body.dataset.ready = ""; });
+</script>

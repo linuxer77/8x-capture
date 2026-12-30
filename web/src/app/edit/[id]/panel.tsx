@@ -22,6 +22,7 @@ type PanelProps = {
   commit: (edits: Edits) => void;
 };
 
+const drawingNames = { pen: "Pen", arrow: "Arrow", box: "Box" };
 const LABELS = Object.keys(bookmarkLabels) as BookmarkLabel[];
 const field =
   "w-full rounded-control bg-canvas px-3 text-base ring-1 ring-inset ring-control-line hover:ring-text-2 focus:outline-none focus:ring-2 focus:ring-text aria-invalid:ring-danger sm:text-body";
@@ -105,6 +106,36 @@ export function Panel(props: PanelProps) {
               </button>
             )}
           </Section>
+          {edits.drawings.length > 0 && (
+            <Section title="Drawings">
+              <ul className="-mt-1 max-h-60 overflow-y-auto">
+                {edits.drawings.map((drawing) => {
+                  const last = drawing.points[drawing.points.length - 1][2];
+                  return (
+                    <li key={drawing.id} className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => onSeek(last + 0.05)}
+                        className="flex min-h-10 flex-1 items-center gap-3 text-left hover:text-text-2 pointer-coarse:min-h-11"
+                      >
+                        <span aria-hidden className="size-2.5 rounded-full" style={{ background: drawing.color }} />
+                        {drawingNames[drawing.tool]}
+                        <span className="font-mono text-small text-text-2">{exactTime(drawing.points[0][2])}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Remove the ${drawingNames[drawing.tool].toLowerCase()} at ${exactTime(drawing.points[0][2])}`}
+                        onClick={() => props.onRemove(drawing.id)}
+                        className="press grid size-10 place-items-center rounded-control text-text-2 hover:bg-raised hover:text-text pointer-coarse:size-11"
+                      >
+                        <Trash2 aria-hidden size={16} strokeWidth={1.5} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+          )}
           {hasCamera && (
             <Section title="Camera">
               <label className="flex items-center justify-between gap-4">

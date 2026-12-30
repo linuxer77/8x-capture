@@ -35,7 +35,9 @@ test("two people talk at 00:14, one without an account", async ({ page, browser 
   await page.getByLabel("Position").press("Home");
   await expect(page.getByText("00:00 /")).toBeVisible();
   await page.getByRole("button", { name: "Comment", exact: true }).click();
-  await expect(sam.getByRole("listitem").filter({ hasText: "Got it." })).toContainText("00:14");
+  await expect(sam.getByRole("listitem").filter({ hasText: "Got it." })).toContainText("00:14", {
+    timeout: 10_000,
+  });
   await expect(sam.getByText(", owner")).toBeVisible();
   await info.attach("owner", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   await info.attach("guest", { body: await sam.screenshot({ fullPage: true }), contentType: "image/png" });

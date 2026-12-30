@@ -1,4 +1,4 @@
-import type { Bookmark, BookmarkLabel } from "@/lib/edits";
+import type { Bookmark, BookmarkLabel, Drawing, DrawingTool } from "@/lib/edits";
 import {
   holdRecording,
   minutesOfSpace,
@@ -25,9 +25,8 @@ export type Session =
       surface: Surface;
       mic: MicState;
       analyser?: AnalyserNode;
-      /** What's being recorded, to show while it happens. */
+      /** What's being recorded, to draw on. */
       picture: MediaStreamTrack;
-      camera?: MediaStreamTrack;
       /** The newest bookmark, for a moment after it's made. */
       marked?: Bookmark;
     }
@@ -41,9 +40,23 @@ let active:
       pause(): void;
       resume(): void;
       mark(label: BookmarkLabel): void;
+      pen: Pen;
       stop(by: LocalRecording["endedBy"]): void;
     }
   | undefined;
+/** Draws on the recording. Places are shares of the picture. */
+type Pen = {
+  /** What hasn't been cleared. */
+  shown(): Drawing[];
+  begin(tool: DrawingTool, color: string, x: number, y: number): void;
+  move(x: number, y: number): void;
+  lift(): void;
+  /** Takes the last one out of the video altogether. */
+  undo(): void;
+  /** Ends them all at this moment. */
+  clear(): void;
+};
+
 const listeners = new Set<() => void>();
 
 function update(next: Session) {
@@ -64,6 +77,7 @@ export const recorder = {
   pause: () => active?.pause(),
   resume: () => active?.resume(),
   mark: (label: BookmarkLabel) => active?.mark(label),
+  pen: () => active?.pen,
   stop: () => active?.stop("person"),
   reset: () => update(idle),
 };
@@ -94,11 +108,15 @@ type PictureInPicture = {
   requestWindow(options: { width: number; height: number; preferInitialWindowPlacement: boolean }): Promise<Window>;
 };
 
+/** The small window's size, without and with the picture to draw on. */
+export const CONTROLS = { small: [400, 176], drawing: [760, 603] } as const;
+
 async function openControls() {
   const api = (window as { documentPictureInPicture?: PictureInPicture }).documentPictureInPicture;
-  if (!api) return;
+  if (!api || controls) return;
+  const [width, height] = CONTROLS.small;
   try {
-    const opened = await api.requestWindow({ width: 400, height: 341, preferInitialWindowPlacement: true });
+    const opened = await api.requestWindow({ width, height, preferInitialWindowPlacement: true });
     opened.addEventListener("pagehide", () => {
       if (controls !== opened) return;
       controls = undefined;
@@ -142,12 +160,12 @@ async function start({ mic, camera, tabAudio }: Inputs) {
 
   let screen: MediaStream;
   try {
-    // In Chrome the controls go first: once the picker has been open for a few
-    // seconds, a new window is no longer allowed. In Firefox opening them uses
-    // up the click and the picker is refused, so there they wait for a click of
-    // their own.
-    if (canRecordTabs()) await openControls();
-    screen = await navigator.mediaDevices.getDisplayMedia({
+    // Both need the same click. In Chrome the window goes first: once the picker
+    // has been open for a few seconds, a new window is no longer allowed. In
+    // Firefox the window uses up the click, so there the picker is asked first.
+    const windowFirst = canRecordTabs();
+    if (windowFirst) await openControls();
+    const choosing = navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: 30, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
       // Left on, the browser treats this like a phone call: mono, with noise removal.
       audio: tabAudio && { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -155,6 +173,12 @@ async function start({ mic, camera, tabAudio }: Inputs) {
       surfaceSwitching: "include",
       systemAudio: tabAudio ? "include" : "exclude",
     } as DisplayMediaStreamOptions);
+    const opening = windowFirst ? undefined : openControls();
+    try {
+      screen = await choosing;
+    } finally {
+      await opening;
+    }
   } catch (error) {
     release();
     update({ phase: "idle", problem: explainScreen(error) });
@@ -237,10 +261,47 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
   let pieceCount = 0;
 
   const bookmarks: Bookmark[] = [];
+  let drawings: Drawing[] = [];
+  let drawing: Drawing | undefined;
   let markedAt = -Infinity;
 
   const elapsed = () => counted + (resumedAt === undefined ? 0 : performance.now() - resumedAt);
   const justMarked = () => (performance.now() - markedAt < MARKED_MS ? bookmarks.at(-1) : undefined);
+  const seconds = () => Math.round(elapsed()) / 1000;
+  // Saved together with the next second of video.
+  const keepEdits = () => {
+    recording.edits = { bookmarks: [...bookmarks], drawings: [...drawings] };
+    if (session.phase === "recording" || session.phase === "paused") show(session.phase);
+  };
+  const pen: Pen = {
+    shown: () => drawings.filter(({ end }) => end === undefined),
+    begin(tool, color, x, y) {
+      drawing = { id: crypto.randomUUID(), tool, color, points: [[x, y, seconds()]] };
+      drawings.push(drawing);
+    },
+    move(x, y) {
+      const [lastX, lastY] = drawing?.points.at(-1) ?? [x, y];
+      // Smaller steps than this can't be seen.
+      if (Math.hypot(x - lastX, y - lastY) > 0.001) drawing?.points.push([x, y, seconds()]);
+    },
+    lift() {
+      if (!drawing) return;
+      // A click with the arrow or the box draws nothing.
+      if (drawing.tool !== "pen" && drawing.points.length < 2) drawings.pop();
+      drawing = undefined;
+      keepEdits();
+    },
+    undo() {
+      const last = pen.shown().at(-1);
+      drawings = drawings.filter((other) => other !== last);
+      keepEdits();
+    },
+    clear() {
+      const end = seconds();
+      drawings = drawings.map((other) => ({ ...other, end: other.end ?? end }));
+      keepEdits();
+    },
+  };
   const show = (phase: "recording" | "paused" | "saving") =>
     update({
       phase,
@@ -249,7 +310,6 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
       mic: micState,
       analyser: sound.micAnalyser,
       picture,
-      camera,
       marked: justMarked(),
     });
 
@@ -360,11 +420,10 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
       const at = Math.round(elapsed() / 100) / 10;
       bookmarks.push({ id: crypto.randomUUID(), at, label, note: "" });
       markedAt = performance.now();
-      // Saved together with the next second of video.
-      recording.edits = { bookmarks: [...bookmarks] };
-      show(session.phase);
+      keepEdits();
       setTimeout(() => session.phase === "paused" && show("paused"), MARKED_MS + 50);
     },
+    pen,
     stop,
   };
 

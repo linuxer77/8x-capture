@@ -14,7 +14,7 @@ services:
       interval: 2s
       retries: 20
 
-  # A real S3-compatible server that stands in for Cloudflare R2.
+  # A real S3-compatible server that stands in for Amazon S3.
   storage:
     image: dxflrs/garage:v2.3.0
     command: ["/garage", "server", "--single-node", "--default-bucket"]

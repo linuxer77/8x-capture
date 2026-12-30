@@ -15,6 +15,17 @@ export type Mask = {
 export type BookmarkLabel = "bug" | "change" | "decision";
 export type Bookmark = { id: string; at: number; label: BookmarkLabel; note: string };
 
+export type DrawingTool = "pen" | "arrow" | "box";
+/** Made while recording. Each point has its place and the second it was drawn, so it appears the way it was drawn. */
+export type Drawing = {
+  id: string;
+  tool: DrawingTool;
+  color: string;
+  points: [x: number, y: number, at: number][];
+  /** When it was cleared. Without it, it stays until the end. */
+  end?: number;
+};
+
 export type Camera = {
   shown: boolean;
   /** Across and down the space it can move in, so that no size hangs over the edge. */
@@ -29,6 +40,7 @@ export type Edits = {
   end: number;
   masks: Mask[];
   bookmarks: Bookmark[];
+  drawings: Drawing[];
   camera: Camera;
 };
 
@@ -42,6 +54,7 @@ export function editsOf({ edits, durationMs, hasCamera }: LocalRecording): Edits
     end: durationMs / 1000,
     masks: [],
     bookmarks: [],
+    drawings: [],
     camera: { shown: hasCamera, x: 0, y: 1, size: CAMERA_SIZES.medium },
     ...edits,
   };
@@ -51,8 +64,9 @@ export const isTrimmed = (edits: Edits, duration: number) =>
   edits.start > 0 || edits.end < duration - 0.001;
 
 /** Changes whenever the finished video would look or sound different. */
-export function fingerprint({ start, end, masks, camera }: Edits) {
-  return JSON.stringify([start, end, masks.map((mask) => ({ ...mask, id: undefined })), camera]);
+export function fingerprint({ start, end, masks, camera, drawings }: Edits) {
+  const parts = [start, end, masks.map((mask) => ({ ...mask, id: undefined })), camera];
+  return JSON.stringify(drawings.length ? [...parts, drawings] : parts);
 }
 
 /** The bookmarks that are still in the video, at their times in the finished copy. */

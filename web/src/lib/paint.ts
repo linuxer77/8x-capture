@@ -1,4 +1,4 @@
-import type { Camera, Edits, Mask } from "./edits";
+import type { Camera, Drawing, Edits, Mask } from "./edits";
 
 type Paper = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Face = { source: CanvasImageSource; width: number; height: number };
@@ -12,6 +12,14 @@ const DIM = 0.6;
 
 export const masksAt = (edits: Edits, time: number) =>
   edits.masks.filter(({ start, end }) => time >= start - MARGIN && time <= end + MARGIN);
+
+/** The drawings on screen at a moment, as far as they had been drawn by then. */
+export const drawingsAt = (drawings: Drawing[], time: number) =>
+  drawings.flatMap((drawing) => {
+    if (drawing.end !== undefined && time >= drawing.end) return [];
+    const points = drawing.points.filter(([, , at]) => at <= time + 0.001);
+    return points.length ? [{ ...drawing, points }] : [];
+  });
 
 /**
  * Draws one finished frame. The preview and the exported video both use this,
@@ -61,7 +69,45 @@ export function makePainter() {
     const bright = masks.filter(({ kind }) => kind === "highlight");
     if (bright.length) dimAround(paper, bright, width, height);
     if (face && edits.camera.shown) drawFace(paper, edits.camera, face, width, height);
+    paintDrawings(paper, drawingsAt(edits.drawings, time));
   };
+}
+
+/** The small window uses this too, so a drawing looks the same while it's made. */
+export function paintDrawings(paper: Paper, drawings: Drawing[]) {
+  const { width, height } = paper.canvas;
+  const thick = Math.max(2, width * 0.005);
+  paper.save();
+  paper.lineWidth = thick;
+  paper.lineCap = paper.lineJoin = "round";
+  for (const { tool, color, points } of drawings) {
+    const path = points.map(([x, y]) => [x * width, y * height]);
+    const [[fromX, fromY], [toX, toY]] = [path[0], path[path.length - 1]];
+    paper.strokeStyle = color;
+    paper.beginPath();
+    if (tool === "box") {
+      paper.rect(fromX, fromY, toX - fromX, toY - fromY);
+    } else if (tool === "arrow") {
+      const angle = Math.atan2(toY - fromY, toX - fromX);
+      const head = Math.min(thick * 5, Math.hypot(toX - fromX, toY - fromY));
+      paper.moveTo(fromX, fromY);
+      paper.lineTo(toX, toY);
+      for (const side of [-0.5, 0.5]) {
+        paper.moveTo(toX, toY);
+        paper.lineTo(toX - head * Math.cos(angle + side), toY - head * Math.sin(angle + side));
+      }
+    } else {
+      paper.moveTo(fromX, fromY);
+      // Through the middle of each step, which smooths out the corners.
+      for (let i = 1; i < path.length - 1; i++) {
+        const [[x, y], [nextX, nextY]] = [path[i], path[i + 1]];
+        paper.quadraticCurveTo(x, y, (x + nextX) / 2, (y + nextY) / 2);
+      }
+      paper.lineTo(toX, toY);
+    }
+    paper.stroke();
+  }
+  paper.restore();
 }
 
 /** The finished video's size: no longer than 1920 on a side, and even, as H.264 needs. */

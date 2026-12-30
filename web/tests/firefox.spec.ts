@@ -54,7 +54,7 @@ test("Firefox records with a mic and camera, pauses, plays, seeks and shares", a
   await expect.poll(() => seconds(tab), { timeout: 12_000 }).toBeGreaterThanOrEqual(3);
   // The real screen picker is refused unless the click still counts at this point.
   expect(await tab.run("window.clickStillCounts")).toBe(true);
-  await tab.click("Keep the controls on top");
+  // The same click opens the small window.
   await expect
     .poll(() => tab.run("window.documentPictureInPicture?.window?.document.body.innerText ?? ''"))
     .toMatch(/Recording\s+00:0/);

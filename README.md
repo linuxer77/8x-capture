@@ -1,8 +1,27 @@
 # 8x Capture
 
-A browser screen recorder for developers sharing private walkthroughs.
+A browser screen recorder for developers. Show the bug, hide what's private, send a link. The original recording never leaves your computer.
 
-**Status:** the foundation runs locally. Recording is not built yet. See [ROADMAP.md](ROADMAP.md).
+**Live:** https://8x-capture.vercel.app
+**Why it's built this way:** [NOTE.md](NOTE.md)
+
+## What it does
+
+- **Record** a tab, window or screen with your microphone and camera, up to 30 minutes. Saved on your computer every second, and recovered after a crash
+- **Mark** a bug, change or decision while recording. A small window shows what's being captured
+- **Edit** in the browser: trim, blur or black out, highlight, move the camera
+- **Share** a link that anyone can watch without an account, with an optional password and expiry
+- **Hear back:** comments and reactions at a moment in the video
+- **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent
+
+## Known limits
+
+- Recording needs Chrome, Edge or Firefox on a computer. Firefox can't record a single tab or the computer's sound
+- A blur stays where you put it. It doesn't follow a page that scrolls, and it doesn't hide what you say
+- Preparing a video with a camera is slow: one minute can take 37 seconds on a laptop
+- Transcripts stop at 60 minutes of video a month per person, and plans at 10
+- Not tried on Safari or an iPhone yet
+- One small server, and no automatic database backups yet
 
 ## Run it
 
@@ -14,11 +33,22 @@ You need Docker, Rust 1.99 or newer, Node 24 or newer, and Chrome for the browse
 ./types    # after changing the API: regenerate the website's types
 ```
 
-`./dev` creates local keys in `api/.env`. That file is never committed.
+`./dev` creates local keys in `api/.env`. That file is never committed. Transcripts need `GROQ_API_KEY` there, and plans need `OPENDESIGN_API_KEY`. Without them, everything else works.
+
+## Put it online
+
+The website is on Vercel and deploys when `main` is pushed. The API, its database and Caddy run on one AWS Lightsail server:
+
+```bash
+infra/server/setup     # once: the server, a private bucket and a key limited to it
+infra/server/deploy    # every time the API changes
+```
 
 ## Read more
 
+- [STATUS.md](STATUS.md): what works, and what hasn't been tested
 - [SPEC.md](SPEC.md): what it does and why
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it is built, with the tradeoffs
 - [DESIGN.md](DESIGN.md): how it looks and behaves
-- [design/brand/README.md](design/brand/README.md): the brand
+- [ROADMAP.md](ROADMAP.md): the order it was built in, with what each step had to prove
+- [.claude-logs/](.claude-logs): the prompts behind it

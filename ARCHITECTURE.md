@@ -12,7 +12,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
 | Backend | **Rust**: axum 0.8, sqlx 0.9, one program for the API and background jobs |
 | Backend hosting | **AWS Lightsail**, one small server with a fixed address |
 | Database | PostgreSQL on the same server |
-| Video files | Any S3-compatible storage (**S3** or R2), private bucket |
+| Video files | **Amazon S3**, private bucket. Any S3-compatible storage works |
 | Speech to text | Whisper large v3 turbo on Groq |
 | Plans | DeepSeek V4.1 Flash, through OpenDesign |
 
@@ -25,7 +25,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
      │ small JSON requests   │ video, in parts        │ JSON   │ video
      ▼                       ▼                        ▼        ▼
  ┌────────┐            ┌──────────┐              ┌────────┐ ┌──────┐
- │ Vercel │            │ R2       │              │ Vercel │ │  R2  │
+ │ Vercel │            │ S3       │              │ Vercel │ │  S3  │
  │ /api → │            │ private  │              │ /api → │ └──────┘
  └───┬────┘            └────▲─────┘              └───┬────┘
      ▼                      │ signs links, checks, deletes
@@ -46,7 +46,7 @@ Three rules shape everything:
 
 **Recommendation: yes, Rust. But not because it makes the product feel faster.**
 
-What a user feels as "fast" here is how quickly the video is prepared (their browser), uploaded (their connection) and starts playing (R2). The backend only handles small JSON requests that mostly wait for the database. In TypeScript those would feel the same.
+What a user feels as "fast" here is how quickly the video is prepared (their browser), uploaded (their connection) and starts playing (S3). The backend only handles small JSON requests that mostly wait for the database. In TypeScript those would feel the same.
 
 | Good reasons for Rust here | Real costs |
 |---|---|
@@ -140,22 +140,22 @@ The export also produces the preview image and a small mono audio file for trans
 
 ### 3.4 Upload
 
-R2 multipart upload with signed links. Every part must be the same size except the last, so we cut the finished file into 8 MiB parts.
+S3 multipart upload with signed links. Every part must be the same size except the last, so we cut the finished file into 8 MiB parts.
 
 ```
-browser                         API                          R2
+browser                         API                          S3
   │ create upload (size) ───────►│ check quota, start ────────►│
   │◄── upload id                 │                             │
   │ links for parts 1–4 ────────►│ sign                        │
   │ PUT parts ─────────────────────────────────────────────────►│
-  │ (after a break) what's done?►│ ask R2 which parts exist ──►│
+  │ (after a break) what's done?►│ ask S3 which parts exist ──►│
   │ complete ───────────────────►│ complete, check size+type ─►│
   │◄── ready                     │                             │
 ```
 
-- R2's own list of parts is the truth, not what the browser remembers.
+- S3's own list of parts is the truth, not what the browser remembers.
 - "Complete" can safely be sent twice.
-- R2 removes abandoned uploads after 7 days by default.
+- S3 removes abandoned uploads after 2 days, by a rule on the bucket.
 - The local copy is deleted only after "ready".
 
 **The link works immediately.** The share URL is created when the upload starts. Until the video is ready, the page shows "This video is still uploading".
@@ -179,7 +179,7 @@ api/src/
 | Table | Holds |
 |---|---|
 | `users`, `sessions`, `oauth_accounts` | accounts; only a hash of each session token |
-| `videos` | owner, share id, title, status, visibility, file size, length, dimensions, R2 upload id |
+| `videos` | owner, share id, title, status, visibility, file size, length, dimensions, S3 upload id |
 | `passes` | which browsers entered a video's password; only hashes |
 | `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
@@ -221,7 +221,7 @@ Jobs live in PostgreSQL and are picked up with `FOR UPDATE SKIP LOCKED`. No Redi
 
 ## 5. Who can watch
 
-The bucket is private. To play a video, the page asks our API, which checks visibility, password and expiry, then returns a signed R2 link.
+The bucket is private. To play a video, the page asks our API, which checks visibility, password and expiry, then returns a signed S3 link.
 
 - A visitor who enters the right password gets a cookie that works for 7 days, for that video only. Changing the password makes all of them useless.
 - An expired video is gone at once for everyone, its owner too. The next clean-up, within 30 seconds, deletes its row, files, transcript and plan.
@@ -229,12 +229,12 @@ The bucket is private. To play a video, the page asks our API, which checks visi
 - The player fetches a new one when needed and keeps its position.
 - So making a video private takes full effect within 10 minutes. This is a known trade-off. Instant cut-off would mean checking every video request ourselves.
 
-R2's signed links cannot use a custom domain and are not cached at the edge. That is fine at this size. At larger scale, a small Cloudflare Worker in front of R2 would give caching and instant cut-off.
+Signed links are not cached near the viewer. That is fine at this size. At larger scale, a small proxy in front of the storage would give caching and instant cut-off.
 
 ## 6. AI pipeline
 
 ```
-finished video ─► mono audio (browser) ─► R2 ─► Whisper ─► timed segments
+finished video ─► mono audio (browser) ─► S3 ─► Whisper ─► timed segments
                                                               │
                      bookmarks + notes ───────────────────────┤
                                                               ▼
@@ -289,9 +289,9 @@ Separate from all of this. It would run on the user's device and send nothing. I
 
 **Storage needs CORS** for our site's address, with `ETag` exposed so uploads can be confirmed.
 
-**Environments:** local (Docker PostgreSQL and a development bucket) and production. Local uses real R2, because its equal-part rule is stricter than some local stand-ins.
+**Environments:** local (PostgreSQL and Garage, an S3-compatible server, both in Docker) and production.
 
-**Release:** push to `main` → checks → Vercel deploys the site, the server gets the new API → health check. Database changes only add things, so the previous version can always be restored.
+**Release:** `./check`, push to `main` and Vercel deploys the site. `infra/server/deploy` sends the new API to the server and waits until it's healthy. Database changes only add things, so the previous version can always be restored.
 
 **Vercel plan:** from memory, the free Hobby plan is for non-commercial use. Fine for this trial, but check before charging anyone.
 
@@ -305,7 +305,7 @@ From the earlier estimate, at 20 five-minute videos per user each month and abou
 | 1,000 | about $87 |
 | 10,000 | about $870 |
 
-Storage adds up every month, which is another argument for expiring videos. R2 charges nothing for downloads, the usual big cost of video.
+Storage adds up every month, which is another argument for expiring videos. S3 also charges for downloads after the first 100 GB a month. R2 doesn't, so moving there is the first thing to do if this grows.
 
 **What breaks first:** storage cost, then AI usage if there were no limits, then database size. Not the Rust API.
 

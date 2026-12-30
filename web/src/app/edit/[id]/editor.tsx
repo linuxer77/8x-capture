@@ -148,6 +148,7 @@ export function Editor({ recording, screen, camera }: EditorProps) {
       ...edits,
       masks: edits.masks.filter((mask) => mask.id !== id),
       bookmarks: edits.bookmarks.filter((bookmark) => bookmark.id !== id),
+      drawings: edits.drawings.filter((drawing) => drawing.id !== id),
     });
     setSelected(undefined);
   }

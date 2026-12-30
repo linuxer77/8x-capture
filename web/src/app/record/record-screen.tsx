@@ -200,9 +200,9 @@ function Recording({ live, floating }: { live: Live; floating: boolean }) {
               : `You’re recording ${surfaceNames[live.surface]}. It’s saved on this computer every second.`}
       </p>
       {!floating && !saving && "documentPictureInPicture" in window && (
-        <button type="button" onClick={() => void recorder.openControls()} className="text-link mt-4 text-text-2">
-          Keep the controls on top
-        </button>
+        <Button className="mt-4" onClick={() => void recorder.openControls()}>
+          Open the drawing window
+        </Button>
       )}
     </div>
   );

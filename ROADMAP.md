@@ -314,12 +314,8 @@ Covers P2-5.
 
 | Needed for | What |
 |---|---|
-| M0 | GitHub repository: public or private? |
-| M0 | Vercel account |
-| M0 | A Lightsail server with a fixed address, and a private S3 bucket (you are setting these up) |
+| M6 | Should the repository be public with your email visible in it? |
 | M1 | A GitHub sign-in app (I will give the exact settings) |
 | M3 | Safari or an iPhone for a two-minute check |
-| M5 | Groq API key |
-| M5 | OpenDesign API key, for DeepSeek |
 
 Keys go straight into the server's settings or a local `.env` file. **Do not paste them into the chat:** this session is being logged for the repository.

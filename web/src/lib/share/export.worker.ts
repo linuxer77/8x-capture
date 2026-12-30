@@ -17,7 +17,7 @@ import {
   VideoSampleSink,
 } from "mediabunny";
 import { type Edits, editsOf, fingerprint, isTrimmed } from "../edits";
-import { makePainter, masksAt, outputSize } from "../paint";
+import { drawingsAt, makePainter, masksAt, outputSize } from "../paint";
 import { type Exported, getFile, type LocalRecording, openShared } from "../recorder/store";
 
 export type ExportMessage = { share: number } | { done: Exported } | { failed: string; name: string };
@@ -65,7 +65,7 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
   try {
     // H.264 with no changes is copied as it is. Everything else is redrawn. A trim
     // has to be: copying it would leave the frames before the cut inside the file.
-    const plain = recording.codec === "h264" && !face && !trimmed && edits.masks.length === 0;
+    const plain = recording.codec === "h264" && !face && !trimmed && !edits.masks.length && !edits.drawings.length;
     const picture = plain ? await copied(video) : await redrawn(video, face, recording, edits);
     output.addVideoTrack(picture.source, { maximumPacketCount: picture.most });
 
@@ -173,14 +173,17 @@ async function redrawn(
       const screens = follow(video, edits.start);
       const faces = face ? follow(face, Math.max(0, edits.start - delay)) : undefined;
       let last = -Infinity;
-      let lastMasks = "";
+      let lastDrawn = "";
       for (let index = 0; index < steps; index++) {
         const time = index * FRAME;
         const original = edits.start + time;
         const screen = await screens.at(original);
         const person = await faces?.at(original - delay);
-        const masks = masksAt(edits, original).map(({ id }) => id).join();
-        const same = !screen.changed && !person?.changed && masks === lastMasks;
+        const drawn = [
+          ...masksAt(edits, original).map(({ id }) => id),
+          ...drawingsAt(edits.drawings, original).map(({ id, points }) => id + points.length),
+        ].join();
+        const same = !screen.changed && !person?.changed && drawn === lastDrawn;
         // The last one is always written, so the picture is as long as the sound.
         const wanted = !same || time - last >= LONGEST_FRAME || index === steps - 1;
         if (!screen.sample || !wanted) continue;
@@ -198,7 +201,7 @@ async function redrawn(
         );
         await source.add(time, FRAME);
         last = time;
-        lastMasks = masks;
+        lastDrawn = drawn;
       }
       screens.close();
       faces?.close();

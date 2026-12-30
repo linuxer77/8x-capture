@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 site=${1:?the address of the website}
 export AWS_REGION=ap-south-1 AWS_PAGER=""
-name=capture
+name=capture  # Lightsail wants every name to be different, whatever it names
 key=~/.ssh/capture-server
 [ -e server.env ] && { echo "server.env exists, so this was done before."; exit 1; }
 
@@ -37,18 +37,18 @@ read -r key_id key_secret < <(aws iam create-access-key --user-name $name-api \
 
 echo "Server"
 [ -e $key ] || ssh-keygen -q -t ed25519 -N "" -C capture-server -f $key
-aws lightsail import-key-pair --key-pair-name $name --public-key-base64 "$(cat $key.pub)" >/dev/null
+aws lightsail import-key-pair --key-pair-name $name-key --public-key-base64 "$(cat $key.pub)" >/dev/null
 aws lightsail create-instances --instance-names $name --availability-zone ${AWS_REGION}a \
-  --blueprint-id ubuntu_24_04 --bundle-id micro_3_1 --key-pair-name $name --user-data '#!/bin/bash
+  --blueprint-id ubuntu_24_04 --bundle-id micro_3_1 --key-pair-name $name-key --user-data '#!/bin/bash
 fallocate -l 1G /swap && chmod 600 /swap && mkswap /swap && swapon /swap && echo "/swap none swap sw 0 0" >> /etc/fstab
 apt-get update && apt-get install -y docker.io docker-compose-v2
 usermod -aG docker ubuntu && touch /var/lib/capture-ready' >/dev/null
-aws lightsail allocate-static-ip --static-ip-name $name >/dev/null
+aws lightsail allocate-static-ip --static-ip-name $name-ip >/dev/null
 until [ "$(aws lightsail get-instance --instance-name $name --query instance.state.name --output text)" = running ]; do sleep 4; done
-aws lightsail attach-static-ip --static-ip-name $name --instance-name $name >/dev/null
+aws lightsail attach-static-ip --static-ip-name $name-ip --instance-name $name >/dev/null
 aws lightsail put-instance-public-ports --instance-name $name --port-infos \
   fromPort=22,toPort=22,protocol=tcp fromPort=80,toPort=80,protocol=tcp fromPort=443,toPort=443,protocol=tcp >/dev/null
-ip=$(aws lightsail get-static-ip --static-ip-name $name --query staticIp.ipAddress --output text)
+ip=$(aws lightsail get-static-ip --static-ip-name $name-ip --query staticIp.ipAddress --output text)
 
 umask 077
 cat > server.env <<END
