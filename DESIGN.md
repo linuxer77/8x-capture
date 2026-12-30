@@ -65,7 +65,7 @@ Taken from the logo, always in this order:
 1. a glass edge around the panel or card
 2. the line under the open tab
 3. the outline of the one thing to do in a panel, on a dark button (`glass`)
-4. prism light and the glass X in a panel that's still empty, gone as soon as there's something in it
+4. prism light and the glass X in a panel that's still empty, gone as soon as there's something in it. Not on cards in a list, where it repeats: an empty card shows its first letter on a glass tile
 
 The logo keeps its colours everywhere. Progress and the played part of a video are white. On the other screens, glass artwork is grey.
 

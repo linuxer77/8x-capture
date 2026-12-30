@@ -71,7 +71,7 @@ async function Content() {
               <Link href={`/workspaces/${id}`} className="group block h-full rounded-video">
                 <span className="prism-rim flex h-full flex-col overflow-hidden rounded-video bg-surface transition-colors duration-(--dur-fast) group-hover:bg-raised">
                   <Suspense fallback={<span className="aspect-video bg-black" />}>
-                    <Cover inside={inside} />
+                    <Cover inside={inside} name={name} />
                   </Suspense>
                   <span className="flex flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-3 p-5">
                     <span className="min-w-0 flex-1 basis-40">
@@ -106,11 +106,21 @@ async function Members({ inside }: Inside) {
   );
 }
 
-/** Its newest videos, or light through glass while there are none. */
-async function Cover({ inside }: Inside) {
+/** Its newest videos, or its first letter while there are none. */
+async function Cover({ inside, name }: Inside & { name: string }) {
   const workspace = await inside;
-  if (!workspace || workspace === "signed-out") return <span className="aspect-video bg-black" />;
-  const pictures = workspace.videos.filter((video) => video.has_poster).slice(0, 3);
+  const videos = workspace && workspace !== "signed-out" ? workspace.videos : [];
+  const pictures = videos.filter((video) => video.has_poster).slice(0, 3);
+  if (!pictures.length) {
+    return (
+      <span aria-hidden className="relative isolate grid aspect-video place-items-center overflow-hidden bg-canvas">
+        <span className="absolute inset-0 -z-10 bg-[radial-gradient(rgb(255_255_255/0.16)_1px,transparent_1px)] mask-[radial-gradient(closest-side,#000,transparent)] bg-size-[18px_18px] bg-center" />
+        <span className="prism-rim grid size-18 place-items-center rounded-video bg-raised text-title-2 uppercase">
+          {[...name.trim()][0]}
+        </span>
+      </span>
+    );
+  }
   return (
     <span
       className={`relative isolate grid aspect-video gap-px overflow-hidden bg-black ${
@@ -122,7 +132,6 @@ async function Cover({ inside }: Inside) {
           <Image src={`/api/v1/share/${share_id}/poster`} alt="" fill unoptimized className="object-cover object-left-top" />
         </span>
       ))}
-      {!pictures.length && <PrismLight kind="beam" className="-inset-[12%] opacity-80" />}
     </span>
   );
 }
