@@ -6,74 +6,19 @@ use axum::{
 };
 use capture_api::{
     AppState,
-    auth::Auth,
-    config::AuthConfig,
+    config::AiConfig,
     storage::Storage,
     videos::{self, Video},
 };
-use common::{Reply, SITE, app_with, change, get, post, storage_config};
+use common::{
+    PART, app_with, change, complete, create, details, get, mp4, path, person, post, send_part,
+    share, state_with, storage_config, upload,
+};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use std::sync::Arc;
-
-const PART: usize = 8 * 1024 * 1024;
 
 fn app(db: &PgPool) -> Router {
     app_with(db.clone(), &storage_config(), None)
-}
-
-async fn person(app: &Router, name: &str) -> String {
-    let body = json!({ "name": name, "email": format!("{name}@example.com"), "password": "correct horse battery" });
-    post(app, "/v1/auth/signup", "", body).await.cookie("session")
-}
-
-/// The first boxes of an MP4, then filler that differs from part to part.
-fn mp4(size: usize) -> Vec<u8> {
-    let mut file = b"\0\0\0\x10ftypisom\0\0\0\0\0\0\0\x08moov".to_vec();
-    file.extend((file.len()..size).map(|at| (at / 1000) as u8));
-    file.truncate(size);
-    file
-}
-
-fn details(size: usize) -> Value {
-    json!({ "title": "Login bug", "visibility": "link", "duration_ms": 14_000, "width": 1280, "height": 720, "size": size })
-}
-
-async fn create(app: &Router, cookie: &str, size: usize) -> Value {
-    let reply = post(app, "/v1/videos", cookie, details(size)).await;
-    assert_eq!(reply.status, StatusCode::CREATED, "{}", reply.body);
-    reply.body
-}
-
-fn path(video: &Value, rest: &str) -> String {
-    format!("/v1/videos/{}{rest}", video["id"].as_str().unwrap())
-}
-
-fn share(video: &Value) -> String {
-    format!("/v1/share/{}", video["share_id"].as_str().unwrap())
-}
-
-async fn send_part(app: &Router, cookie: &str, video: &Value, file: &[u8], number: usize) {
-    let body = json!({ "parts": [number] });
-    let links = post(app, &path(video, "/upload/links"), cookie, body).await;
-    let url = links.body["parts"][0]["url"].as_str().unwrap();
-    let part = file.chunks(PART).nth(number - 1).unwrap().to_vec();
-    let sent = reqwest::Client::new().put(url).body(part).send().await.unwrap();
-    assert!(sent.status().is_success(), "{}", sent.status());
-}
-
-async fn complete(app: &Router, cookie: &str, video: &Value) -> Reply {
-    post(app, &path(video, "/upload/complete"), cookie, Value::Null).await
-}
-
-async fn upload(app: &Router, cookie: &str, file: &[u8]) -> Value {
-    let video = create(app, cookie, file.len()).await;
-    for number in 1..=file.len().div_ceil(PART) {
-        send_part(app, cookie, &video, file, number).await;
-    }
-    let done = complete(app, cookie, &video).await;
-    assert_eq!(done.status, StatusCode::OK, "{}", done.body);
-    done.body
 }
 
 async fn row(db: &PgPool, video: &Value) -> Video {
@@ -179,12 +124,7 @@ async fn a_text_file_is_refused_and_removed(db: PgPool) {
 }
 
 fn state(db: &PgPool) -> AppState {
-    let auth = AuthConfig { public_url: SITE.into(), client_ip_header: None, github: None };
-    AppState {
-        db: db.clone(),
-        storage: Storage::new(&storage_config()),
-        auth: Arc::new(Auth::new(auth).unwrap()),
-    }
+    state_with(db.clone(), &storage_config(), None, AiConfig::default())
 }
 
 #[sqlx::test]

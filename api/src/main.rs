@@ -1,7 +1,13 @@
 use std::{env, error::Error, net::Ipv6Addr, sync::Arc, time::Duration};
 
 use capture_api::{
-    AppState, MIGRATOR, auth::Auth, config::Config, routes, status, storage::Storage, videos,
+    AppState, MIGRATOR,
+    auth::Auth,
+    config::Config,
+    notes::{self, Ai},
+    routes, status,
+    storage::Storage,
+    videos,
 };
 use sqlx::postgres::PgPoolOptions;
 use tokio::{net::TcpListener, signal};
@@ -56,14 +62,17 @@ async fn serve() -> Result<(), Box<dyn Error>> {
         db: db.clone(),
         storage: Storage::new(&config.storage),
         auth: Arc::new(Auth::new(config.auth)?),
+        ai: Arc::new(Ai::new(config.ai)?),
     };
     let cleanup = tokio::spawn(videos::run_cleanup(state.clone()));
-    // Railway's private network is IPv6; this also accepts IPv4.
+    let jobs = tokio::spawn(notes::jobs::run(state.clone()));
+    // Accepts IPv4 as well.
     let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, config.port)).await?;
     tracing::info!(port = config.port, "listening");
 
     axum::serve(listener, routes::router(state)).with_graceful_shutdown(shutdown()).await?;
     cleanup.abort();
+    jobs.abort();
     db.close().await;
     Ok(())
 }

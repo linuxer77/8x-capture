@@ -22,7 +22,8 @@ use crate::{
     auth::CurrentUser,
     error::{ApiError, ApiJson, ErrorBody},
 };
-pub use cleanup::{clean_up, run as run_cleanup};
+pub use bookmarks::{Bookmark, of_video as bookmarks_of};
+pub use cleanup::{clean_up, discard_file, run as run_cleanup};
 
 const PER_PAGE: i64 = 24;
 
@@ -64,6 +65,11 @@ impl Video {
 
     pub fn poster_key(&self) -> String {
         format!("videos/{}/poster.jpg", self.id)
+    }
+
+    /// Only there while a transcript is being made.
+    pub fn audio_key(&self) -> String {
+        format!("videos/{}/sound.webm", self.id)
     }
 }
 
@@ -136,13 +142,18 @@ impl From<Video> for OwnVideo {
 }
 
 /// Someone else's video looks exactly like one that doesn't exist.
-async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<Video, ApiError> {
+pub async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<Video, ApiError> {
     sqlx::query_as("SELECT * FROM videos WHERE id = $1 AND owner_id = $2")
         .bind(id)
         .bind(owner)
         .fetch_optional(db)
         .await?
         .ok_or(ApiError::NotFound)
+}
+
+/// For work that isn't done on anyone's request.
+pub async fn by_id(db: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Video, sqlx::Error> {
+    sqlx::query_as("SELECT * FROM videos WHERE id = $1").bind(id).fetch_one(db).await
 }
 
 #[derive(Deserialize, IntoParams)]

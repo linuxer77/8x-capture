@@ -28,7 +28,8 @@ web() {
     API_URL=http://127.0.0.1:8081 NEXT_TELEMETRY_DISABLED=1 step web-build npx next build)
 }
 browser() {
-  (cd api && PORT=8081 PUBLIC_URL=http://localhost:3100 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
+  (cd api && PORT=8081 PUBLIC_URL=http://localhost:3100 GROQ_API_KEY=test GROQ_BASE_URL=http://127.0.0.1:8090 \
+    ANTHROPIC_API_KEY=test ANTHROPIC_BASE_URL=http://127.0.0.1:8090 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
   (cd web && API_URL=http://127.0.0.1:8081 exec npx next start -p 3100) >"$logs/web" 2>&1 & local site=$!
   curl -s --retry 40 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3100/api/readyz
   (cd web && BASE_URL=http://localhost:3100 step browser npx playwright test); local result=$?

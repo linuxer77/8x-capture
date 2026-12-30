@@ -220,31 +220,31 @@ Then build:
 
 ### Transcript and captions
 
-- [ ] Background jobs with retry
-- [ ] Audio from the finished video, sent only on request, then deleted
-- [ ] Transcript panel that follows playback
-- [ ] Captions, and text correction
-- [ ] Monthly limit
+- [x] Background jobs with retry
+- [x] Audio from the finished video, sent only on request, then deleted
+- [x] Transcript panel that follows playback
+- [x] Captions, and text correction
+- [x] Monthly limit
 
 **Done when**
-- [ ] a known script comes back with times within half a second
-- [ ] silence gives "No speech found"
-- [ ] restarting the API mid-job still finishes the job once
-- [ ] words that were trimmed out are not in the transcript
+- [ ] a known script comes back with times within half a second (needs the Groq key)
+- [x] silence gives "No speech found"
+- [x] restarting the API mid-job still finishes the job once
+- [x] words that were trimmed out are not in the transcript
 
 ### Dev handoff
 
-- [ ] Write five test walkthroughs **before** the prompt
-- [ ] Structured plan with checked citations
-- [ ] Shows what will be sent, then asks
-- [ ] Edit, and copy as Markdown
-- [ ] Monthly limit, refusals and failures handled
+- [x] Write five test walkthroughs **before** the prompt
+- [x] Structured plan with checked citations
+- [x] Shows what will be sent, then asks
+- [x] Edit, and copy as Markdown
+- [x] Monthly limit, refusals and failures handled
 
 **Done when**
-- [ ] every citation in all five plans opens the right moment
-- [ ] the vague walkthrough produces open questions, not invented steps
-- [ ] planted instructions have no effect
-- [ ] the real cost per plan is measured and written down
+- [ ] every citation in all five plans opens the right moment (needs the Claude key)
+- [ ] the vague walkthrough produces open questions, not invented steps (needs the Claude key)
+- [ ] planted instructions have no effect (needs the Claude key)
+- [ ] the real cost per plan is measured and written down (needs the Claude key)
 
 ### Expiry and password
 

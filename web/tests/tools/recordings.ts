@@ -5,13 +5,13 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
 /** A real video with sound, made with FFmpeg. */
-export function makeVideo(seconds: number, megabits: number, size = "1280x720") {
+export function makeVideo(seconds: number, megabits: number, size = "1280x720", sound = "sine=f=440:r=48000") {
   const folder = mkdtempSync(join(tmpdir(), "capture-video-"));
   const file = join(folder, "video.mp4");
   try {
     execFileSync("ffmpeg", [
       ...["-v", "error", "-f", "lavfi", "-i", `testsrc2=s=${size}:r=30,noise=alls=40:allf=t`],
-      ...["-f", "lavfi", "-i", "sine=f=440:r=48000", "-t", `${seconds}`],
+      ...["-f", "lavfi", "-i", sound, "-t", `${seconds}`],
       ...["-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "90", "-bf", "0"],
       ...["-b:v", `${megabits}M`, "-minrate", `${megabits}M`, "-maxrate", `${megabits}M`, "-bufsize", "4M"],
       ...["-c:a", "libopus", "-b:a", "96k", file],

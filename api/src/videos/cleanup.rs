@@ -13,7 +13,7 @@ pub async fn discard_files(change: &mut PgConnection, video: &Video) -> Result<(
     sqlx::query(
         "INSERT INTO file_deletions (key, upload_id, run_at)
          SELECT f.key, f.upload_id, now() + late.wait
-         FROM (VALUES ($1, $3), ($2, NULL)) AS f (key, upload_id),
+         FROM (VALUES ($1, $3), ($2, NULL), ($5, NULL)) AS f (key, upload_id),
               (VALUES (interval '0'), (interval '1 hour')) AS late (wait)
          WHERE $4 OR late.wait = interval '0'",
     )
@@ -21,8 +21,15 @@ pub async fn discard_files(change: &mut PgConnection, video: &Video) -> Result<(
     .bind(video.poster_key())
     .bind(&video.upload_id)
     .bind(again)
+    .bind(video.audio_key())
     .execute(change)
     .await?;
+    Ok(())
+}
+
+/// Queues one file for removal.
+pub async fn discard_file(change: &mut PgConnection, key: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT INTO file_deletions (key) VALUES ($1)").bind(key).execute(change).await?;
     Ok(())
 }
 
@@ -49,6 +56,15 @@ async fn try_clean_up(state: &AppState) -> Result<(), sqlx::Error> {
             .execute(&mut *change)
             .await?;
     }
+    // Sound that was sent, but never asked to be written down.
+    sqlx::query(
+        "WITH gone AS (DELETE FROM transcripts WHERE status = 'sending'
+                           AND created_at < now() - interval '1 hour' RETURNING video_id)
+         INSERT INTO file_deletions (key)
+         SELECT 'videos/' || video_id || '/sound.webm' FROM gone",
+    )
+    .execute(&mut *change)
+    .await?;
     change.commit().await?;
 
     // Taking a row also sets when to try it next, so a crash here loses nothing.

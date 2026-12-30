@@ -169,9 +169,9 @@ api/src/
   main.rs        startup, settings, routes
   auth/          sessions, GitHub, passwords
   videos/        library, uploads, share page, clean-up
+  notes/         transcripts, plans and the background jobs that make them
   access.rs      the only place that decides who can watch
-  comments/  bookmarks/  transcripts/  plans/
-  storage.rs     R2
+  storage.rs     S3-compatible storage
 ```
 
 ### Data
@@ -183,11 +183,13 @@ api/src/
 | `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
 | `comments`, `reactions` | time, text, author or guest name |
-| `transcript_segments` | start, end, text, search index |
-| `plans` | structured result, transcript version, model |
-| `views`, `usage` | daily view records, monthly limits |
+| `transcripts`, `transcript_lines` | state; start, end and text of each line |
+| `plans` | structured result, model, tokens used |
+| `jobs` | work that is waiting or being done |
+| `usage` | minutes and plans used this month |
+| `views` | daily view records |
 
-Built so far: accounts, `videos`, `file_deletions` and `bookmarks`. The other tables arrive with their features.
+`comments`, `reactions` and `views` arrive with their features.
 
 Video status: `uploading → ready`, or `failed` if the upload is never finished. Deleting a video removes its row and queues its files in the same transaction, so a file is never forgotten.
 
@@ -204,13 +206,16 @@ GET    /v1/videos/:id/download
 GET    /v1/share/:shareId                      (includes a short-lived video link)
 GET    /v1/share/:shareId/poster               POST /v1/share/:shareId/unlock
 GET/POST /v1/share/:shareId/comments | reactions | views
-POST   /v1/videos/:id/transcript | summary | plan
+GET    /v1/share/:shareId/notes                (transcript and plan)
+POST   /v1/videos/:id/transcript               POST /v1/videos/:id/transcript/start
+PATCH  /v1/videos/:id/transcript/:line         DELETE /v1/videos/:id/transcript
+POST | PUT | DELETE /v1/videos/:id/plan
 GET    /healthz | /readyz
 ```
 
 ### Background jobs
 
-Jobs live in PostgreSQL and are picked up with `FOR UPDATE SKIP LOCKED`. No Redis. Jobs retry with growing delays, survive restarts, and are safe to run twice. Kinds: check upload, transcribe, summarise, plan, delete files, expire videos.
+Jobs live in PostgreSQL and are picked up with `FOR UPDATE SKIP LOCKED`. No Redis. Jobs retry with growing delays and survive restarts. The result is saved in the same transaction that removes the job, so each job finishes once. Kinds: transcript and plan. Deleting files works the same way, with its own table.
 
 ## 5. Who can watch
 
@@ -240,7 +245,7 @@ Nothing runs by itself. The owner presses a button, and sees what is sent.
 
 Alternative: the same model on Cloudflare at about $0.0005 a minute, slightly cheaper and one fewer company. I did not confirm that it returns word times. Speech to text sits behind one interface, so switching is easy.
 
-The audio file is deleted after transcription.
+The browser takes the sound from the shared copy, so nothing that was trimmed off is in it. If it is silent, nothing is sent. The audio file is deleted after transcription. Whisper sometimes invents words in silence, so segments it is unsure about are dropped.
 
 ### Summaries and plans
 

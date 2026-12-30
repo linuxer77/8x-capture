@@ -1,7 +1,7 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Captions, Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
@@ -17,6 +17,10 @@ export type PlayerHandle = {
 type PlayerProps = {
   ref?: Ref<PlayerHandle>;
   bookmarks?: Bookmark[];
+  /** What's said, as WebVTT. */
+  captions?: string;
+  /** Hears the position, in seconds. */
+  onTime?: (time: number) => void;
   src: string;
   /** Gets a new address when the old one has expired. */
   refresh?: () => Promise<string | undefined>;
@@ -34,6 +38,8 @@ const SPEEDS = ["0.75", "1", "1.25", "1.5", "2"].map((value) => ({ value, label:
 export function Player({
   ref,
   bookmarks = [],
+  captions,
+  onTime,
   src: firstSrc,
   refresh,
   poster,
@@ -57,6 +63,8 @@ export function Player({
   const [speed, setSpeed] = useState("1");
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
+  const [captioned, setCaptioned] = useState(false);
+  const words = useRef<HTMLTrackElement>(null);
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const silent = muted || volume === 0;
@@ -71,6 +79,12 @@ export function Player({
     follow();
     return () => cancelAnimationFrame(next);
   }, [playing]);
+
+  useEffect(() => onTime?.(time), [onTime, time]);
+
+  useEffect(() => {
+    if (words.current) words.current.track.mode = captioned ? "showing" : "disabled";
+  }, [captioned, captions]);
 
   useEffect(() => {
     const change = () => setFull(document.fullscreenElement === frame.current);
@@ -154,6 +168,7 @@ export function Player({
     else if (key === "arrowdown") changeVolume(Math.max(0, volume - 0.1));
     else if (key === "f") toggleFull();
     else if (key === "m") toggleSound();
+    else if (key === "c" && captions) setCaptioned(!captioned);
     else return;
     event.preventDefault();
   });
@@ -205,7 +220,17 @@ export function Player({
           onError={() => void recover()}
           style={ratio && !full ? { aspectRatio: ratio } : undefined}
           className={full ? "size-full object-contain" : `mx-auto w-full ${ratio ? "" : "max-h-[70dvh]"}`}
-        />
+        >
+          {captions && (
+            <track
+              key={captions}
+              ref={words}
+              kind="captions"
+              label="Captions"
+              src={`data:text/vtt;charset=utf-8,${encodeURIComponent(captions)}`}
+            />
+          )}
+        </video>
         {!started && (
           <span
             aria-hidden
@@ -276,6 +301,15 @@ export function Player({
             </SliderTrack>
           </SliderControl>
         </Slider>
+        {captions && (
+          <IconButton
+            label={captioned ? "Turn captions off" : "Turn captions on"}
+            pressed={captioned}
+            onClick={() => setCaptioned(!captioned)}
+          >
+            <Captions aria-hidden size={20} strokeWidth={1.5} />
+          </IconButton>
+        )}
         {/* Menus open outside the frame, where full screen would hide them. */}
         {!full && (
           <Choice
@@ -297,14 +331,16 @@ export function Player({
   );
 }
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+type IconButtonProps = { label: string; pressed?: boolean; onClick: () => void; children: ReactNode };
+
+function IconButton({ label, pressed, onClick, children }: IconButtonProps) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="press grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised"
+      className={`press grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised ${pressed ? "bg-raised" : ""}`}
     >
       {children}
     </button>

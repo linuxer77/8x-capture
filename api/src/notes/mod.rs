@@ -1,0 +1,135 @@
+//! What's written about a video: its transcript, and the plan made from it.
+//! Both are only made when the owner asks.
+
+pub mod jobs;
+mod plan;
+mod transcript;
+
+use axum::{
+    Json,
+    extract::{Path, State},
+    http::header,
+    response::{IntoResponse, Response},
+};
+use serde::Serialize;
+use sqlx::{PgConnection, PgPool};
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
+
+use crate::{
+    AppState, access,
+    auth::Viewer,
+    config::AiConfig,
+    error::{ApiError, ErrorBody},
+};
+use plan::{Plan, PlanStatus};
+use transcript::{Line, TranscriptStatus};
+
+/// The outside services. Without a key, its feature isn't offered.
+pub struct Ai {
+    speech: Option<transcript::Speech>,
+    claude: Option<anthropic::Client>,
+}
+
+impl Ai {
+    pub fn new(config: AiConfig) -> Result<Self, String> {
+        Ok(Self {
+            speech: config.groq.map(transcript::Speech::new).transpose()?,
+            claude: config.claude.map(plan::client).transpose()?,
+        })
+    }
+}
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(read_notes))
+        .routes(routes!(transcript::prepare_transcript, transcript::remove_transcript))
+        .routes(routes!(transcript::start_transcript))
+        .routes(routes!(transcript::correct_transcript))
+        .routes(routes!(plan::start_plan, plan::save_plan, plan::remove_plan))
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct Notes {
+    pub transcript: Option<TranscriptStatus>,
+    pub lines: Vec<Line>,
+    pub plan: Option<PlanStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_body: Option<Plan>,
+    /// Present for the owner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offers: Option<Offers>,
+}
+
+/// What the owner can still ask for.
+#[derive(Serialize, ToSchema)]
+pub struct Offers {
+    pub transcript: bool,
+    pub plan: bool,
+}
+
+/// A video's transcript and plan, for anyone allowed to watch it.
+#[utoipa::path(
+    get,
+    path = "/v1/share/{share_id}/notes",
+    params(("share_id" = String, Path)),
+    responses((status = 200, body = Notes), (status = 404, body = ErrorBody))
+)]
+pub async fn read_notes(
+    State(state): State<AppState>,
+    Viewer(viewer): Viewer,
+    Path(share_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let video = access::watchable(&state.db, &share_id, viewer).await?;
+    let own = viewer == Some(video.owner_id);
+    let mut transcript = transcript::status(&state.db, video.id).await?;
+    let (mut plan, plan_body) = plan::of_video(&state.db, video.id).await?;
+    // Only the owner needs to know that something is on its way, or went wrong.
+    if !own {
+        transcript = transcript.filter(|status| matches!(status, TranscriptStatus::Ready));
+        plan = plan.filter(|status| matches!(status, PlanStatus::Ready));
+    }
+    let notes = Notes {
+        transcript,
+        lines: transcript::lines(&state.db, video.id).await?,
+        plan,
+        plan_body,
+        offers: own.then(|| Offers {
+            transcript: state.ai.speech.is_some(),
+            plan: state.ai.claude.is_some(),
+        }),
+    };
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(notes)).into_response())
+}
+
+async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<crate::videos::Video, ApiError> {
+    let video = crate::videos::owned(db, id, owner).await?;
+    if video.status == "ready" { Ok(video) } else { Err(ApiError::NotFound) }
+}
+
+/// Adds to what someone has used this month, unless that's over the limit.
+async fn spend(
+    change: &mut PgConnection,
+    user: Uuid,
+    transcript_ms: i64,
+    plans: i32,
+) -> Result<bool, sqlx::Error> {
+    const MONTHLY_TRANSCRIPT_MS: i64 = 60 * 60 * 1000;
+    const MONTHLY_PLANS: i32 = 10;
+    let (used_ms, used_plans): (i64, i32) = sqlx::query_as(
+        "INSERT INTO usage (user_id, month, transcript_ms, plans)
+         VALUES ($1, date_trunc('month', now()), greatest(0, $2::bigint), greatest(0, $3::int))
+         ON CONFLICT (user_id, month) DO UPDATE SET
+             transcript_ms = greatest(0, usage.transcript_ms + $2),
+             plans = greatest(0, usage.plans + $3)
+         RETURNING transcript_ms, plans",
+    )
+    .bind(user)
+    .bind(transcript_ms)
+    .bind(plans)
+    .fetch_one(change)
+    .await?;
+    Ok((transcript_ms <= 0 || used_ms <= MONTHLY_TRANSCRIPT_MS)
+        && (plans <= 0 || used_plans <= MONTHLY_PLANS))
+}

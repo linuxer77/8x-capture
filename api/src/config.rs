@@ -7,6 +7,20 @@ pub struct Config {
     pub database_url: String,
     pub storage: StorageConfig,
     pub auth: AuthConfig,
+    pub ai: AiConfig,
+}
+
+/// Outside services. Each feature is offered only when its key is set.
+#[derive(Default)]
+pub struct AiConfig {
+    /// Speech to text.
+    pub groq: Option<ServiceConfig>,
+    pub claude: Option<ServiceConfig>,
+}
+
+pub struct ServiceConfig {
+    pub key: String,
+    pub url: String,
 }
 
 pub struct AuthConfig {
@@ -93,7 +107,18 @@ impl Config {
         let auth =
             AuthConfig { public_url, client_ip_header: optional("CLIENT_IP_HEADER"), github };
 
-        Ok(Self { port, database_url, storage, auth })
+        let service = |key, url, usual: &str| {
+            optional(key).map(|key| ServiceConfig {
+                key,
+                url: optional(url).unwrap_or_else(|| usual.into()),
+            })
+        };
+        let ai = AiConfig {
+            groq: service("GROQ_API_KEY", "GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            claude: service("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
+        };
+
+        Ok(Self { port, database_url, storage, auth, ai })
     }
 }
 

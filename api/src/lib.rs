@@ -2,6 +2,7 @@ pub mod access;
 pub mod auth;
 pub mod config;
 pub mod error;
+pub mod notes;
 pub mod routes;
 pub mod status;
 pub mod storage;
@@ -10,6 +11,7 @@ pub mod videos;
 use std::sync::Arc;
 
 use auth::Auth;
+use notes::Ai;
 use sqlx::PgPool;
 use storage::Storage;
 
@@ -22,4 +24,5 @@ pub struct AppState {
     pub db: PgPool,
     pub storage: Storage,
     pub auth: Arc<Auth>,
+    pub ai: Arc<Ai>,
 }

@@ -25,6 +25,16 @@ pub enum BookmarkLabel {
     Decision,
 }
 
+impl BookmarkLabel {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bug => "bug",
+            Self::Change => "change",
+            Self::Decision => "decision",
+        }
+    }
+}
+
 /// A moment the owner marked.
 #[derive(Serialize, Deserialize, ToSchema, sqlx::FromRow)]
 pub struct Bookmark {
@@ -39,13 +49,13 @@ pub struct Bookmarks {
     pub bookmarks: Vec<Bookmark>,
 }
 
-pub async fn of_video(db: &PgPool, video: Uuid) -> Result<Vec<Bookmark>, ApiError> {
-    Ok(sqlx::query_as(
+pub async fn of_video(db: &PgPool, video: Uuid) -> Result<Vec<Bookmark>, sqlx::Error> {
+    sqlx::query_as(
         "SELECT at_ms, label, note FROM bookmarks WHERE video_id = $1 ORDER BY at_ms, id",
     )
     .bind(video)
     .fetch_all(db)
-    .await?)
+    .await
 }
 
 /// Replace all of a video's bookmarks.

@@ -12,17 +12,19 @@ name = "capture-api"
 path = "src/main.rs"
 
 [dependencies]
+anthropic = { version = "0.5.0", features = ["schemars"] }
 argon2 = "0.6"
 aws-sdk-s3 = "1.168"
 axum = "0.8.9"
 base64 = "0.22"
 dotenvy = "0.15"
 getrandom = "0.4.4"
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form", "multipart"] }
+schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11.3"
-sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "migrate", "time", "uuid"] }
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "migrate", "time", "uuid", "json"] }
 subtle = "2.6.1"
 thiserror = "2"
 time = { version = "0.3", features = ["serde", "formatting"] }
@@ -36,6 +38,7 @@ utoipa-axum = "0.3"
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
 
 [dev-dependencies]
+axum = { version = "0.8", features = ["multipart"] }
 http-body-util = "0.1"
 reqwest = { version = "0.13", default-features = false }
 tower = { version = "0.5", features = ["util"] }
