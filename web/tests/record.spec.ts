@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { somethingToRecord } from "./tools/chrome";
-import { frameColours } from "./tools/recordings";
+import { frameColours, inspect } from "./tools/recordings";
 import { signUp } from "./tools/share";
 
 test.use({
@@ -313,4 +314,33 @@ test("a browser that can't record says so", async ({ page }) => {
 test("an unknown recording is explained", async ({ page }) => {
   await page.goto("/edit/00000000-0000-0000-0000-000000000000");
   await expect(page.getByRole("heading", { name: "This recording isn’t in this browser" })).toBeVisible();
+});
+
+test("a file is saved on Stop when that was asked for, and the choice is remembered", async ({ page }) => {
+  await open(page);
+  const choice = page.getByRole("switch", { name: /Save a file when I stop/ });
+  await expect(choice).not.toBeChecked();
+  await choice.click();
+  await page.reload();
+  await expect(choice).toBeChecked();
+
+  await choose(page).click();
+  await expect(page.getByRole("timer")).toHaveText("00:03", { timeout: 10_000 });
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Stop" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^Recording.*\.mp4$/);
+  const made = inspect(readFileSync(await file.path()));
+  expect(made.problems).toBe("");
+  expect(made.video.codec_name).toBe("h264");
+  expect(made.seconds).toBeGreaterThan(2.5);
+
+  // Once is enough: coming back later doesn't save it again.
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  let again = false;
+  page.on("download", () => (again = true));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(again).toBe(false);
 });

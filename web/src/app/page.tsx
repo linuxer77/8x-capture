@@ -21,15 +21,15 @@ export default function Home() {
         <Hero />
 
         <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
-          <Words title="Mark it when you see it." rest="Everyone who watches can jump to that second.">
-            A small window stays on top while you record. It shows what’s being captured, and has a button for a bug, a
+          <Words title="Point at it when you see it." rest="Everyone who watches can jump to that second.">
+            A small window opens while you record. Draw on the picture with a pen, an arrow or a box, and mark a bug, a
             change or a decision.
           </Words>
           <Image
             src="/demo/record.webp"
-            alt="The recording window at 00:14: the live picture of a failed export, and a Bug bookmark that was just saved"
-            width={800}
-            height={682}
+            alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, the drawing tools, and a Bug bookmark that was just saved"
+            width={1200}
+            height={946}
             unoptimized
             className="w-full max-w-[600px] justify-self-center rounded-video ring-1 ring-line-strong"
           />
@@ -114,8 +114,12 @@ export default function Home() {
               it when the page underneath scrolls, and it doesn’t hide what you say.
             </Question>
             <Question title="What happens if my browser crashes?">
-              Your recording is saved on your computer every second. Open this site again in the same browser to
-              recover it.
+              Your recording is saved in this browser every second. Open this site again in the same browser to recover
+              it. Clearing the browser’s data deletes it, so download or share what you want to keep.
+            </Question>
+            <Question title="Can the video be downloaded?">
+              By you, always, even without an account. The people you send it to only can if you turn that on. Anyone who
+              can watch it could still record their own screen.
             </Question>
             <Question title="What are the limits?">
               A recording can be 30 minutes long. Each month you can make transcripts of 60 minutes of video, and 10

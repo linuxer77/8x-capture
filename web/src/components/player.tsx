@@ -25,6 +25,8 @@ type PlayerProps = {
   src: string;
   /** Gets a new address when the old one has expired. */
   refresh?: () => Promise<string | undefined>;
+  /** Without this, the browser's own "Save video as" is hidden. */
+  savable?: boolean;
   poster?: string;
   durationMs: number;
   /** Width divided by height, so that the page doesn't jump when the video loads. */
@@ -44,6 +46,7 @@ export function Player({
   onTime,
   src: firstSrc,
   refresh,
+  savable = true,
   poster,
   durationMs,
   ratio,
@@ -205,6 +208,7 @@ export function Player({
           playsInline
           preload="auto"
           onClick={toggle}
+          onContextMenu={(event) => !savable && event.preventDefault()}
           onLoadedMetadata={begin}
           onPlay={() => {
             setStarted(true);

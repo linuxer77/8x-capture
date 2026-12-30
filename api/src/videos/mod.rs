@@ -39,6 +39,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(bookmarks::replace))
         .routes(routes!(share::watch))
         .routes(routes!(share::poster))
+        .routes(routes!(share::save))
 }
 
 /// A row of the `videos` table.
@@ -60,6 +61,7 @@ pub struct Video {
     pub expires_at: Option<OffsetDateTime>,
     pub password_hash: Option<String>,
     pub comments_on: bool,
+    pub downloads_on: bool,
 }
 
 impl Video {
@@ -117,6 +119,8 @@ pub struct OwnVideo {
     pub duration_ms: i32,
     pub size: i64,
     pub has_poster: bool,
+    /// Whether people who can watch it can also save it.
+    pub downloads_on: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
     /// When it stops working and is deleted.
@@ -147,6 +151,7 @@ impl From<Video> for OwnVideo {
             duration_ms: video.duration_ms,
             size: video.size,
             has_poster: video.has_poster,
+            downloads_on: video.downloads_on,
             created_at: video.created_at,
             expires_at: video.expires_at,
         }
@@ -223,6 +228,7 @@ pub struct VideoChange {
     /// everyone who used the old one.
     pub password: Option<String>,
     pub comments_on: Option<bool>,
+    pub downloads_on: Option<bool>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -298,7 +304,8 @@ pub async fn change(
     let video: Video = sqlx::query_as(
         "UPDATE videos SET title = coalesce($2, title), visibility = $3,
              password_hash = CASE WHEN $3 = 'password' THEN coalesce($4, password_hash) END,
-             comments_on = coalesce($5, comments_on)
+             comments_on = coalesce($5, comments_on),
+             downloads_on = coalesce($6, downloads_on)
          WHERE id = $1 RETURNING *",
     )
     .bind(id)
@@ -306,6 +313,7 @@ pub async fn change(
     .bind(visibility)
     .bind(hash)
     .bind(input.comments_on)
+    .bind(input.downloads_on)
     .fetch_one(&mut *change)
     .await?;
     change.commit().await?;
@@ -406,13 +414,17 @@ pub async fn download(
     CurrentUser(user): CurrentUser,
     Path(id): Path<Uuid>,
 ) -> Result<Response, ApiError> {
-    let video = owned(&state.db, id, user).await?;
+    send_file(&state, &owned(&state.db, id, user).await?).await
+}
+
+/// Sends the browser to the file, to be saved and not played.
+async fn send_file(state: &AppState, video: &Video) -> Result<Response, ApiError> {
     if video.status != "ready" {
         return Err(ApiError::NotFound);
     }
     let link = state
         .storage
-        .signed_get(&video.file_key(), access::link_ttl(&video), Some(&attachment(&video.title)))
+        .signed_get(&video.file_key(), access::link_ttl(video), Some(&attachment(&video.title)))
         .await?;
     Ok((
         StatusCode::SEE_OTHER,

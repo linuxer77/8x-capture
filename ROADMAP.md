@@ -147,6 +147,8 @@ Then build:
 - [x] List with images, details and visibility
 - [x] Rename, copy link, download, delete
 - [x] Local recordings at the top
+- [x] Download a recording without sharing it, or save a file on every Stop
+- [x] The owner decides whether viewers can download
 - [x] Empty, loading and failed states
 
 **Done when**
@@ -198,6 +200,8 @@ Then build:
 - [x] Edit, add a note, move and delete afterwards
 - [x] Markers on the shared timeline
 - [x] Fallback where floating controls are not available
+- [x] Draw while recording: pen, arrow and box. Each can be removed afterwards
+- [x] The small window opens from the same click in Firefox too
 
 **Done when**
 - [x] bookmarks land within half a second, across a pause and a trim
@@ -273,11 +277,11 @@ Then build:
 
 **Needs:** everything that will be shown. **Covers:** the four deliverables.
 
-- [ ] Landing page showing only features that are live
-- [ ] Demo recorded with 8x Capture itself
+- [x] Landing page showing only features that are live
+- [x] Demo recorded with 8x Capture itself
 - [ ] Every page checked against the list in DESIGN.md
-- [ ] README: what it is, how to run it, known limits
-- [ ] Short note: what was built and why
+- [x] README: what it is, how to run it, known limits
+- [x] Short note: what was built and why
 - [ ] `.claude-logs/` checked for secrets before anything is public
 
 **Done when**
@@ -298,7 +302,7 @@ Covers P1-5 and the rest of P1-6.
 - [ ] Search inside transcripts that opens at the right moment
 
 ### Live masks
-Covers P2-4. Starts with an experiment.
+Covers P2-4. Starts with an experiment. If it finds private details by itself, that has to happen on the user's computer: our server would need the screen before anything is hidden.
 - [ ] **Done when** 10 minutes of masked recording in a background tab drops under 2% of frames, and the hidden area is not in the local file either
 - [ ] If the experiment fails, stop here and write down why
 

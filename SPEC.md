@@ -148,6 +148,8 @@ Sign in with GitHub, or with email and password.
 - **AC4** Pressing the browser's own "Stop sharing" ends the recording normally and keeps it.
 - **AC5** Works with our tab in the background for at least 10 minutes.
 - **AC6** Audio and video stay within 100 ms of each other after 10 minutes.
+- **AC7** A small window opens with the recording. It has pause, stop, bookmarks and drawing tools: pen, arrow and box in three colours, undo and clear. The live picture appears there only while a tool is on.
+- **AC8** Drawings show in the shared copy from the moment they're drawn until they're cleared. They're stored as edits, so each can be removed afterwards and the original stays clean.
 
 **Limits:** 30 minutes per recording, with a warning at 25. Up to 1080p at 30 frames per second.
 
@@ -191,6 +193,19 @@ Sign in with GitHub, or with email and password.
 **Edge cases:** the video link expires during a long pause (it refreshes without losing the position); `?t=` beyond the end; slow connections; autoplay blocked.
 
 **How we check it:** automated play and seek in Chrome and Firefox. Safari and iPhone need a real device: **I cannot test those on this machine**.
+
+### P0-6b. Keep a copy
+
+- **AC1** The edit page downloads the finished MP4, with every edit, without an account and without sending anything.
+- **AC2** "Save a file when I stop" does it after each recording. It's off at first, and the choice is remembered.
+- **AC3** The edit page says that a recording is only in this browser until it's shared or downloaded.
+- **AC4** Viewers can download a shared video only when its owner allows it. This never opens a video they can't watch.
+
+**Why the browser still holds the working copy:** the alternative is uploading the original, which breaks our main promise.
+
+**Honest limit:** turning downloads off hides the button and refuses the request. Someone who can watch can still record their screen or dig the file out of the page.
+
+**How we check it:** read the hidden text in a downloaded file and find none; list every request sent while making it and find no upload; ask for the file as a stranger with downloads on, off, private and behind a password.
 
 ### P0-7. Share link
 

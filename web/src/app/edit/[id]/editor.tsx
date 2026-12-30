@@ -330,7 +330,7 @@ export function Editor({ recording, screen, camera }: EditorProps) {
           {locked ? (
             <aside aria-label="Edit" className="text-text-2">
               {busy ? (
-                <p>You can’t change the video while it’s being shared. Cancel to go back to editing.</p>
+                <p>You can’t change the video while it’s being prepared or uploaded. Cancel to go back to editing.</p>
               ) : (
                 <>
                   <p>This is what you shared. You can change it and share it again as a new video, with a new link.</p>

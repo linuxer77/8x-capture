@@ -17,6 +17,8 @@ export type LocalRecording = {
   /** What it was recorded in: H.264 is repacked as MP4, VP8 (Firefox) as WebM. */
   codec: "h264" | "vp8";
   title?: string;
+  /** They asked for a file as soon as it's finished. */
+  saveWhenDone?: boolean;
   /** What to change in the shared copy. The recording itself is never changed. */
   edits?: Partial<Edits>;
   /** The finished copy waiting to be uploaded. Gone once the video is shared. */

@@ -15,9 +15,9 @@ import type { ExportMessage } from "./export.worker";
 
 /** One recording being turned into a shared video. */
 export type Sharing =
-  | { phase: "preparing"; share: number }
+  | { phase: "preparing"; share: number; toSave?: boolean }
   | { phase: "uploading"; share: number; video: OwnVideo; offline: boolean }
-  | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo }
+  | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo; toSave?: boolean }
   | { phase: "ready"; video: OwnVideo };
 
 /** What to offer next: sign in, try again, or nothing until something is deleted. */
@@ -80,11 +80,55 @@ export async function share(id: string, choice: { title: string; visibility: Vis
   }
 }
 
+/** Makes the finished video, with every edit, and saves it as a file. Nothing is uploaded. */
+export async function saveFile(id: string, title: string) {
+  if (active.has(id)) return;
+  const stop = new AbortController();
+  active.set(id, stop);
+  if (active.size === 1) window.addEventListener("beforeunload", warn);
+  try {
+    await navigator.locks.request(`sharing:${id}`, { ifAvailable: true }, async (lock) => {
+      if (!lock) throw new Stopped("busy", "This is already being prepared in another tab.");
+      set(id, { phase: "preparing", share: 0, toSave: true });
+      let recording = await getRecording(id);
+      if (!recording) return;
+      if (recording.exported && recording.exported.edits !== fingerprint(editsOf(recording))) {
+        await discard(recording);
+        recording = { ...recording, exported: undefined, shared: undefined };
+      }
+      const made = async () => (await openShared(id, "export.mp4")).getFile();
+      let file = recording.exported && (await made());
+      if (!file || file.size !== recording.exported?.size) {
+        const exported = await prepare(recording, stop.signal, (share) =>
+          set(id, { phase: "preparing", share, toSave: true }),
+        );
+        await updateRecording(id, { exported });
+        file = await made();
+      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = `${title}.mp4`;
+      link.click();
+      // The browser may still be copying a large file from it.
+      setTimeout(() => URL.revokeObjectURL(link.href), 10 * 60_000);
+      await updateRecording(id, { saveWhenDone: undefined });
+      set(id, undefined);
+    });
+  } catch (error) {
+    if (stop.signal.aborted) set(id, undefined);
+    else set(id, { ...describe(error), toSave: true } as Sharing);
+  } finally {
+    active.delete(id);
+    if (active.size === 0) window.removeEventListener("beforeunload", warn);
+  }
+}
+
 /** Stops, takes back anything already uploaded, and leaves only the original. */
 export async function cancelSharing(id: string) {
   active.get(id)?.abort();
   set(id, undefined);
-  const recording = await getRecording(id);
+  // Asking for a file on Stop was cancelled too.
+  const recording = await updateRecording(id, { saveWhenDone: undefined });
   if (recording && !recording.shared?.ready) await discard(recording);
 }
 

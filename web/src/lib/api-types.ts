@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/share/{share_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The file itself, for anyone who can watch the video, if its owner allows that. */
+        get: operations["save"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/share/{share_id}/notes": {
         parameters: {
             query?: never;
@@ -610,6 +627,8 @@ export interface components {
         OwnVideo: {
             /** Format: date-time */
             created_at: string;
+            /** @description Whether people who can watch it can also save it. */
+            downloads_on: boolean;
             /** Format: int32 */
             duration_ms: number;
             /**
@@ -644,6 +663,8 @@ export interface components {
             bookmarks: components["schemas"]["Bookmark"][];
             /** Format: date-time */
             created_at: string;
+            /** @description Whether the owner lets people save it as a file. */
+            downloads_on: boolean;
             /** Format: int32 */
             duration_ms: number;
             /**
@@ -718,6 +739,7 @@ export interface components {
         };
         VideoChange: {
             comments_on?: boolean | null;
+            downloads_on?: boolean | null;
             /**
              * @description Needed when `visibility` becomes `password`. A new one locks out
              *     everyone who used the old one.
@@ -1109,6 +1131,42 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Goes to the file */
+            303: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -146,10 +146,10 @@ function closeControls() {
   open?.close();
 }
 
-type Inputs = { mic?: MediaStreamTrack; camera?: MediaStreamTrack; tabAudio: boolean };
+type Inputs = { mic?: MediaStreamTrack; camera?: MediaStreamTrack; tabAudio: boolean; saveWhenDone: boolean };
 
 /** Takes over the tracks it's given and stops them when it ends. */
-async function start({ mic, camera, tabAudio }: Inputs) {
+async function start({ mic, camera, tabAudio, saveWhenDone }: Inputs) {
   if (session.phase !== "idle") return;
   update({ phase: "choosing" });
   const release = () => {
@@ -186,7 +186,7 @@ async function start({ mic, camera, tabAudio }: Inputs) {
   }
 
   try {
-    await record(screen, mic, camera);
+    await record(screen, saveWhenDone, mic, camera);
   } catch (error) {
     screen.getTracks().forEach((track) => track.stop());
     release();
@@ -212,7 +212,7 @@ function explainStart(error: unknown) {
 
 const surfaces: Record<string, Surface> = { browser: "tab", window: "window", monitor: "screen" };
 
-async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: MediaStreamTrack) {
+async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStreamTrack, camera?: MediaStreamTrack) {
   const [picture] = screen.getVideoTracks();
   const surface = surfaces[picture.getSettings().displaySurface ?? ""] ?? "unknown";
   const format = codec();
@@ -229,6 +229,7 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
     hasCamera: !!camera,
     cameraDelayMs: 0,
     codec: format,
+    saveWhenDone,
   };
 
   // Chrome decides quietly. Firefox would put a question over what's being recorded.

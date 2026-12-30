@@ -55,6 +55,13 @@ pub async fn watchable(db: &PgPool, share_id: &str, visitor: &Visitor) -> Result
     Ok(video)
 }
 
+/// The video behind a link, if this person may also save it as a file.
+pub async fn savable(db: &PgPool, share_id: &str, visitor: &Visitor) -> Result<Video, ApiError> {
+    let video = watchable(db, share_id, visitor).await?;
+    let allowed = video.downloads_on || visitor.user == Some(video.owner_id);
+    if allowed { Ok(video) } else { Err(ApiError::NotFound) }
+}
+
 /// Like `watchable`, but someone may still have to enter the password.
 async fn reachable(db: &PgPool, share_id: &str, user: Option<Uuid>) -> Result<Video, ApiError> {
     let video: Video = sqlx::query_as(

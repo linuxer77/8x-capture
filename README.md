@@ -8,14 +8,17 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 ## What it does
 
 - **Record** a tab, window or screen with your microphone and camera, up to 30 minutes. Saved on your computer every second, and recovered after a crash
-- **Mark** a bug, change or decision while recording. A small window shows what's being captured
+- **Draw and mark** while recording. A small window has a pen, arrows, boxes, and buttons for a bug, change or decision. Drawings can be removed afterwards
 - **Edit** in the browser: trim, blur or black out, highlight, move the camera
-- **Share** a link that anyone can watch without an account, with an optional password and expiry
+- **Keep a copy:** download the finished video without an account, or have it saved every time you press Stop
+- **Share** a link that anyone can watch without an account, with an optional password and expiry. You choose whether viewers can download it
 - **Hear back:** comments and reactions at a moment in the video
 - **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent
 
 ## Known limits
 
+- A recording lives in the browser until you download or share it. Clearing the browser's data deletes it
+- You draw in the small window, not on the page itself, because a website can't draw over other apps
 - Recording needs Chrome, Edge or Firefox on a computer. Firefox can't record a single tab or the computer's sound
 - A blur stays where you put it. It doesn't follow a page that scrolls, and it doesn't hide what you say
 - Preparing a video with a camera is slow: one minute can take 37 seconds on a laptop

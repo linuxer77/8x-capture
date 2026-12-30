@@ -145,9 +145,13 @@ Heights: 32 small, 40 normal, 48 landing. On touch screens everything can be tap
 ```
 ┌──────────────────────────────────────────┐
 │ ● Recording  02:14   ▮▮▮▯▯   ⏸   ■ Stop  │
-│ [● Bug B]  [◆ Change C]  [■ Decision D]  │
+│ ✎ ↗ ▭         ● ● ●             ↶  ⌫     │
+│ [● Bug]    [◆ Change]    [■ Decision]    │
 └──────────────────────────────────────────┘
 ```
+
+- The live picture appears above the controls only while a drawing tool is on. Turning the tool off clears the drawings and shrinks the window again.
+- Red, yellow and blue are ink, chosen to stand out on any page. They aren't used anywhere else in the interface.
 
 - Paused: the dot becomes hollow and the word changes to "Paused".
 - Mic problem: the meter is replaced by "No sound from mic".

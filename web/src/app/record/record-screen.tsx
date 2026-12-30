@@ -21,6 +21,7 @@ import {
 import { DeviceRow } from "./device-row";
 
 const noChange = () => () => {};
+const SAVE_FILE = "save-file";
 
 export function RecordScreen() {
   const session = useSyncExternalStore(recorder.subscribe, recorder.get, recorder.getServer);
@@ -53,6 +54,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
   const camera = useDevice("camera");
   const tabs = canRecordTabs();
   const [tabAudio, setTabAudio] = useState(true);
+  const [saveWhenDone, setSaveWhenDone] = useState(() => localStorage.getItem(SAVE_FILE) === "yes");
   const [minutes, setMinutes] = useState<number>();
   const { analyser, silent } = useMicCheck(mic.track);
 
@@ -85,6 +87,22 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
           <Toggle checked={tabAudio} onChange={setTabAudio} />
         </label>
         )}
+        <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
+          <span>
+            <span className="block text-small">Save a file when I stop</span>
+            <span className="mt-0.5 block text-small font-normal text-text-2">
+              An MP4 goes to your downloads. Without it, the recording is only in this browser until you download or
+              share it.
+            </span>
+          </span>
+          <Toggle
+            checked={saveWhenDone}
+            onChange={(on) => {
+              setSaveWhenDone(on);
+              localStorage.setItem(SAVE_FILE, on ? "yes" : "no");
+            }}
+          />
+        </label>
       </div>
 
       {problem && (
@@ -98,7 +116,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
         aria-disabled={choosing || full}
         onClick={() => {
           if (choosing || full) return;
-          void recorder.start({ mic: mic.track?.clone(), camera: camera.track?.clone(), tabAudio: tabs && tabAudio });
+          void recorder.start({ mic: mic.track?.clone(), camera: camera.track?.clone(), tabAudio: tabs && tabAudio, saveWhenDone });
         }}
       >
         {choosing ? "Choosing…" : "Choose what to record"}

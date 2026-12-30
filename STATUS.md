@@ -3,7 +3,7 @@
 What works, what doesn't yet, and what we're waiting for. Updated after every milestone.
 The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
-**Last updated:** 30 December 2026, 20:26
+**Last updated:** 30 December 2026, 21:25
 
 ## At a glance
 
@@ -15,7 +15,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M3 | Share | Export, upload, watch, library | Built and tested here. Completes the core product |
 | M4 | Edit | Trim, blur, highlight, bookmarks | Built and tested here. Needs your try |
 | M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here, with the real Groq and DeepSeek. Needs your try |
-| M6 | Launch | Landing page, demo, submission | Pending |
+| M6 | Launch | Landing page, demo, submission | Landing page, demo, README and note are done. Going online is next |
 
 **Later, after submission:** AI summary, view counts, search, masks while recording, automatic blur.
 
@@ -33,7 +33,10 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Choose a microphone and camera, and see that they work
 - [x] Record a tab, with pause
 - [ ] Record a window and a whole screen (built, needs a person to choose one)
+- [x] A small window opens by itself with the controls, in Chrome and in Firefox
+- [x] Draw while recording: pen, arrow and box in three colours, undo and clear. Drawings are in the shared video, and each can be removed in the editor
 - [x] Save to this computer every second
+- [x] "Save a file when I stop", for people who don't want to depend on the browser's storage
 - [x] Recover a recording after the browser is killed: 10 of 10 in Chrome, and in Firefox
 - [x] Play it back and delete it
 - [x] Works in Chrome and Firefox. Edge uses the same engine as Chrome, but hasn't been tried
@@ -50,6 +53,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Anyone with the link, or only you. A private, deleted or wrong link all look the same
 - [x] Player with speed, volume, full screen, keyboard and `?t=` links
 - [x] Recordings page: rename, copy link, download, delete
+- [x] Download a recording without sharing it and without an account. Nothing is sent
+- [x] The owner decides whether viewers can download. Off at first
 - [x] Shares from Chrome and Firefox, and plays in both
 - [x] A 30-minute recording without a camera: ready in 54 seconds here
 - [ ] Faster preparing with a camera. One minute can take 37 seconds on this laptop
@@ -82,12 +87,23 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Password: until it's entered, the title and picture stay hidden. A new password locks everyone out. Guesses are limited
 - [x] Comments and reactions at a moment, with an account or just a name. They mark the timeline and arrive by themselves within seconds. Authors delete their own, the owner deletes any or turns them off
 
+## M6: Launch
+
+- [x] Landing page with the glass X and a real recording where visitors hide something themselves
+- [x] Demo made with the app itself: `design/demo/make.mjs`
+- [x] README and the submission note
+- [ ] Online, and tested there
+
+## Automatic hiding
+
+Not built. The recommendation is to run it on the user's computer and never on our server, because the server would have to receive the screen before anything is hidden. The model we'd use, Blink-4.3M, needs its makers' approval before it can be downloaded.
+
 ## Waiting for you
 
 | What | Needed for |
 |---|---|
-| AWS Lightsail with its address, file storage (S3), and Vercel | The live link |
 | GitHub sign-in keys in `api/.env` | GitHub sign-in |
+| Access to Blink-4.3M from your Hugging Face account, and permission to use it on a public site | Automatic hiding |
 | Should your email be hidden in the session logs? | Making the repo public |
 
 ## Not tested yet
@@ -95,4 +111,5 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - Anything on the live internet
 - Signing in with GitHub for real
 - A real microphone, camera, window or whole screen
+- The small window in Zen, and on Hyprland, where it may tile instead of floating
 - Safari and iPhone, which need a real device

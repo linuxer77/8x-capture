@@ -1,9 +1,10 @@
 "use client";
 
 import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "@ui-sdk/react/progress";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { AllowDownloads } from "@/components/allow-downloads";
 import { Button } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
 import { DeleteRecording } from "@/components/delete-recording";
@@ -15,7 +16,7 @@ import { api, type OwnVideo, type Visibility } from "@/lib/api";
 import { defaultTitle, fileSize } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
 import { type LocalRecording, updateRecording } from "@/lib/recorder/store";
-import { cancelSharing, isSharing, share, type Sharing, useSharing } from "@/lib/share/session";
+import { cancelSharing, isSharing, saveFile, share, type Sharing, useSharing } from "@/lib/share/session";
 
 type ShareRecordingProps = { recording: LocalRecording; onDeleted: () => void };
 
@@ -27,7 +28,6 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
   const [earlier, setEarlier] = useState<Sharing | "signed-out" | undefined>();
   const sharing = useSharing(id);
   const pathname = usePathname();
-  const { exported } = recording;
   const { id: sharedId, ready: sharedReady } = recording.shared ?? {};
 
   // Picks up a video that was shared, or half uploaded, before this page opened.
@@ -62,13 +62,24 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
     };
   }, [id, sharedId, sharedReady]);
 
+  const name = title.trim() || defaultTitle(recording.startedAt);
+  const save = () => {
+    setEarlier(undefined);
+    void saveFile(id, name);
+  };
+  const saveNow = useEffectEvent(() => void saveFile(id, name));
+  const { saveWhenDone } = recording;
+  useEffect(() => {
+    if (saveWhenDone) saveNow();
+  }, [saveWhenDone]);
+
   const known = sharedId ? earlier : undefined;
   const state = sharing ?? (known === "signed-out" ? undefined : known);
   const running = state?.phase === "preparing" || state?.phase === "uploading";
   const video = state && "video" in state ? state.video : undefined;
   const start = () => {
     setEarlier(undefined);
-    void share(id, { title: title.trim() || defaultTitle(recording.startedAt), visibility });
+    void share(id, { title: name, visibility });
   };
 
   return (
@@ -90,7 +101,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
             {fileSize(recording.size)}.{" "}
             {state?.phase === "ready"
               ? "The original is still only on this computer."
-              : "Only on this computer until you share."}
+              : "Only in this browser until you share. Download it to keep a copy."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -106,9 +117,13 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
           )}
           {!state && (
             <>
+              <Button onClick={save}>
+                <Download aria-hidden size={16} strokeWidth={1.5} />
+                Download
+              </Button>
               <VisibilityChoice value={visibility} onChange={setVisibility} />
               <Button variant="primary" onClick={start}>
-                {exported ? "Continue sharing" : "Share"}
+                {recording.shared ? "Continue sharing" : "Share"}
               </Button>
             </>
           )}
@@ -120,7 +135,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
           <LinkButton href={withNext("/sign-in", pathname)}>Sign in</LinkButton>
         </Strip>
       )}
-      {state && <Status state={state} id={id} pathname={pathname} onStart={start} onVideo={(video) => setEarlier({ phase: "ready", video })} />}
+      {state && <Status state={state} id={id} pathname={pathname} onStart={state.phase === "stopped" && state.toSave ? save : start} onVideo={(video) => setEarlier({ phase: "ready", video })} />}
     </>
   );
 }
@@ -144,7 +159,9 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
           <div className="flex justify-between gap-4">
             <ProgressLabel>
               {!uploading
-                ? "Preparing your video. Keep this tab open."
+                ? state.toSave
+                  ? "Making your file. Keep this tab open."
+                  : "Preparing your video. Keep this tab open."
                 : state.offline
                   ? "You’re offline. The upload carries on when you’re back."
                   : "Uploading. Keep this tab open."}
@@ -169,7 +186,9 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
         ? `Upload stopped at ${Math.floor(state.share * 100)}%`
         : state.reason === "limit"
           ? "This video can’t be shared yet"
-          : "Sharing stopped";
+          : state.toSave
+            ? "The file wasn’t made"
+            : "Sharing stopped";
     return (
       <Strip alert>
         <div className="min-w-0 flex-1 basis-60">
@@ -209,6 +228,11 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
       </p>
       <OwnVisibility video={video} onChanged={change} />
       <Expiry video={video} onChanged={change} />
+      <AllowDownloads video={video} onChanged={change} />
+      <LinkButton href={`/api/v1/videos/${video.id}/download`} prefetch={false}>
+        <Download aria-hidden size={16} strokeWidth={1.5} />
+        Download
+      </LinkButton>
       <LinkButton href={`/v/${video.share_id}`}>
         <ExternalLink aria-hidden size={16} strokeWidth={1.5} />
         Open

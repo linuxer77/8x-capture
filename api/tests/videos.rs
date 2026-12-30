@@ -191,6 +191,36 @@ async fn other_people_cannot_touch_a_video(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn viewers_can_download_only_when_the_owner_allows_it(db: PgPool) {
+    let app = app(&db);
+    let (priya, sam) = (person(&app, "priya").await, person(&app, "sam").await);
+    let video = upload(&app, &priya, &mp4(500)).await;
+    let file = format!("{}/download", share(&video));
+    let set =
+        async |body: Value| change(&app, Method::PATCH, &path(&video, ""), &priya, body).await;
+
+    set(json!({ "visibility": "link" })).await;
+    assert_eq!(get(&app, &share(&video), "").await.body["downloads_on"], false);
+    for cookie in ["", &sam] {
+        assert_eq!(get(&app, &file, cookie).await.status, StatusCode::NOT_FOUND);
+    }
+    assert_eq!(get(&app, &file, &priya).await.status, StatusCode::SEE_OTHER);
+
+    assert_eq!(set(json!({ "downloads_on": true })).await.body["downloads_on"], true);
+    // Renaming it later doesn't change the choice.
+    set(json!({ "title": "Login bug" })).await;
+    let saved = reqwest::get(get(&app, &file, "").await.location()).await.unwrap();
+    let name = saved.headers()[header::CONTENT_DISPOSITION].to_str().unwrap().to_owned();
+    assert!(name.starts_with("attachment") && name.contains("Login%20bug.mp4"), "{name}");
+
+    // Allowing downloads never opens a video that someone can't watch.
+    set(json!({ "visibility": "password", "password": "open sesame" })).await;
+    assert_eq!(get(&app, &file, "").await.status, StatusCode::UNAUTHORIZED);
+    set(json!({ "visibility": "private" })).await;
+    assert_eq!(get(&app, &file, "").await.status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
 async fn deleting_removes_the_file(db: PgPool) {
     let app = app(&db);
     let priya = person(&app, "priya").await;

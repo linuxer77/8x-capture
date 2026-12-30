@@ -4,11 +4,11 @@ Loom is good at "watch this". Developers often need a bit more: show the bug wit
 
 **Privacy you can check.** Loom uploads the original as you record. Here the recording stays on your computer. You trim and hide things in the browser, and only the finished copy is uploaded. Hidden parts are replaced in every frame, so there is nothing underneath to recover. That costs something: sharing isn't instant, because your computer has to prepare the video first. I think that's the right trade when a customer's email or an API key is on the screen.
 
-**A recording that turns into work.** You mark a bug, change or decision while you record. Afterwards you can ask for a transcript and a plan. Each step links to the moment it came from, and what you didn't say is listed as a question instead of being guessed. It copies as Markdown.
+**A recording that turns into work.** While you record, you can draw on the picture and mark a bug, change or decision. Afterwards you can ask for a transcript and a plan. Each step links to the moment it came from, and what you didn't say is listed as a question instead of being guessed. It copies as Markdown.
 
 ## What I put the effort into
 
-- **Not losing recordings.** Every second is saved as you record. I killed the browser ten times in the middle of recording: all ten came back, with 3 seconds missing at most.
+- **Not losing recordings.** Every second is saved as you record. I killed the browser ten times in the middle of recording: all ten came back, with 3 seconds missing at most. You can also have a file saved every time you press Stop, because browser data can be cleared.
 - **Really removing things.** Trims and blurs make a new video. Tests check every frame of the shared file for the hidden text.
 - **Private links that stay private.** One place in the API decides who can watch. Expired, deleted and wrong links all look the same.
 - **Video never passes through my server.** It goes from the browser to storage and from storage to the viewer, so one $7 server is enough.

@@ -2,6 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download } from "lucide-react";
+import { AllowDownloads } from "@/components/allow-downloads";
+import { shape, variants } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
 import { Expiry } from "@/components/expiry";
 import { LocalTime, useLocal } from "@/components/local-time";
@@ -67,6 +70,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           captions={captions}
           onTime={follow}
           src={url}
+          savable={video.downloads_on || !!own}
           refresh={refresh}
           poster={video.has_poster ? `/api/v1/share/${shareId}/poster` : undefined}
           durationMs={video.duration_ms}
@@ -99,7 +103,17 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
             {!own && video.expires_at && expires}
           </p>
         </div>
-        {own && <OwnerControls video={own} />}
+        {own ? (
+          <OwnerControls video={own} />
+        ) : (
+          video.downloads_on &&
+          url && (
+            <a href={`/api/v1/share/${shareId}/download`} className={`${shape} ${variants.secondary}`}>
+              <Download aria-hidden size={16} strokeWidth={1.5} />
+              Download
+            </a>
+          )
+        )}
       </div>
       {url && notes && (
         <Notes
@@ -123,6 +137,7 @@ function OwnerControls({ video }: { video: OwnVideo }) {
     <div className="flex flex-wrap items-center gap-3">
       <OwnVisibility video={video} onChanged={() => router.refresh()} />
       <Expiry video={video} onChanged={() => router.refresh()} />
+      <AllowDownloads video={video} onChanged={() => router.refresh()} />
       <CopyLink shareId={video.share_id} />
       <VideoActions
         video={video}

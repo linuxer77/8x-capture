@@ -42,14 +42,26 @@ await expect.poll(() => page.evaluate(() => typeof window.speak)).toBe("function
 const opening = context.waitForEvent("page");
 await page.getByRole("button", { name: "Choose what to record" }).click();
 const controls = await opening;
-await controls.setViewportSize({ width: 400, height: 341 });
+await controls.setViewportSize({ width: 400, height: 176 });
 await controls.getByText("Recording", { exact: true }).waitFor();
 await Promise.all([harbor.evaluate(() => window.start()), page.evaluate(() => window.speak())]);
 await harbor.waitForTimeout(14_100);
 await controls.getByRole("button", { name: "Bug" }).click();
 await controls.getByText(/^Saved/).waitFor();
+const saved = Date.now();
+// Point at the message with an arrow, then put the arrow away again.
+await controls.getByRole("button", { name: "Arrow" }).click();
+await controls.setViewportSize({ width: 760, height: 603 });
+const paper = await controls.locator("canvas").boundingBox();
+const at = (x, y) => [paper.x + x * paper.width, paper.y + y * paper.height];
+await controls.mouse.move(...at(0.5, 0.56));
+await controls.mouse.down();
+await controls.mouse.move(...at(0.68, 0.72), { steps: 8 });
+await controls.mouse.up();
+await controls.mouse.move(0, 0);
 await shot(controls, "record");
-await harbor.waitForTimeout(6_700);
+await controls.getByRole("button", { name: "Arrow" }).click();
+await harbor.waitForTimeout(6_700 - (Date.now() - saved));
 await controls.getByRole("button", { name: "Stop" }).click();
 await page.waitForURL(/\/edit\//);
 const picture = page.getByRole("img", { name: "The video with your changes" });

@@ -43,7 +43,7 @@ export function DeleteRecording({ recording, onDeleted }: DeleteRecordingProps) 
             {length} {when(recording.startedAt)}.{" "}
             {recording.shared?.ready
               ? "This removes the original from this computer. The shared video stays."
-              : "This is the only copy, and it can’t be undone."}
+              : "This removes it from this browser, and it can’t be undone."}
           </AlertDialogDescription>
           <div className="mt-6 flex justify-end gap-3">
             <AlertDialogClose render={<Button />}>Keep it</AlertDialogClose>
