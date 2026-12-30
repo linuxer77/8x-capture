@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 export const variants = {
   primary: "bg-action text-on-action hover:bg-[#e4e4e6]",
   secondary: "bg-raised text-text ring-1 ring-inset ring-line-strong hover:bg-[#222226]",
-  /** Only on the landing page, once. */
+  /** Only for the header's one button. */
   prism: "prism-outline text-on-action",
   quiet: "text-text hover:bg-surface",
   danger: "bg-raised text-danger ring-1 ring-inset ring-line-strong hover:bg-[#222226]",

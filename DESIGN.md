@@ -59,7 +59,7 @@ Taken from the logo, always in this order:
 1. glass artwork
 2. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
 3. glass edges: pictures have a fine line that turns to colour at two corners
-4. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not
+4. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not. This one is also on shared videos
 
 The logo keeps its colours everywhere. Inside the app, progress and the played part of a video are white, and glass artwork is grey.
 
@@ -188,7 +188,7 @@ One shared component for the player and the editor.
 ### Top bar
 
 - Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
-- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. On the landing page it's a flat white box outlined in the spectrum; on a shared video it's grey.
+- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. It's a flat white box outlined in the spectrum, on both pages.
 
 ### Sidebar
 
