@@ -138,7 +138,7 @@ Then build:
 - [ ] **you have watched one on Safari or an iPhone**
 - [x] an upload cut at 50% resumes without resending finished parts
 - [x] the stored file has the same checksum as the local one
-- [ ] a copied video link stops working after 10 minutes
+- [x] a copied video link stops working after 10 minutes (waited it out on Garage. Repeat on R2)
 - [x] private, deleted and invented links look the same
 - [x] a fake MP4 is refused
 - [x] a 30-minute export finishes without crashing the tab
