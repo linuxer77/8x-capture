@@ -1,0 +1,22 @@
+<!doctype html><html lang=en><meta charset=utf-8><base href="../"><meta name=viewport content="width=device-width,initial-scale=1"><title>8x Capture — Motion study</title><link rel=icon href="brand/favicon.svg">
+<style>
+*{box-sizing:border-box}body{background:black;color:white;margin:0;font:16px Arial,sans-serif;text-align:center}
+header{margin:auto;max-width:1260px;padding:26px 5%;display:flex;align-items:center;justify-content:space-between}
+button{color:white;background:none;border:0;cursor:pointer;font:inherit;font-size:14px;padding:10px}
+h1{font-size:clamp(42px,6.1vw,92px);letter-spacing:-.068em;line-height:.99;margin:6vh 0 20px}
+p{margin:0 auto 24px;width:90%;color:#aaa;font-size:clamp(16px,1.4vw,20px);line-height:1.45}
+a{display:inline-block;text-decoration:none;background:white;border-radius:10px;color:black;padding:14px 22px;font-weight:600;font-size:15px}
+video{display:block;width:min(920px,100%);margin:0 auto}
+</style>
+<header><img src="brand/logo.svg" width="142" alt="8x Capture"><button>Play motion</button></header>
+<h1>Show the bug.<br>Keep the rest private.</h1>
+<p>Record your screen, hide sensitive details and share one link.</p>
+<a href="motion/prism.mp4">Watch the animation ↗</a>
+<video muted loop playsinline poster="brand/hero.webp" src="motion/prism.mp4"></video>
+<script>
+const v=document.querySelector('video'),b=document.querySelector('button')
+b.onclick=()=>v.paused?v.play():v.pause()
+v.onplay=()=>b.textContent='Pause motion'
+v.onpause=()=>b.textContent='Play motion'
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})
+</script></html>

@@ -224,6 +224,15 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 
 ## 7. Pages
 
+### Sign in and sign up
+
+- **Desktop:** the form on the left, the glass X on the right. No text on the glass, and its reflection fades out.
+- **Phone:** the form only.
+- The form is placed from the top, so it stays still when errors appear.
+- GitHub comes first, and only when it is set up. Errors sit under their field, and the first one gets focus.
+- `loading.svg` appears only when a wait passes 300ms.
+- `design/motion/prism.mp4` is saved for the landing page.
+
 ### Landing
 
 ```

@@ -6,6 +6,22 @@ pub struct Config {
     pub port: u16,
     pub database_url: String,
     pub storage: StorageConfig,
+    pub auth: AuthConfig,
+}
+
+pub struct AuthConfig {
+    /// Where people open the site, such as `https://capture.example`.
+    pub public_url: String,
+    /// Header in which the proxy in front of us puts the visitor's address.
+    pub client_ip_header: Option<String>,
+    pub github: Option<GithubConfig>,
+}
+
+pub struct GithubConfig {
+    pub client_id: String,
+    pub client_secret: String,
+    pub site_url: String,
+    pub api_url: String,
 }
 
 pub struct StorageConfig {
@@ -22,6 +38,10 @@ pub enum ConfigError {
     Missing(String),
     #[error("PORT must be a number between 1 and 65535")]
     Port,
+    #[error("PUBLIC_URL must look like https://example.com, with nothing after the host")]
+    PublicUrl,
+    #[error("set both GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET, or neither")]
+    Github,
 }
 
 impl Config {
@@ -44,6 +64,7 @@ impl Config {
             // R2 only accepts "auto".
             region: env::var("S3_REGION").unwrap_or_else(|_| "auto".into()),
         };
+        let public_url = required("PUBLIC_URL");
         if !missing.is_empty() {
             return Err(ConfigError::Missing(missing.join(", ")));
         }
@@ -53,6 +74,29 @@ impl Config {
             Err(_) => 8080,
         };
 
-        Ok(Self { port, database_url, storage })
+        // Compared with the browser's Origin header, so it has to match exactly.
+        let parsed = url::Url::parse(&public_url).map_err(|_| ConfigError::PublicUrl)?;
+        if parsed.origin().ascii_serialization() != public_url {
+            return Err(ConfigError::PublicUrl);
+        }
+
+        let github = match (optional("GITHUB_CLIENT_ID"), optional("GITHUB_CLIENT_SECRET")) {
+            (Some(client_id), Some(client_secret)) => Some(GithubConfig {
+                client_id,
+                client_secret,
+                site_url: "https://github.com".into(),
+                api_url: "https://api.github.com".into(),
+            }),
+            (None, None) => None,
+            _ => return Err(ConfigError::Github),
+        };
+        let auth =
+            AuthConfig { public_url, client_ip_header: optional("CLIENT_IP_HEADER"), github };
+
+        Ok(Self { port, database_url, storage, auth })
     }
+}
+
+fn optional(name: &str) -> Option<String> {
+    env::var(name).ok().filter(|value| !value.trim().is_empty())
 }

@@ -24,11 +24,11 @@ rust() {
   step api-types types_current
 }
 web() {
-  (cd web && step web-types npx tsc --noEmit && step web-lint npx eslint . &&
+  (cd web && step web-routes env API_URL=http://127.0.0.1:8081 npx next typegen && step web-types npx tsc --noEmit && step web-lint npx eslint . &&
     API_URL=http://127.0.0.1:8081 NEXT_TELEMETRY_DISABLED=1 step web-build npx next build)
 }
 browser() {
-  (cd api && PORT=8081 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
+  (cd api && PORT=8081 PUBLIC_URL=http://localhost:3100 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
   (cd web && API_URL=http://127.0.0.1:8081 exec npx next start -p 3100) >"$logs/web" 2>&1 & local site=$!
   curl -s --retry 40 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3100/api/readyz
   (cd web && BASE_URL=http://localhost:3100 step browser npx playwright test); local result=$?

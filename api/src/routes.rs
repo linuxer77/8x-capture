@@ -1,18 +1,20 @@
 use std::time::Duration;
 
-use axum::{Router, http::StatusCode, routing::get};
+use axum::{Router, extract::DefaultBodyLimit, http::StatusCode, middleware, routing::get};
 use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, error::ApiError, status};
+use crate::{AppState, auth, error::ApiError, status};
 
 #[derive(OpenApi)]
 #[openapi(info(title = "8x Capture API"))]
 struct ApiDoc;
 
 fn documented() -> OpenApiRouter<AppState> {
-    OpenApiRouter::with_openapi(ApiDoc::openapi()).routes(routes!(status::get_status))
+    OpenApiRouter::with_openapi(ApiDoc::openapi())
+        .routes(routes!(status::get_status))
+        .merge(auth::router())
 }
 
 /// The website's TypeScript types are generated from this.
@@ -25,6 +27,9 @@ pub fn router(state: AppState) -> Router {
     api.route("/healthz", get(status::healthz))
         .route("/readyz", get(status::readyz))
         .fallback(|| async { ApiError::NotFound })
+        .layer(middleware::from_fn_with_state(state.clone(), auth::require_same_origin))
+        // Every request is small JSON. Video goes straight to storage.
+        .layer(DefaultBodyLimit::max(64 * 1024))
         .layer(TimeoutLayer::with_status_code(StatusCode::GATEWAY_TIMEOUT, Duration::from_secs(30)))
         .layer(TraceLayer::new_for_http())
         .with_state(state)

@@ -117,3 +117,24 @@
     }
   }
 }
+
+/* Quick waits show nothing, so the page doesn't flicker. */
+@utility appear-late {
+  animation: appear var(--dur-base) 300ms ease both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility text-link {
+  border-radius: var(--radius-small);
+  text-decoration: underline;
+  text-decoration-color: var(--color-control-line);
+  text-underline-offset: 4px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}

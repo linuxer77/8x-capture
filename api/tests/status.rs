@@ -1,88 +1,72 @@
+mod common;
+
 use std::time::Duration;
 
-use axum::{
-    Router,
-    body::Body,
-    http::{Request, StatusCode},
-};
-use capture_api::{AppState, config::Config, routes, status, storage::Storage};
-use http_body_util::BodyExt;
-use serde_json::Value;
+use axum::{Router, http::StatusCode};
+use capture_api::{status, storage::Storage};
+use common::{app_with, storage_config};
 use sqlx::PgPool;
-use tower::ServiceExt;
 use uuid::Uuid;
 
-fn config() -> Config {
-    dotenvy::dotenv().ok();
-    Config::from_env().expect("run ./dev once to create api/.env")
+fn app(db: PgPool) -> Router {
+    app_with(db, &storage_config(), None)
 }
 
-fn app(db: PgPool, storage: Storage) -> Router {
-    routes::router(AppState { db, storage })
-}
-
-async fn get(app: &Router, path: &str) -> (StatusCode, String) {
-    let request = Request::get(path).body(Body::empty()).unwrap();
-    let response = app.clone().oneshot(request).await.unwrap();
-    let status = response.status();
-    let body = response.into_body().collect().await.unwrap().to_bytes();
-    (status, String::from_utf8(body.to_vec()).unwrap())
+async fn get(app: &Router, path: &str) -> common::Reply {
+    common::get(app, path, "").await
 }
 
 #[sqlx::test]
 async fn status_reads_the_database_and_storage(db: PgPool) {
-    let app = app(db.clone(), Storage::new(&config().storage));
+    let app = app(db.clone());
 
     for expected in [1, 2] {
         status::record_start(&db).await.unwrap();
-        let (code, body) = get(&app, "/v1/status").await;
-        let body: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(code, StatusCode::OK);
-        assert_eq!(body["starts"], expected);
-        assert_eq!(body["database"], "ok");
-        assert_eq!(body["storage"], "ok");
+        let reply = get(&app, "/v1/status").await;
+        assert_eq!(reply.status, StatusCode::OK);
+        assert_eq!(reply.body["starts"], expected);
+        assert_eq!(reply.body["database"], "ok");
+        assert_eq!(reply.body["storage"], "ok");
     }
-    assert_eq!(get(&app, "/readyz").await.0, StatusCode::OK);
+    assert_eq!(get(&app, "/readyz").await.status, StatusCode::OK);
 }
 
 #[sqlx::test]
 async fn broken_storage_is_reported(db: PgPool) {
-    let mut storage = config().storage;
+    let mut storage = storage_config();
     storage.secret_access_key = "wrong".into();
-    let app = app(db, Storage::new(&storage));
+    let app = app_with(db, &storage, None);
 
-    let (code, body) = get(&app, "/v1/status").await;
-    let body: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(code, StatusCode::OK);
-    assert_eq!(body["storage"], "down");
-    assert_eq!(get(&app, "/readyz").await.0, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(get(&app, "/healthz").await.0, StatusCode::OK);
+    let reply = get(&app, "/v1/status").await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert_eq!(reply.body["storage"], "down");
+    assert_eq!(get(&app, "/readyz").await.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(get(&app, "/healthz").await.status, StatusCode::OK);
 }
 
 #[sqlx::test]
 async fn broken_database_is_reported_without_details(db: PgPool) {
-    let app = app(db.clone(), Storage::new(&config().storage));
+    let app = app(db.clone());
     db.close().await;
 
-    let (code, body) = get(&app, "/v1/status").await;
-    let body: Value = serde_json::from_str(&body).unwrap();
-    assert_eq!(code, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(body["code"], "internal");
-    assert_eq!(get(&app, "/readyz").await.0, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(get(&app, "/healthz").await.0, StatusCode::OK);
+    let reply = get(&app, "/v1/status").await;
+    assert_eq!(reply.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(reply.body["code"], "internal");
+    assert_eq!(get(&app, "/readyz").await.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(get(&app, "/healthz").await.status, StatusCode::OK);
 }
 
 #[sqlx::test]
 async fn unknown_paths_return_json(db: PgPool) {
-    let app = app(db, Storage::new(&config().storage));
-    let (code, body) = get(&app, "/v1/nope").await;
-    assert_eq!(code, StatusCode::NOT_FOUND);
-    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["code"], "not_found");
+    let app = app(db);
+    let reply = get(&app, "/v1/nope").await;
+    assert_eq!(reply.status, StatusCode::NOT_FOUND);
+    assert_eq!(reply.body["code"], "not_found");
 }
 
 #[tokio::test]
 async fn signed_links_upload_only_what_they_were_signed_for() {
-    let storage = Storage::new(&config().storage);
+    let storage = Storage::new(&storage_config());
     let key = format!("test/{}.txt", Uuid::new_v4());
     let url = storage.signed_put(&key, Duration::from_secs(60)).await.unwrap();
     let http = reqwest::Client::new();
@@ -103,7 +87,7 @@ async fn signed_links_upload_only_what_they_were_signed_for() {
 
 #[tokio::test]
 async fn signed_links_expire() {
-    let storage = Storage::new(&config().storage);
+    let storage = Storage::new(&storage_config());
     let key = format!("test/{}.txt", Uuid::new_v4());
     let url = storage.signed_put(&key, Duration::from_secs(1)).await.unwrap();
     tokio::time::sleep(Duration::from_millis(2500)).await;

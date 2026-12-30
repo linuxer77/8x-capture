@@ -1,6 +1,8 @@
-use std::{env, error::Error, net::Ipv6Addr, time::Duration};
+use std::{env, error::Error, net::Ipv6Addr, sync::Arc, time::Duration};
 
-use capture_api::{AppState, MIGRATOR, config::Config, routes, status, storage::Storage};
+use capture_api::{
+    AppState, MIGRATOR, auth::Auth, config::Config, routes, status, storage::Storage,
+};
 use sqlx::postgres::PgPoolOptions;
 use tokio::{net::TcpListener, signal};
 use tracing_subscriber::EnvFilter;
@@ -50,7 +52,11 @@ async fn serve() -> Result<(), Box<dyn Error>> {
     MIGRATOR.run(&db).await?;
     status::record_start(&db).await?;
 
-    let state = AppState { db: db.clone(), storage: Storage::new(&config.storage) };
+    let state = AppState {
+        db: db.clone(),
+        storage: Storage::new(&config.storage),
+        auth: Arc::new(Auth::new(config.auth)?),
+    };
     // Railway's private network is IPv6; this also accepts IPv4.
     let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, config.port)).await?;
     tracing::info!(port = config.port, "listening");

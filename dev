@@ -14,6 +14,8 @@ GARAGE_RPC_SECRET=$(openssl rand -hex 32)
 ENV
   )
 fi
+# Added after the first version of this file.
+grep -q '^PUBLIC_URL=' api/.env || echo 'PUBLIC_URL=http://localhost:3000' >> api/.env
 [ -f web/.env.local ] || cp web/.env.example web/.env.local
 [ -d web/node_modules ] || npm --prefix web ci
 

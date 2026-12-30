@@ -1,6 +1,6 @@
 # 8x Capture: roadmap
 
-Status: M0 works on a local machine. Its live deployment waits for the hosting accounts.
+Status: M0 and M1 work on a local machine. The live deployment waits for the hosting accounts.
 Related: [SPEC.md](SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DESIGN.md](DESIGN.md)
 
 ## How to use this
@@ -84,16 +84,20 @@ M0 Setup ─► M1 Accounts ──────────┐
 
 **Needs:** M0. **Covers:** P0-1.
 
-- [ ] Email and password sign-up, sign-in and sign-out
-- [ ] GitHub sign-in
-- [ ] Sessions, rate limits, `Origin` check
-- [ ] Return to where you were after signing in
+- [x] Email and password sign-up, sign-in and sign-out
+- [ ] GitHub sign-in: built, and tested against a local stand-in. Needs the real GitHub app
+- [x] Sessions, rate limits, `Origin` check
+- [x] Return to where you were after signing in
 
 **Done when**
 - [ ] both methods work on the live site
-- [ ] a signed-out session cannot be reused
-- [ ] user B gets "not found" for everything belonging to user A
-- [ ] repeated wrong passwords are slowed down
+- [x] a signed-out session cannot be reused
+- [ ] user B gets "not found" for everything belonging to user A (checked in M3, when there is something to own)
+- [x] repeated wrong passwords are slowed down
+
+**Rules chosen:** 10 tries per account and 50 per address in 15 minutes. Sessions last 30 days. An email that already has a password account is never joined to a GitHub account silently.
+
+**Known limits:** passwords cannot be reset without an email provider, and email addresses are not verified. Someone who guesses at an account can make its owner wait up to 15 minutes to sign in again. The per-address limit trusts a header from Vercel, so it is only a second line of defence.
 
 ## M2. Record and recover
 

@@ -11,7 +11,7 @@ export function Button({ variant = "secondary", className = "", ...props }: Butt
   return (
     <button
       type="button"
-      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 text-body font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:h-11 ${variants[variant]} ${className}`}
+      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-control px-4 text-body font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-default aria-disabled:opacity-60 pointer-coarse:h-11 ${variants[variant]} ${className}`}
       {...props}
     />
   );
