@@ -23,7 +23,7 @@ Where those two disagree, the brand README wins: the symbol is **two opposing tr
 
 ### The balance
 
-**Prism light belongs to the landing page.** Inside, the spectrum is only a thin edge on a few panels, and the light only fills panels that are still empty. It never sits next to a picture as a wash, so that a recording keeps its own colours.
+**Prism light belongs to the landing page.** Inside, the spectrum is only a thin edge on a few panels, and the light is only where someone starts: the first workspace, an invite, and connecting an agent. It never sits next to a picture as a wash, so that a recording keeps its own colours.
 
 ### Never
 
@@ -65,7 +65,7 @@ Taken from the logo, always in this order:
 1. a glass edge around the panel or card
 2. the line under the open tab
 3. the outline of the one thing to do in a panel, on a dark button (`glass`)
-4. prism light and the glass X in a panel that's still empty, gone as soon as there's something in it. Not on cards in a list, where it repeats: an empty card shows its first letter on a glass tile
+4. prism light where someone starts something: the first workspace, an invite, and connecting an agent. Never in an empty list, tab or card. Those get an icon or a first letter on a glass tile
 
 The logo keeps its colours everywhere. Progress and the played part of a video are white. On the other screens, glass artwork is grey.
 
@@ -206,7 +206,7 @@ From 1340 wide, everything inside and on a shared video grows with the window, u
 ### Notes beside a video
 
 - From 1024 wide: a panel on the right, at least 320 or 400 wide, as tall as the window and always in view. It scrolls inside, so the video never leaves. Below that it's under the video.
-- **Top:** search, then the tabs. **Bottom:** for the owner, reading the screen. The question field stays at the bottom of Ask AI.
+- **Top:** search, then the tabs. **Bottom:** for the owner, reading the screen. The question and comment fields stay at the bottom of their tabs.
 
 ### Sidebar
 

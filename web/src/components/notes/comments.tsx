@@ -1,7 +1,7 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
-import { type FormEvent, useState, useSyncExternalStore } from "react";
+import { MessageSquare, Trash2 } from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { LocalTime } from "@/components/local-time";
 import { Toggle } from "@/components/toggle";
@@ -40,6 +40,16 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const at = from ?? second;
+
+  // They're in the order of the video, so a new one can land out of view.
+  const list = useRef<HTMLUListElement>(null);
+  const [added, setAdded] = useState<string>();
+  const there = data.comments.some(({ id }) => id === added);
+  useEffect(() => {
+    const row = there && list.current?.querySelector<HTMLElement>(`[data-id="${added}"]`);
+    if (row) list.current?.scrollTo({ top: row.offsetTop - 16 });
+  }, [added, there]);
+
   const path = { params: { path: { share_id: shareId } } };
 
   async function add(kind: Comment["kind"], body: string) {
@@ -52,7 +62,10 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
       })
       .catch(() => ({ data: undefined, error: undefined }));
     setProblem(data ? undefined : (error?.message ?? NO_CONNECTION));
-    if (data) await onChanged();
+    if (data) {
+      setAdded(data.id);
+      await onChanged();
+    }
     setBusy(false);
     return Boolean(data);
   }
@@ -83,9 +96,63 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
   }
 
   return (
-    <div className="max-w-[70ch]">
-      {data.on ? (
-        <form onSubmit={(event) => void send(event)}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {videoId && (
+        <label className="mb-4 flex shrink-0 items-center justify-between gap-3 border-b border-line pb-4">
+          Allow comments
+          <Toggle checked={data.on} onChange={(on) => void turn(on)} />
+        </label>
+      )}
+      {data.comments.length > 0 ? (
+        <ul
+          ref={list}
+          className="relative divide-y divide-line overflow-y-auto overscroll-contain max-lg:max-h-[60dvh] lg:min-h-40 lg:flex-1 lg:basis-0"
+        >
+          {data.comments.map((comment) => (
+            <li key={comment.id} data-id={comment.id} className="group flex items-start gap-4 py-3">
+              <Moment ms={comment.at_ms} onSeek={onSeek} />
+              <div className="min-w-0 flex-1">
+                <p className="text-small text-text-2">
+                  <span className="wrap-anywhere text-text">{comment.author ?? "A guest"}</span>
+                  {comment.by_owner && ", owner"}, <LocalTime at={comment.created_at} />
+                </p>
+                <p className={`mt-1 whitespace-pre-line wrap-anywhere ${comment.kind === "reaction" ? "text-lg" : ""}`}>
+                  {comment.body}
+                </p>
+              </div>
+              {(comment.mine || videoId) && (
+                <button
+                  type="button"
+                  onClick={() => void remove(comment.id)}
+                  aria-label={`Delete ${comment.kind === "reaction" ? "reaction" : "comment"} by ${comment.author ?? "a guest"} at ${clock(comment.at_ms)}`}
+                  title="Delete"
+                  className="press grid size-10 shrink-0 place-items-center rounded-control text-text-2 hover:bg-raised hover:text-text pointer-coarse:size-11"
+                >
+                  <Trash2 aria-hidden size={16} strokeWidth={1.5} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="grid flex-1 place-content-center justify-items-center py-8 text-center">
+          <MessageSquare aria-hidden size={20} strokeWidth={1.5} className="mb-3 text-text-2" />
+          <p className="font-medium">{data.on ? "No comments yet" : "Comments are off"}</p>
+          <p className="mt-1 text-text-2">
+            {data.on ? "Yours will link to the moment you’re at." : "Only you can see this tab."}
+          </p>
+        </div>
+      )}
+      {data.comments.length > 0 && !data.on && (
+        <p className="mt-4 shrink-0 text-text-2">Comments are off. Only you can see this tab.</p>
+      )}
+      {problem && (
+        <p role="alert" className="mt-3 shrink-0 text-danger">
+          {problem}
+        </p>
+      )}
+      {data.on && (
+        <form onSubmit={(event) => void send(event)} className="mt-5 shrink-0">
           {!signedIn && (
             <label className="mb-3 block">
               <span className="mb-2 block text-small">Your name</span>
@@ -114,7 +181,7 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
               onKeyDown={(event) => {
                 if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void send(event);
               }}
-              className={`${area} field-sizing-content min-h-16 py-2`}
+              className={`${area} field-sizing-content max-h-40 min-h-16 py-2`}
             />
           </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -138,48 +205,6 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
             </Button>
           </div>
         </form>
-      ) : (
-        <p className="text-text-2">Comments are off. Only you can see this tab.</p>
-      )}
-      {problem && (
-        <p role="alert" className="mt-3 text-danger">
-          {problem}
-        </p>
-      )}
-      {data.comments.length > 0 && (
-        <ul className="mt-6 divide-y divide-line border-t border-line">
-          {data.comments.map((comment) => (
-            <li key={comment.id} className="group flex items-start gap-4 py-3">
-              <Moment ms={comment.at_ms} onSeek={onSeek} />
-              <div className="min-w-0 flex-1">
-                <p className="text-small text-text-2">
-                  <span className="wrap-anywhere text-text">{comment.author ?? "A guest"}</span>
-                  {comment.by_owner && ", owner"}, <LocalTime at={comment.created_at} />
-                </p>
-                <p className={`mt-1 whitespace-pre-line wrap-anywhere ${comment.kind === "reaction" ? "text-lg" : ""}`}>
-                  {comment.body}
-                </p>
-              </div>
-              {(comment.mine || videoId) && (
-                <button
-                  type="button"
-                  onClick={() => void remove(comment.id)}
-                  aria-label={`Delete ${comment.kind === "reaction" ? "reaction" : "comment"} by ${comment.author ?? "a guest"} at ${clock(comment.at_ms)}`}
-                  title="Delete"
-                  className="press grid size-10 shrink-0 place-items-center rounded-control text-text-2 hover:bg-raised hover:text-text pointer-coarse:size-11"
-                >
-                  <Trash2 aria-hidden size={16} strokeWidth={1.5} />
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {videoId && (
-        <label className="mt-6 flex w-fit items-center gap-3">
-          <Toggle checked={data.on} onChange={(on) => void turn(on)} />
-          Allow comments
-        </label>
       )}
     </div>
   );
