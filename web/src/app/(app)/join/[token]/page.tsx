@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LinkButton } from "@/components/link-button";
 import { LoadingMark } from "@/components/loading-mark";
+import { PrismLight } from "@/components/prism-light";
 import { withNext } from "@/lib/next-path";
 import { getInvitation } from "@/lib/server-api";
 import { Join } from "./join";
@@ -12,9 +13,12 @@ export const metadata: Metadata = { title: "Join a workspace", robots: { index: 
 export default function JoinPage({ params }: PageProps<"/join/[token]">) {
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-5 pt-[14dvh] pb-24 sm:px-10">
-      <Suspense fallback={<LoadingMark />}>
-        <Content params={params} />
-      </Suspense>
+      <div className="prism-rim relative isolate overflow-hidden rounded-video bg-surface px-6 pt-44 pb-8 sm:px-10 sm:pb-10">
+        <PrismLight kind="beam" className="-inset-x-[20%] -top-24 h-80 opacity-80" />
+        <Suspense fallback={<LoadingMark />}>
+          <Content params={params} />
+        </Suspense>
+      </div>
     </main>
   );
 }

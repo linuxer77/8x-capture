@@ -30,7 +30,7 @@ The repository is public: check the logs for keys before every commit (`./check`
 `DESIGN.md` wins over every installed skill. The brand wins over `design/PROMPT.md`.
 
 - Screen Studio for product storytelling, Raycast for light and depth, Vercel for precision, our glass X for identity.
-- Mostly black. Prism light and the spectrum are only on the landing page, never inside the app, and never on text or buttons, except the outline of the header's button, which is also on shared videos. The logo keeps its colours.
+- Mostly black. The spectrum is an edge, never a fill: `DESIGN.md` lists where. Prism light is on the landing page, and inside the app only where a panel is still empty. Neither is ever on text. The logo keeps its colours.
 - One white primary button per screen. The header's button is white too.
 - Build every significant screen with the seven steps in `DESIGN.md` section 11, including real desktop and phone screenshots.
 

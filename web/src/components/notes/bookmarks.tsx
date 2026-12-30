@@ -12,7 +12,7 @@ export function Bookmarks({ bookmarks, onSeek }: BookmarksProps) {
           <button
             type="button"
             onClick={() => onSeek(bookmark.at_ms)}
-            className="flex min-h-11 w-full items-baseline gap-3 py-2.5 text-left hover:bg-surface"
+            className="flex min-h-11 w-full items-baseline gap-3 rounded-small py-2.5 text-left hover:bg-raised"
           >
             <span className="font-mono text-small text-text-2 tabular-nums">{clock(bookmark.at_ms)}</span>
             <span className="flex w-24 shrink-0 items-center gap-2 self-start">

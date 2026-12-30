@@ -20,7 +20,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
   const matches = useMemo(() => find(query, said, shown), [query, said, shown]);
   const wanted = query.trim();
   return (
-    <search className="mt-8 block">
+    <search className="block shrink-0 border-b border-line px-5 py-4">
       <div className="relative">
         <Search aria-hidden size={16} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-2" />
         <input
@@ -43,7 +43,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
             if (event.key === "Enter" && matches[0]) onShow(matches[0].at);
             if (event.key === "Escape") onQuery("");
           }}
-          className="h-11 w-full rounded-control bg-surface pr-12 pl-10 text-base ring-1 ring-inset ring-control-line transition-shadow duration-(--dur-fast) placeholder:text-text-2 hover:ring-text-2 focus:ring-2 focus:ring-text focus:outline-none sm:text-body"
+          className="h-11 w-full rounded-control bg-canvas pr-12 pl-10 text-base ring-1 ring-inset ring-control-line transition-shadow duration-(--dur-fast) placeholder:text-text-2 hover:ring-text-2 focus:ring-2 focus:ring-text focus:outline-none sm:text-body"
         />
         {query && (
           <button
@@ -61,7 +61,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
       </p>
       {wanted &&
         (matches.length ? (
-          <ol aria-label="Matches" className="-mx-3 mt-2 max-h-[264px] overflow-y-auto overscroll-contain">
+          <ol aria-label="Matches" className="-mx-2 mt-2 max-h-[min(264px,36dvh)] lg:max-h-[min(264px,24dvh)] overflow-y-auto overscroll-contain">
             {matches.map((match, index) => {
               const Icon = match.shown ? ScanText : Captions;
               return (
@@ -69,7 +69,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
                   <button
                     type="button"
                     onClick={() => onShow(match.at)}
-                    className="flex min-h-11 w-full items-center gap-4 rounded-control px-3 py-2 text-left hover:bg-surface"
+                    className="flex min-h-11 w-full items-center gap-4 rounded-control px-3 py-2 text-left hover:bg-raised"
                   >
                     <span className="font-mono text-small text-text-2 tabular-nums">{clock(match.at)}</span>
                     <span className="min-w-0 flex-1 truncate text-text-2">

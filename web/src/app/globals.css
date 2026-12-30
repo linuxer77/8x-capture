@@ -270,6 +270,26 @@ input:autofill {
   }
 }
 
+/* The same edge around dark glass, for the one thing to do in a panel. */
+@utility prism-dark {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--color-raised) 0 0) padding-box,
+    linear-gradient(100deg, #7deaff, #9171ff 34%, #ffb447 68%, #ff8cae) border-box;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background:
+        linear-gradient(#26262b 0 0) padding-box,
+        linear-gradient(100deg, #7deaff, #9171ff 34%, #ffb447 68%, #ff8cae) border-box;
+    }
+  }
+}
+
+/* White light on the left, split on the right. For the line under what's open. */
+@utility prism-line {
+  background: linear-gradient(100deg, #7deaff, #9171ff 34%, #ffb447 68%, #ff8cae);
+}
+
 @utility press {
   transition:
     transform var(--dur-press) var(--ease-out),

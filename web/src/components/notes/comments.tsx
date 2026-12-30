@@ -133,7 +133,7 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
                 </button>
               ))}
             </div>
-            <Button type="submit" aria-disabled={busy || !text.trim()}>
+            <Button type="submit" variant="glass" aria-disabled={busy || !text.trim()}>
               Comment
             </Button>
           </div>

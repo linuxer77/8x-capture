@@ -94,7 +94,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 ## M6: Launch
 
 - [x] Landing page where scrolling opens the glass X into a real recording, and visitors hide something themselves
-- [x] Prism light on the landing page only. Inside, everything is black, white and grey
+- [x] Prism light on the landing page. Inside, thin glass edges on a few panels, and light only in panels that are still empty
+- [x] The handoff, transcript, questions and comments sit on the right of the video, always in view, instead of under it
 - [x] **Sign in** (or **Dashboard** when signed in) in the landing page's bar leads into the app, where a sidebar replaces the bar
 - [x] Demo made with the app itself: `design/demo/make.mjs`
 - [x] README and the submission note

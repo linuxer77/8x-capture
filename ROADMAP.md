@@ -292,7 +292,8 @@ Then build:
 - [x] Private recordings offer **Manage access** before the link
 - [x] Account page with details, this browser and every device
 - [x] The demo plays and grows as you scroll
-- [x] Prism light on the landing page only
+- [x] Prism light on the landing page, and thin glass edges on panels inside
+- [x] Notes beside the video instead of under it
 - [x] A plain bar on the landing page with a way into the app, and a sidebar on every page inside
 - [x] Recording controls on one line, and no extra window in Firefox
 - [x] Landing page headings and descriptions of two lines at most

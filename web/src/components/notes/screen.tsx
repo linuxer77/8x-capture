@@ -50,20 +50,20 @@ export function Screen({ videoId, durationMs, lines, getUrl, onChanged }: Screen
 
   const wasRead = typeof lines === "number";
   return (
-    <div className={wasRead ? "mt-2" : "mt-8"}>
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 text-small text-text-2">
+    <div className="shrink-0 border-t border-line px-5 py-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 text-small font-normal text-text-2">
         {progress !== undefined ? (
           <p role="status">Reading the screen… {Math.round(progress * 100)}%. Keep this page open.</p>
         ) : (
           <>
-            <p className="max-w-[72ch]">
+            <p className="min-w-0 flex-1 basis-36">
               {!wasRead
-                ? "Read the text on screen, so search, Ask AI and the handoff can use it. It’s read on your computer, from the shared copy."
+                ? "Let search and AI use the text on screen. It’s read on your computer."
                 : lines
-                  ? "Search, Ask AI and the handoff use the text on screen."
+                  ? "Search and AI use the text on screen."
                   : "No readable text was found on screen."}
             </p>
-            <div className="flex gap-3">
+            <div className="flex shrink-0 gap-2">
               <Button onClick={() => void start()}>{wasRead ? "Read again" : "Read the screen"}</Button>
               {!!lines && (
                 <Confirm action="Remove" label="Remove text on screen" title="Remove the text on screen?" onConfirm={remove}>

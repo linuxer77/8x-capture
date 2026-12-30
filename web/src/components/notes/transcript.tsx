@@ -1,7 +1,8 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Captions, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Blank } from "@/components/blank";
 import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
 import { api, type Bookmark, type Line, type Notes } from "@/lib/api";
@@ -88,17 +89,22 @@ export function Transcript({ videoId, shareId, title, bookmarks, notes, current,
   }
   if (quiet || status === "silent") return <p role="status">No speech found in this video.</p>;
   return (
-    <div className="max-w-[60ch]">
-      <p className="text-text-2">
+    <Blank
+      icon={Captions}
+      title={status === "failed" ? "The transcript couldn’t be made" : "Turn what’s said into text"}
+      action={
+        <Button variant="glass" onClick={() => void start()}>
+          {status === "failed" ? "Try again" : "Make a transcript"}
+        </Button>
+      }
+    >
+      <p>
         {status === "failed"
-          ? "The transcript couldn’t be made. The video is fine, and this didn’t count towards your monthly limit."
-          : "Turn what’s said into text and captions. This sends the video’s sound to Deepgram, a speech-to-text service. Neither of us keeps the sound afterwards."}
+          ? "The video is fine, and this didn’t count towards your monthly limit."
+          : "You get a transcript and captions. The sound goes to Deepgram, a speech-to-text service. Neither of us keeps it."}
       </p>
-      <Button className="mt-4" onClick={() => void start()}>
-        {status === "failed" ? "Try again" : "Make a transcript"}
-      </Button>
       {trouble}
-    </div>
+    </Blank>
   );
 }
 
@@ -117,7 +123,7 @@ function Lines({ videoId, lines, current, onSeek, onChanged }: LinesProps) {
   }, [current]);
 
   return (
-    <ol ref={box} className="relative -mx-3 max-h-[420px] overflow-y-auto overscroll-contain">
+    <ol ref={box} className="relative -mx-3 max-h-[420px] overflow-y-auto overscroll-contain lg:max-h-none lg:min-h-40 lg:flex-1 lg:basis-0">
       {lines.map((line) => (
         <li
           key={line.id}
@@ -138,7 +144,7 @@ function Lines({ videoId, lines, current, onSeek, onChanged }: LinesProps) {
               <button
                 type="button"
                 onClick={() => onSeek(line.start_ms)}
-                className="flex min-h-10 min-w-0 flex-1 items-baseline gap-4 rounded-control px-3 py-2 text-left hover:bg-surface"
+                className="flex min-h-10 min-w-0 flex-1 items-baseline gap-4 rounded-control px-3 py-2 text-left hover:bg-raised"
               >
                 <span className="font-mono text-small text-text-2 tabular-nums">{clock(line.start_ms)}</span>
                 <span className="min-w-0 wrap-anywhere">{line.text}</span>

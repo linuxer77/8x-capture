@@ -23,7 +23,7 @@ Where those two disagree, the brand README wins: the symbol is **two opposing tr
 
 ### The balance
 
-**Prism light belongs to the landing page.** Everything after it is black, white and grey, so that the only colours on screen are the ones in a recording.
+**Prism light belongs to the landing page.** Inside, the spectrum is only a thin edge on a few panels, and the light only fills panels that are still empty. It never sits next to a picture as a wash, so that a recording keeps its own colours.
 
 ### Never
 
@@ -55,15 +55,21 @@ Taken from the logo, always in this order:
   #fff 0%, #7deaff 16%, #9171ff 32%, #fff 50%, #ffb447 72%, #ff8cae 86%, #fff 100%);
 ```
 
-**Only on the landing page**, in four places:
+**On the landing page**, in four places:
 1. glass artwork
 2. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
 3. glass edges: pictures have a fine line that turns to colour at two corners
 4. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not. This one is also on shared videos
 
-The logo keeps its colours everywhere. Inside the app, progress and the played part of a video are white, and glass artwork is grey.
+**Inside**, on the notes beside a video and on the team screens:
+1. a glass edge around the panel or card
+2. the line under the open tab
+3. the outline of the one thing to do in a panel, on a dark button (`glass`)
+4. prism light and the glass X in a panel that's still empty, gone as soon as there's something in it
 
-Never on text or any other button, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
+The logo keeps its colours everywhere. Progress and the played part of a video are white. On the other screens, glass artwork is grey.
+
+Never on text, never as the fill of a button, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
 
 Text selection is white at 24%. The text cursor, checkboxes and scrollbars use the neutrals above, never browser blue.
 
@@ -192,6 +198,11 @@ One shared component for the player and the editor.
 
 - Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
 - **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. It's a flat white box outlined in the spectrum, on both pages.
+
+### Notes beside a video
+
+- From 1024 wide: a panel on the right, 320 or 400 wide, as tall as the window and always in view. It scrolls inside, so the video never leaves. Below that it's under the video.
+- **Top:** search, then the tabs. **Bottom:** for the owner, reading the screen. The question field stays at the bottom of Ask AI.
 
 ### Sidebar
 
@@ -415,7 +426,7 @@ Screenshots at 390, 768 and 1440 wide, looked at one by one:
 
 - [ ] the first screen makes it obvious what is recorded and where to start
 - [ ] one white button, and it is the right one
-- [ ] spectrum only on the landing page, apart from the logo
+- [ ] spectrum only where section 3 lists it, and never on text
 - [ ] a very long title, and one with no spaces
 - [ ] empty, loading, failed and offline states
 - [ ] no sideways scrolling at 390, and nothing broken at 200% zoom

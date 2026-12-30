@@ -1,12 +1,40 @@
 "use client";
 
+import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/button";
+import { backdrop, panel } from "@/components/panel";
 import { TextField } from "@/components/text-field";
 import { api, NO_CONNECTION } from "@/lib/api";
 
-export function NewWorkspace({ first }: { first: boolean }) {
+export function NewWorkspaceButton() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    // It stays open until the answer is in, so that Cancel never comes too late.
+    <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+      <DialogTrigger render={<Button variant="primary" />}>
+        <Plus aria-hidden size={16} strokeWidth={2} />
+        New workspace
+      </DialogTrigger>
+      <DialogBackdrop className={backdrop} />
+      <DialogContent className={panel}>
+        <DialogTitle className="mb-5 text-title-3">New workspace</DialogTitle>
+        <NewWorkspace
+          onBusy={setBusy}
+          onCreated={() => setOpen(false)}
+          cancel={<DialogClose render={<Button aria-disabled={busy} />}>Cancel</DialogClose>}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type NewWorkspaceProps = { cancel?: ReactNode; onBusy?: (busy: boolean) => void; onCreated?: () => void };
+
+export function NewWorkspace({ cancel, onBusy, onCreated }: NewWorkspaceProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -16,32 +44,40 @@ export function NewWorkspace({ first }: { first: boolean }) {
     if (busy) return;
     const name = String(new FormData(event.currentTarget).get("name"));
     setBusy(true);
+    onBusy?.(true);
     setProblem(undefined);
     const { data, error } = await api
       .POST("/v1/workspaces", { body: { name } })
       .catch(() => ({ data: undefined, error: undefined }));
-    if (data) return router.push(`/workspaces/${data.id}`);
+    // Also when it worked: going back shows this page as it was left.
     setBusy(false);
+    onBusy?.(false);
+    if (data) {
+      onCreated?.();
+      router.push(`/workspaces/${data.id}`);
+      // So that it's in the list when they go back.
+      return router.refresh();
+    }
     setProblem(error?.message ?? NO_CONNECTION);
   }
 
   return (
-    <section className="max-w-md">
-      <h2 className="mb-4 text-title-3">{first ? "Create your first workspace" : "New workspace"}</h2>
-      <form onSubmit={(event) => void create(event)}>
-        <TextField
-          name="name"
-          label="Name"
-          autoComplete="off"
-          maxLength={60}
-          invalidMessage="Enter a name."
-          serverError={problem}
-          onEdit={() => setProblem(undefined)}
-        />
-        <Button type="submit" variant="primary" className="mt-4" aria-disabled={busy}>
+    <form onSubmit={(event) => void create(event)}>
+      <TextField
+        name="name"
+        label="Name"
+        autoComplete="off"
+        maxLength={60}
+        invalidMessage="Enter a name."
+        serverError={problem}
+        onEdit={() => setProblem(undefined)}
+      />
+      <div className={`mt-5 flex gap-3 ${cancel ? "justify-end" : ""}`}>
+        {cancel}
+        <Button type="submit" variant="primary" aria-disabled={busy}>
           {busy ? "Creating…" : "Create workspace"}
         </Button>
-      </form>
-    </section>
+      </div>
+    </form>
   );
 }

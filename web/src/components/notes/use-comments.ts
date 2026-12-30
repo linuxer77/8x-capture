@@ -11,8 +11,13 @@ async function getComments(shareId: string) {
 /** What people said, looked up again every few seconds while the page is in view. */
 export function useComments(shareId: string) {
   const [comments, setComments] = useState<Comments>();
+  const [failed, setFailed] = useState(false);
   const load = useCallback(
-    () => getComments(shareId).then((next) => next && setComments(next)),
+    () =>
+      getComments(shareId).then((next) => {
+        setFailed(!next);
+        if (next) setComments(next);
+      }),
     [shareId],
   );
 
@@ -24,5 +29,5 @@ export function useComments(shareId: string) {
     return () => clearInterval(timer);
   }, [load]);
 
-  return { comments, load };
+  return { comments, failed, load };
 }

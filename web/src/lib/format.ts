@@ -59,3 +59,6 @@ export function parseTime(text: string) {
   if (!parts) return undefined;
   return Number(parts[1] ?? 0) * 60 + Number(parts[2].replace(",", "."));
 }
+
+/** Such as "1 video" or "3 videos". */
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

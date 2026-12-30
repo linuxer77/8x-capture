@@ -9,8 +9,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/react/dialog";
-import { Trash2 } from "lucide-react";
+import { ListChecks, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Blank } from "@/components/blank";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
@@ -50,37 +51,43 @@ export function Plan(props: PlanProps) {
     await onChanged();
   }
 
-  const ask = (label: string) => <Ask {...props} label={label} onSend={() => void start()} />;
+  const ask = (label: string, first = false) => <Ask {...props} label={label} first={first} onSend={() => void start()} />;
   if (status === "ready" && plan) return <Ready {...props} plan={plan} again={ask("Create again")} />;
   if (status === "working") {
     return <p role="status">DeepSeek is writing the plan. You can leave this page.</p>;
   }
   const enough = notes.lines.length > 0 || !!notes.screen_lines || bookmarks.some(({ note }) => note);
   return (
-    <div className="max-w-[60ch]">
-      <p className="text-text-2">
-        {status === "refused"
-          ? "DeepSeek declined to write a plan for this video. This didn’t count towards your monthly limit."
+    <Blank
+      icon={ListChecks}
+      title={
+        status === "refused"
+          ? "DeepSeek declined to write a plan"
           : status === "failed"
-            ? "The plan couldn’t be made. The video is fine, and this didn’t count towards your monthly limit."
-            : "Turn this walkthrough into steps another developer or a coding agent can follow. Every step links to the moment it comes from, and anything unclear becomes a question."}
+            ? "The plan couldn’t be made"
+            : "Turn this into steps"
+      }
+      action={enough && ask(status ? "Try again" : "Create a plan", true)}
+    >
+      <p>
+        {status
+          ? "The video is fine, and this didn’t count towards your monthly limit."
+          : "For another developer or a coding agent. Every step links to its moment, and anything unclear becomes a question."}
       </p>
-      {enough ? (
-        <div className="mt-4">{ask(status ? "Try again" : "Create a plan")}</div>
-      ) : (
-        <p className="mt-3">It needs a transcript, the text on screen, or bookmarks with notes. Make one of them first.</p>
+      {!enough && (
+        <p className="mt-3 text-text">It needs a transcript, the text on screen, or bookmarks with notes first.</p>
       )}
       {problem && (
         <p role="alert" className="mt-3 text-danger">
           {problem}
         </p>
       )}
-    </div>
+    </Blank>
   );
 }
 
 /** Shows exactly what will be sent, before anything is. */
-function Ask({ title, notes, bookmarks, screen, label, onSend }: PlanProps & { label: string; onSend: () => void }) {
+function Ask({ title, notes, bookmarks, screen, label, first, onSend }: PlanProps & { label: string; first: boolean; onSend: () => void }) {
   const moments = [
     ...notes.lines.map(({ start_ms, text }) => ({ at: start_ms, what: text as ReactNode })),
     ...told(screen).map(({ at, text }) => ({
@@ -104,7 +111,7 @@ function Ask({ title, notes, bookmarks, screen, label, onSend }: PlanProps & { l
   ].sort((a, b) => a.at - b.at);
   return (
     <Dialog>
-      <DialogTrigger render={<Button />}>{label}</DialogTrigger>
+      <DialogTrigger render={<Button variant={first ? "glass" : "secondary"} />}>{label}</DialogTrigger>
       <DialogBackdrop className="fixed inset-0 z-20 bg-black/70 transition-opacity duration-(--dur-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <DialogContent className="popup fixed top-1/2 left-1/2 z-30 flex max-h-[min(640px,calc(100dvh-32px))] w-[min(560px,calc(100vw-32px))] -translate-1/2 flex-col rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
         <DialogTitle className="text-title-3">Send this to DeepSeek?</DialogTitle>

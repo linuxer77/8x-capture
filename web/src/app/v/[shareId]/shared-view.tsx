@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { AllowDownloads } from "@/components/allow-downloads";
 import { shape, variants } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
 import { Expiry } from "@/components/expiry";
 import { LocalTime, useLocal } from "@/components/local-time";
-import { Notes } from "@/components/notes";
+import { Notes, NotesLoading } from "@/components/notes";
 import { useComments } from "@/components/notes/use-comments";
 import { useNotes } from "@/components/notes/use-notes";
 import { useScreen } from "@/components/notes/use-screen";
@@ -24,7 +24,9 @@ type SharedViewProps = { signedIn: boolean; shareId: string; video: SharedVideo;
 export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProps) {
   const router = useRouter();
   const { own, status, url } = video;
-  const expires = useLocal(() => (video.expires_at ? `, until ${until(Date.parse(video.expires_at)).replace(/^on /, "")}` : ""));
+  const expires = useLocal(() =>
+    video.expires_at ? `, until ${until(Date.parse(video.expires_at)).replace(/^on /, "")}` : "",
+  );
   const player = useRef<PlayerHandle>(null);
   const waiting = status === "uploading";
   const { notes, load } = useNotes(shareId);
@@ -34,7 +36,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   const [changes, setChanges] = useState(0);
   const screen = useScreen(shareId, notes?.screen_lines ? `${notes.screen_lines} ${changes}` : undefined);
   const [query, setQuery] = useState("");
-  const { comments, load: loadComments } = useComments(shareId);
+  const { comments, failed: noComments, load: loadComments } = useComments(shareId);
   /** The line being said right now. */
   const [line, setLine] = useState<number>();
   const [second, setSecond] = useState(0);
@@ -71,62 +73,68 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   // As large as fits with the title still in view.
   const width = `max(480px, calc((100dvh - 225px) * ${video.width / video.height}))`;
   return (
-    <div className="mx-auto" style={{ maxWidth: width }}>
-      {url ? (
-        <Player
-          ref={player}
-          bookmarks={video.bookmarks}
-          comments={comments?.comments}
-          captions={captions}
-          screen={screen}
-          marked={query}
-          onTime={follow}
-          src={url}
-          savable={video.downloads_on || !!own}
-          refresh={refresh}
-          poster={video.has_poster ? `/api/v1/share/${shareId}/poster` : undefined}
-          durationMs={video.duration_ms}
-          ratio={video.width / video.height}
-          startAt={startAt}
-          failure="This video can’t be played right now. The owner may have made it private, or your connection may have dropped. Reload the page to try again."
-        />
-      ) : (
-        <div
-          role="status"
-          className="grid aspect-video w-full place-items-center rounded-video bg-surface p-6 text-center ring-1 ring-line"
-        >
-          <div>
-            <p className="text-title-3">
-              {waiting ? "This video is still uploading" : "This video didn’t finish uploading"}
-            </p>
-            <p className="mt-2 text-text-2">
-              {waiting
-                ? "It’ll start showing here as soon as it’s ready."
-                : "Share the recording again from the computer it was made on."}
+    <div
+      className="grid grid-cols-[minmax(0,var(--video))] justify-center gap-x-6 gap-y-10 lg:has-[>aside]:grid-cols-[minmax(0,var(--video))_320px] xl:gap-x-8 xl:has-[>aside]:grid-cols-[minmax(0,var(--video))_400px]"
+      style={{ "--video": width } as CSSProperties}
+    >
+      <div className="min-w-0">
+        {url ? (
+          <Player
+            ref={player}
+            bookmarks={video.bookmarks}
+            comments={comments?.comments}
+            captions={captions}
+            screen={screen}
+            marked={query}
+            onTime={follow}
+            src={url}
+            savable={video.downloads_on || !!own}
+            refresh={refresh}
+            poster={video.has_poster ? `/api/v1/share/${shareId}/poster` : undefined}
+            durationMs={video.duration_ms}
+            ratio={video.width / video.height}
+            startAt={startAt}
+            failure="This video can’t be played right now. The owner may have made it private, or your connection may have dropped. Reload the page to try again."
+          />
+        ) : (
+          <div
+            role="status"
+            className="grid aspect-video w-full place-items-center rounded-video bg-surface p-6 text-center ring-1 ring-line"
+          >
+            <div>
+              <p className="text-title-3">
+                {waiting ? "This video is still uploading" : "This video didn’t finish uploading"}
+              </p>
+              <p className="mt-2 text-text-2">
+                {waiting
+                  ? "It’ll start showing here as soon as it’s ready."
+                  : "Share the recording again from the computer it was made on."}
+              </p>
+            </div>
+          </div>
+        )}
+        <div className="mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <h1 className="text-title-2 wrap-anywhere">{video.title}</h1>
+            <p className="mt-1 text-text-2">
+              {video.owner_name}, <LocalTime at={video.created_at} />
+              {!own && video.expires_at && expires}
             </p>
           </div>
+          {own ? (
+            <OwnerControls video={own} />
+          ) : (
+            video.downloads_on &&
+            url && (
+              <a href={`/api/v1/share/${shareId}/download`} className={`${shape} ${variants.secondary}`}>
+                <Download aria-hidden size={16} strokeWidth={1.5} />
+                Download
+              </a>
+            )
+          )}
         </div>
-      )}
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0 flex-1 basis-72">
-          <h1 className="text-title-2 wrap-anywhere">{video.title}</h1>
-          <p className="mt-1 text-text-2">
-            {video.owner_name}, <LocalTime at={video.created_at} />
-            {!own && video.expires_at && expires}
-          </p>
-        </div>
-        {own ? (
-          <OwnerControls video={own} />
-        ) : (
-          video.downloads_on &&
-          url && (
-            <a href={`/api/v1/share/${shareId}/download`} className={`${shape} ${variants.secondary}`}>
-              <Download aria-hidden size={16} strokeWidth={1.5} />
-              Download
-            </a>
-          )
-        )}
       </div>
+      {url && !notes && <NotesLoading />}
       {url && notes && (
         <Notes
           signedIn={signedIn}
@@ -138,6 +146,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           query={query}
           onQuery={setQuery}
           onShow={show}
+          noDiscussion={noComments}
           discussion={comments && { signedIn, data: comments, second, onChanged: loadComments }}
           getUrl={refresh}
           onSeek={seek}
@@ -160,11 +169,7 @@ function OwnerControls({ video }: { video: OwnVideo }) {
       <AllowDownloads video={video} onChanged={() => router.refresh()} />
       <div className="flex gap-3 max-sm:order-first max-sm:w-full max-sm:[&>button:first-child]:flex-1">
         <CopyLink shareId={video.share_id} />
-        <VideoActions
-          video={video}
-          onRenamed={() => router.refresh()}
-          onDeleted={() => router.push("/library")}
-        />
+        <VideoActions video={video} onRenamed={() => router.refresh()} onDeleted={() => router.push("/library")} />
       </div>
     </div>
   );
