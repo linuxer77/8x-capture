@@ -1,6 +1,6 @@
 "use client";
 
-import { Film, LogIn, LogOut, UserPlus, UsersRound, Video } from "lucide-react";
+import { Film, LogIn, LogOut, Plug, UserPlus, UsersRound, Video } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -37,6 +37,9 @@ export function PageLinks({ path }: { path?: string }) {
       <Line href="/workspaces" name="Workspaces" current={path?.startsWith("/workspaces")}>
         <UsersRound {...icon} />
       </Line>
+      <Line href="/mcp" name="MCP" current={path === "/mcp"}>
+        <Plug {...icon} />
+      </Line>
     </>
   );
 }
@@ -71,7 +74,7 @@ export function AccountLinks({ name }: { name?: string }) {
         aria-current={path === "/account" ? "page" : undefined}
         className={line}
       >
-        <span className="-m-[7px] scale-75 sm:scale-[0.875]">
+        <span className="-m-[0.4375rem] scale-75 sm:scale-[0.875]">
           <Initials name={name} />
         </span>
         <span className={label}>

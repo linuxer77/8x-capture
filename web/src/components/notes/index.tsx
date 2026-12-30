@@ -44,7 +44,7 @@ function Frame({ children }: { children: ReactNode }) {
   return (
     <aside
       aria-label="Notes"
-      className="prism-rim flex min-w-0 flex-col overflow-hidden rounded-video bg-surface lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)] lg:min-h-[480px] lg:self-start"
+      className="prism-rim flex min-w-0 flex-col overflow-hidden rounded-video bg-surface lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)] lg:min-h-[30rem] lg:max-w-[34rem] lg:self-start"
     >
       {children}
     </aside>

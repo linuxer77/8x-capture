@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "System status", robots: { index: fal
 
 export default function StatusPage() {
   return (
-    <main className="m-auto w-full max-w-[480px] px-6 py-16">
+    <main className="m-auto w-full max-w-[30rem] px-6 py-16">
       <h1 className="text-title-2">System status</h1>
       <StatusPanel />
     </main>

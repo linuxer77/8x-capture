@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Workspace" };
 
 export default function WorkspacePage({ params }: PageProps<"/workspaces/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
+    <main className="mx-auto w-full max-w-[90rem] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
       <Suspense fallback={<LoadingMark />}>
         <Content params={params} />
       </Suspense>

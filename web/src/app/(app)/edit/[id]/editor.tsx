@@ -192,11 +192,11 @@ export function Editor({ recording, screen, camera }: EditorProps) {
 
   const ratio = size ? size.width / size.height : 16 / 9;
   return (
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16.25rem]">
         <section aria-label="Video" className="min-w-0">
           <div
             ref={picture}
-            style={{ aspectRatio: ratio, maxWidth: `max(280px, calc(60dvh * ${ratio}))` }}
+            style={{ aspectRatio: ratio, maxWidth: `max(17.5rem, calc(60dvh * ${ratio}))` }}
             className="relative mx-auto w-full"
           >
             <div className="absolute inset-0 overflow-hidden rounded-video bg-black ring-1 ring-line">

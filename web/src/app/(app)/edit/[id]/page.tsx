@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Recording" };
 
 export default function EditPage({ params }: PageProps<"/edit/[id]">) {
   return (
-    <main className="mx-auto w-full max-w-[1200px] flex-1 px-5 pt-6 pb-16 sm:px-8">
+    <main className="mx-auto w-full max-w-[75rem] flex-1 px-5 pt-6 pb-16 sm:px-8">
       <Suspense fallback={<LoadingMark />}>
         <Content params={params} />
       </Suspense>

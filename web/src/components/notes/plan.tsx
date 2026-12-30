@@ -113,7 +113,7 @@ function Ask({ title, notes, bookmarks, screen, label, first, onSend }: PlanProp
     <Dialog>
       <DialogTrigger render={<Button variant={first ? "glass" : "secondary"} />}>{label}</DialogTrigger>
       <DialogBackdrop className="fixed inset-0 z-20 bg-black/70 transition-opacity duration-(--dur-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
-      <DialogContent className="popup fixed top-1/2 left-1/2 z-30 flex max-h-[min(640px,calc(100dvh-32px))] w-[min(560px,calc(100vw-32px))] -translate-1/2 flex-col rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
+      <DialogContent className="popup fixed top-1/2 left-1/2 z-30 flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(35rem,calc(100vw-2rem))] -translate-1/2 flex-col rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
         <DialogTitle className="text-title-3">Send this to DeepSeek?</DialogTitle>
         <DialogDescription className="mt-2 text-text-2">
           DeepSeek is an AI. We reach it through OpenDesign, which says it doesn’t store what it’s sent. Only the

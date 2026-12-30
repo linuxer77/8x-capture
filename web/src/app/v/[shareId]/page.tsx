@@ -36,7 +36,7 @@ export default function SharePage(props: PageProps<"/v/[shareId]">) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-16 sm:px-6 sm:pt-2">
+      <main data-inside className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-16 sm:px-6 sm:pt-2">
         <Suspense fallback={<LoadingMark />}>
           <Content {...props} />
         </Suspense>
@@ -50,7 +50,7 @@ async function Content({ params, searchParams }: PageProps<"/v/[shareId]">) {
   const [video, user] = await Promise.all([getShared(shareId), getUser()]);
   if (!video) {
     return (
-      <div className="mx-auto mt-[20dvh] max-w-[440px]">
+      <div className="mx-auto mt-[20dvh] max-w-[27.5rem]">
         <h1 className="text-title-2">This video isn’t available</h1>
         <p className="mt-3 text-text-2">
           The link may be wrong, or the owner may have removed it, made it private or set it to expire.

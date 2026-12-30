@@ -66,9 +66,9 @@ export function WorkspaceView({ workspace }: { workspace: Workspace }) {
         )}
       </div>
 
-      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_21.25rem]">
         {videos.length === 0 ? (
-          <div className="prism-rim flex min-h-[380px] flex-col overflow-hidden rounded-video bg-surface p-5">
+          <div className="prism-rim flex min-h-[23.75rem] flex-col overflow-hidden rounded-video bg-surface p-5">
             <Blank
               icon={Film}
               title="No videos here yet"
@@ -82,7 +82,7 @@ export function WorkspaceView({ workspace }: { workspace: Workspace }) {
             </Blank>
           </div>
         ) : (
-          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 2xl:grid-cols-3">
+          <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 min-[1800px]:grid-cols-3">
             {videos.map((video) => (
               <Card
                 key={video.id}

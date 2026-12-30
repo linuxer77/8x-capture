@@ -123,7 +123,7 @@ function Lines({ videoId, lines, current, onSeek, onChanged }: LinesProps) {
   }, [current]);
 
   return (
-    <ol ref={box} className="relative -mx-3 max-h-[420px] overflow-y-auto overscroll-contain lg:max-h-none lg:min-h-40 lg:flex-1 lg:basis-0">
+    <ol ref={box} className="relative -mx-3 max-h-[26.25rem] overflow-y-auto overscroll-contain lg:max-h-none lg:min-h-40 lg:flex-1 lg:basis-0">
       {lines.map((line) => (
         <li
           key={line.id}

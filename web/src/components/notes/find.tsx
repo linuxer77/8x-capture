@@ -61,7 +61,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
       </p>
       {wanted &&
         (matches.length ? (
-          <ol aria-label="Matches" className="-mx-2 mt-2 max-h-[min(264px,36dvh)] lg:max-h-[min(264px,24dvh)] overflow-y-auto overscroll-contain">
+          <ol aria-label="Matches" className="-mx-2 mt-2 max-h-[min(16.5rem,36dvh)] lg:max-h-[min(16.5rem,24dvh)] overflow-y-auto overscroll-contain">
             {matches.map((match, index) => {
               const Icon = match.shown ? ScanText : Captions;
               return (

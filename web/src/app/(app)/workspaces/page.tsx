@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Workspaces" };
 
 export default function WorkspacesPage() {
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
+    <main className="mx-auto w-full max-w-[90rem] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
       <Suspense
         fallback={
           <>
@@ -114,7 +114,7 @@ async function Cover({ inside, name }: Inside & { name: string }) {
   if (!pictures.length) {
     return (
       <span aria-hidden className="relative isolate grid aspect-video place-items-center overflow-hidden bg-canvas">
-        <span className="absolute inset-0 -z-10 bg-[radial-gradient(rgb(255_255_255/0.16)_1px,transparent_1px)] mask-[radial-gradient(closest-side,#000,transparent)] bg-size-[18px_18px] bg-center" />
+        <span className="absolute inset-0 -z-10 bg-[radial-gradient(rgb(255_255_255/0.16)_1px,transparent_1px)] mask-[radial-gradient(closest-side,#000,transparent)] bg-size-[1.125rem_1.125rem] bg-center" />
         <span className="prism-rim grid size-18 place-items-center rounded-video bg-raised text-title-2 uppercase">
           {[...name.trim()][0]}
         </span>
@@ -138,7 +138,7 @@ async function Cover({ inside, name }: Inside & { name: string }) {
 
 function Welcome({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="prism-rim relative isolate grid items-center overflow-hidden rounded-video bg-black lg:min-h-[480px] lg:grid-cols-2">
+    <section className="prism-rim relative isolate grid items-center overflow-hidden rounded-video bg-black lg:min-h-[30rem] lg:grid-cols-2">
       <PrismLight kind="fan" className="-inset-y-[20%] -right-[20%] left-[20%] opacity-50" />
       <div className="max-w-md p-6 sm:p-10 lg:p-14">
         <h2 className="text-title-2">{title}</h2>

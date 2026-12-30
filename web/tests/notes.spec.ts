@@ -368,11 +368,12 @@ test("a team watches a private video, asks about it, and lets an agent read it",
 
   // A key an agent can use, until it's removed.
   await page.goto("/account");
+  await page.getByRole("link", { name: "Open MCP" }).click();
   await page.getByRole("textbox", { name: "Key name" }).fill("Laptop");
   await page.getByRole("button", { name: "Create key" }).click();
-  await page.getByRole("button", { name: "Copy key only" }).click();
+  await page.getByRole("button", { name: "Copy key" }).click();
   await expect.poll(copied).toMatch(/^cap_/);
-  await shot("account");
+  await shot("mcp");
   const read = async (key: string) =>
     page.request.post("/api/v1/mcp", {
       headers: { authorization: `Bearer ${key}` },

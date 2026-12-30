@@ -32,7 +32,7 @@ export function RecordScreen() {
 
 function Unsupported() {
   return (
-    <div className="m-auto max-w-[440px] text-center">
+    <div className="m-auto max-w-[27.5rem] text-center">
       <h1 className="text-title-2">Recording needs Chrome, Edge or Firefox on a computer</h1>
       <p className="mt-3 text-text-2">
         This browser can’t record the screen in a way we can keep safe. Open this page in Chrome,
@@ -58,7 +58,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
 
   const full = minutes !== undefined && minutes < 2;
   return (
-    <div className="mx-auto w-full max-w-[440px]">
+    <div className="mx-auto w-full max-w-[27.5rem]">
       <Unfinished />
       <h1 className="page-title">New recording</h1>
       {camera.track && <CameraPreview track={camera.track} />}
@@ -209,7 +209,7 @@ function Recording({ live }: { live: Live }) {
   const time = clock(live.elapsedMs);
 
   return (
-    <div className="m-auto flex w-full max-w-[440px] flex-col items-center text-center">
+    <div className="m-auto flex w-full max-w-[27.5rem] flex-col items-center text-center">
       <h1 className="sr-only">Recording {surfaceNames[live.surface]}</h1>
       <RecordingState live={live} />
       <p className="mt-4 font-mono text-[4rem] leading-none font-medium tracking-[-0.04em] tabular-nums" role="timer">

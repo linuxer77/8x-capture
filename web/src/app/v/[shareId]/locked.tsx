@@ -29,7 +29,7 @@ export function Locked({ shareId }: { shareId: string }) {
   }
 
   return (
-    <form onSubmit={(event) => void unlock(event)} className="mx-auto mt-[16dvh] max-w-[400px]">
+    <form onSubmit={(event) => void unlock(event)} className="mx-auto mt-[16dvh] max-w-[25rem]">
       <h1 className="text-title-2">This video has a password</h1>
       <p className="mt-3 text-text-2">Whoever sent you the link can tell you what it is.</p>
       <div className="mt-6">

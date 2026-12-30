@@ -199,9 +199,13 @@ One shared component for the player and the editor.
 - Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
 - **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. It's a flat white box outlined in the spectrum, on both pages.
 
+### Size inside
+
+From 1340 wide, everything inside and on a shared video grows with the window, up to a quarter larger at 1675. The landing page and sign-in don't. So sizes are in `rem`, never `px`, except hairlines and shadows.
+
 ### Notes beside a video
 
-- From 1024 wide: a panel on the right, 320 or 400 wide, as tall as the window and always in view. It scrolls inside, so the video never leaves. Below that it's under the video.
+- From 1024 wide: a panel on the right, at least 320 or 400 wide, as tall as the window and always in view. It scrolls inside, so the video never leaves. Below that it's under the video.
 - **Top:** search, then the tabs. **Bottom:** for the owner, reading the screen. The question field stays at the bottom of Ask AI.
 
 ### Sidebar

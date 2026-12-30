@@ -88,7 +88,7 @@ export function LocalVideo({ id }: { id: string }) {
       return <LoadingMark />;
     case "preparing":
       return (
-        <Progress value={Math.round(view.share * 100)} className="mx-auto mt-[20dvh] max-w-[440px]">
+        <Progress value={Math.round(view.share * 100)} className="mx-auto mt-[20dvh] max-w-[27.5rem]">
           <div className="flex justify-between gap-4">
             <ProgressLabel>Preparing your recording…</ProgressLabel>
             <ProgressValue className="font-mono text-small tabular-nums" />
@@ -174,7 +174,7 @@ const endings: Record<NonNullable<LocalRecording["endedBy"]>, string | undefined
 
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto mt-[16dvh] max-w-[440px]">
+    <div className="mx-auto mt-[16dvh] max-w-[27.5rem]">
       <h1 className="text-title-2">{title}</h1>
       <div className="mt-3 text-text-2">{children}</div>
     </div>

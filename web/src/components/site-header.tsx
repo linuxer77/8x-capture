@@ -14,7 +14,7 @@ const sections = [
 export function SiteHeader({ home }: { home?: boolean }) {
   return (
     <header
-      className={`relative z-20 mx-auto flex h-16 items-center justify-between gap-4 sm:h-20 bar:grid bar:grid-cols-[1fr_auto_1fr] ${home ? "w-[min(1200px,100%-2*var(--side))]" : "w-full max-w-[1600px] px-4 sm:px-6"}`}
+      className={`relative z-20 mx-auto flex h-16 items-center justify-between gap-4 sm:h-20 bar:grid bar:grid-cols-[1fr_auto_1fr] ${home ? "w-[min(75rem,100%-2*var(--side))]" : "w-full max-w-[100rem] px-4 sm:px-6"}`}
     >
       <span className="justify-self-start">
         <Logo />

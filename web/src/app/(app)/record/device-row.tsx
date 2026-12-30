@@ -36,7 +36,7 @@ export function DeviceRow({ label, device, live, warning }: DeviceRowProps) {
     <div className="py-4">
       {state === "ready" ? (
         <Select items={items} value={selected} onValueChange={(value) => void choose(value as string)}>
-          <div className="mb-2 flex min-h-[18px] items-center justify-between gap-4">
+          <div className="mb-2 flex min-h-[1.125rem] items-center justify-between gap-4">
             <SelectLabel className="text-small">{label}</SelectLabel>
             {live}
           </div>

@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Recordings" };
 
 export default function LibraryPage({ searchParams }: PageProps<"/library">) {
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
+    <main className="mx-auto w-full max-w-[90rem] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
       <div className="mb-10 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mb-14">
         <h1 className="page-title">Recordings</h1>
         <StartRecording />

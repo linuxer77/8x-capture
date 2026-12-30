@@ -3,18 +3,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { Initials } from "@/components/initials";
+import { LinkButton } from "@/components/link-button";
 import { LoadingMark } from "@/components/loading-mark";
-import { getAgentKeys, getUser } from "@/lib/server-api";
-import { AgentKeys } from "./agent-keys";
+import { getUser } from "@/lib/server-api";
 import { SignOut, SignOutEverywhere } from "./sign-out";
 
 export const metadata: Metadata = { title: "Account" };
 
 export default function AccountPage() {
   return (
-    <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
+    <main className="mx-auto w-full max-w-[90rem] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
       <h1 className="page-title flex min-h-11 items-center">Account</h1>
-      <div className="mt-10 max-w-[960px] sm:mt-14">
+      <div className="mt-10 max-w-[60rem] sm:mt-14">
         <Suspense fallback={<LoadingMark />}>
           <Details />
         </Suspense>
@@ -46,7 +46,8 @@ async function Details() {
         </dl>
       </Section>
       <Section title="Coding agents">
-        <AgentKeys keys={await getAgentKeys()} />
+        <p className="mb-5 max-w-[62ch] text-text-2">Connect Claude Code, Codex or Cursor, and see or remove the keys they use.</p>
+        <LinkButton href="/mcp">Open MCP</LinkButton>
       </Section>
       <Section title="This browser">
         <p className="max-w-[62ch] text-text-2">
@@ -79,7 +80,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[180px_1fr]">
+    <div className="grid gap-x-6 gap-y-1 sm:grid-cols-[11.25rem_1fr]">
       <dt className="text-text-2">{label}</dt>
       <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </div>

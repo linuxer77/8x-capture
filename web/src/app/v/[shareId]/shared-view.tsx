@@ -70,11 +70,11 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
     return data?.url ?? undefined;
   }
 
-  // As large as fits with the title still in view.
-  const width = `max(480px, calc((100dvh - 225px) * ${video.width / video.height}))`;
+  // As large as fits with the title and the settings still in view.
+  const width = `max(30rem, calc((100dvh - 20rem) * ${video.width / video.height}))`;
   return (
     <div
-      className="grid grid-cols-[minmax(0,var(--video))] justify-center gap-x-6 gap-y-10 lg:has-[>aside]:grid-cols-[minmax(0,var(--video))_320px] xl:gap-x-8 xl:has-[>aside]:grid-cols-[minmax(0,var(--video))_400px]"
+      className="grid grid-cols-[minmax(0,var(--video))] justify-center gap-x-6 gap-y-10 lg:has-[>aside]:grid-cols-[minmax(0,var(--video))_minmax(20rem,1fr)] xl:gap-x-8 xl:has-[>aside]:grid-cols-[minmax(0,var(--video))_minmax(25rem,1fr)]"
       style={{ "--video": width } as CSSProperties}
     >
       <div className="min-w-0">

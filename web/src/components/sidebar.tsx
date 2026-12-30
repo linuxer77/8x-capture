@@ -16,10 +16,10 @@ export function Sidebar() {
         aria-label="8x Capture, home"
         className="mb-6 flex h-10 items-center rounded-control max-sm:hidden sm:max-lg:justify-center lg:px-3"
       >
-        <Image src="/mark.svg" alt="" width={24} height={24} unoptimized className="lg:hidden" />
-        <Image src="/logo.svg" alt="" width={144} height={31} priority unoptimized className="max-lg:hidden" />
+        <Image src="/mark.svg" alt="" width={24} height={24} unoptimized className="size-6 lg:hidden" />
+        <Image src="/logo.svg" alt="" width={144} height={31} priority unoptimized className="w-36 max-lg:hidden" />
       </Link>
-      <div className="flex gap-1 max-sm:flex-3 sm:flex-col">
+      <div className="flex gap-1 max-sm:flex-4 sm:flex-col">
         <Suspense fallback={<PageLinks />}>
           <PageLinksOn />
         </Suspense>
