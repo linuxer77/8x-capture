@@ -202,6 +202,9 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
   const path = await shareRecording(page, makeVideo(12, 1), 12);
+  await page.getByRole("tab", { name: "Ask AI" }).click();
+  await shot("ask-first");
+  await page.getByRole("button", { name: "Go to transcript" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByRole("button", { name: /It should just say zero/ })).toBeVisible({ timeout: 20_000 });
 
@@ -246,6 +249,7 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await other.goto(path);
   await expect(video(other)).toHaveCount(0);
   await signUp(other, new URL(invite).pathname);
+  await expect(other.getByRole("button", { name: "Join workspace" })).toBeVisible();
   await shot("join", other);
   await other.getByRole("button", { name: "Join workspace" }).click();
   await expect(other.getByRole("heading", { name: "Members" })).toBeVisible();

@@ -2,6 +2,7 @@
 
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { type ComponentProps, useState } from "react";
+import { Button } from "@/components/button";
 import type { Notes as NotesData, SharedVideo } from "@/lib/api";
 import { Ask } from "./ask";
 import { Bookmarks } from "./bookmarks";
@@ -22,7 +23,7 @@ type NotesProps = {
   onChanged: () => Promise<void>;
 };
 
-const labels = { plan: "Handoff", transcript: "Transcript", ask: "Ask", bookmarks: "Bookmarks", comments: "Comments" };
+const labels = { plan: "Handoff", transcript: "Transcript", ask: "Ask AI", bookmarks: "Bookmarks", comments: "Comments" };
 type Tab = keyof typeof labels;
 
 /** Everything written about a video. Only what there is, or what the owner can make, is shown. */
@@ -33,7 +34,8 @@ export function Notes({ signedIn, shareId, video, notes, current, discussion, ge
   const there: Record<Tab, boolean> = {
     plan: Boolean(notes.plan || offers?.plan),
     transcript: Boolean(notes.transcript || offers?.transcript),
-    ask: notes.can_ask,
+    // The owner sees it before there's anything to answer from, so that they know it exists.
+    ask: notes.can_ask || Boolean(videoId && notes.transcript !== "ready" && (notes.transcript || offers?.transcript)),
     bookmarks: video.bookmarks.length > 0,
     comments: Boolean(discussion && (discussion.data.on || videoId)),
   };
@@ -74,7 +76,11 @@ export function Notes({ signedIn, shareId, video, notes, current, discussion, ge
       {/* Kept, so that the answers aren't lost. */}
       {there.ask && (
         <TabsPanel value="ask" keepMounted className="pt-6">
-          <Ask shareId={shareId} signedIn={signedIn} onSeek={onSeek} />
+          {notes.can_ask ? (
+            <Ask shareId={shareId} signedIn={signedIn} onSeek={onSeek} />
+          ) : (
+            <NothingToAsk status={notes.transcript} onStart={() => setChosen("transcript")} />
+          )}
         </TabsPanel>
       )}
       {there.bookmarks && (
@@ -89,5 +95,20 @@ export function Notes({ signedIn, shareId, video, notes, current, discussion, ge
         </TabsPanel>
       )}
     </Tabs>
+  );
+}
+
+function NothingToAsk({ status, onStart }: { status: NotesData["transcript"]; onStart: () => void }) {
+  if (status === "working") return <p role="status">You can ask as soon as the transcript is written.</p>;
+  if (status === "silent") {
+    return <p>No speech was found in this video, so there’s nothing to answer from. Record it again with your microphone on.</p>;
+  }
+  return (
+    <div className="max-w-[60ch]">
+      <p className="text-text-2">Ask what was said or decided in this video. It needs a transcript to answer from.</p>
+      <Button className="mt-4" onClick={onStart}>
+        Go to transcript
+      </Button>
+    </div>
   );
 }

@@ -115,7 +115,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
             {fileSize(recording.size)}.{" "}
             {state?.phase === "ready"
               ? "The original is still only on this computer."
-              : "Only in this browser until you share. Download it to keep a copy."}
+              : "Only in this browser until you share or download it. Once shared, you can add a transcript and ask AI about it."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
