@@ -114,7 +114,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Not tested yet
 
-- Anything on the live internet
+- Recording a real screen on the live site. Signing up, uploading, watching as a stranger and deleting were tested there with a short test video
+- The one-line window in a real Chrome on a desktop: how small it gets, and its title bar
 - Signing in with GitHub for real
 - A real microphone, camera, window or whole screen
 - The small window in Zen, and on Hyprland, where it may tile instead of floating
