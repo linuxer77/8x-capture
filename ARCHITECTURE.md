@@ -14,7 +14,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
 | Database | PostgreSQL on the same server |
 | Video files | Any S3-compatible storage (**S3** or R2), private bucket |
 | Speech to text | Whisper large v3 turbo on Groq |
-| Summaries and plans | Claude Opus 5.6 |
+| Plans | DeepSeek V4.1 Flash, through OpenDesign |
 
 ```
  Your browser                                      Viewer's browser
@@ -31,7 +31,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
      ▼                      │ signs links, checks, deletes
  ┌──────────────────────────┴──────┐
  │ Rust API + job worker (server)  │──► Groq (audio, only if asked)
- └───────────────┬─────────────────┘──► Claude (text, only if asked)
+ └───────────────┬─────────────────┘──► DeepSeek (text, only if asked)
                  ▼
             PostgreSQL
 ```
@@ -52,7 +52,7 @@ What a user feels as "fast" here is how quickly the video is prepared (their bro
 |---|---|
 | Low memory use, so the smallest server is enough | Slower to change: compile times, more code per endpoint |
 | Upload and access states can be types, so a missed case does not compile | Types are not shared with the website, so we have to generate them |
-| One small program to deploy, for both API and jobs | Claude's official Rust SDK is still in beta |
+| One small program to deploy, for both API and jobs | Fewer official libraries for outside services |
 | You prefer it, and you have to explain and maintain this code | Fewer ready-made parts, for example for sign-in |
 
 **What I would pick with no preference from you:** TypeScript for everything, purely because of the deadline. It means one language, one repo and shared types.
@@ -238,7 +238,7 @@ finished video ─► mono audio (browser) ─► R2 ─► Whisper ─► timed
                                                               │
                      bookmarks + notes ───────────────────────┤
                                                               ▼
-                                        Claude ─► checked against segments ─► saved
+                                        DeepSeek ─► checked against segments ─► saved
 ```
 
 Nothing runs by itself. The owner presses a button, and sees what is sent.
@@ -249,23 +249,23 @@ Nothing runs by itself. The owner presses a button, and sees what is sent.
 
 Alternative: the same model on Cloudflare at about $0.0005 a minute, slightly cheaper and one fewer company. I did not confirm that it returns word times. Speech to text sits behind one interface, so switching is easy.
 
-The browser takes the sound from the shared copy, so nothing that was trimmed off is in it. If it is silent, nothing is sent. The audio file is deleted after transcription. Whisper sometimes invents words in silence, so segments it is unsure about are dropped.
+The browser takes the sound from the shared copy, so nothing that was trimmed off is in it. If it is silent, nothing is sent. The audio file is deleted after transcription. Whisper sometimes invents words in silence, so segments it is unsure about are dropped. Its sentence times can be a second early, so each line is timed by its first and last word instead: within 0.1 seconds in our test.
 
 ### Summaries and plans
 
-**Claude Opus 5.6** (`claude-opus-5-6`), $4 per million tokens in and $20 out, through the official Rust SDK.
+**DeepSeek V4.1 Flash** (`deepseek-v4.1-flash-1214`), through OpenDesign's OpenAI-compatible API. List price: $0.15 per million tokens in and $0.60 out.
 
-- **Structured output:** the reply must match a Rust type, so there is no text parsing.
-- **Citations cannot be invented:** each transcript line and bookmark gets an id. Claude cites ids, and our server turns them into times. A plan with an unknown id is rejected and retried once.
+- **Structured output:** the reply must match a JSON schema made from a Rust type.
+- **Citations cannot be invented:** each transcript line and bookmark gets an id. The model cites ids, and our server turns them into times. A plan with an unknown id is rejected and asked for once more.
 - **Vague points** have their own field, `open_questions`, and the prompt prefers it to guessing.
 - **Planted instructions:** the transcript is passed as marked data. The model has no tools and can only return the plan, which is shown as text.
-- **Refusals:** automatic fallback to another Claude model is switched on, and every unusual stop reason is handled.
+- **Refusals and failures** are shown as such, and don't count towards the monthly limit.
 
 Plan shape: `goal`, `steps[] {title, detail, evidence[]}`, `acceptance_checks[]`, `open_questions[]`.
 
-**Rough cost for a 5-minute video: about $0.08**, assuming 4,000 tokens in and 3,000 out. To be measured. Sonnet 5.6 is half the price per token, and worth comparing on our test set if cost matters.
+**Measured on 30 December 2026** with five short walkthroughs: about 680 tokens in and 450 out, so about $0.0004 a plan at list price. Each took 2 to 10 seconds.
 
-**Data note:** Opus 5.6 requires 30-day data retention at Anthropic. The interface has to say that the text is sent to an AI provider. Groq's retention terms still need checking before launch.
+**Data note:** OpenDesign says it stores no prompts or answers. The interface says where the text goes before it's sent. Groq's retention terms still need checking before launch.
 
 **Later:** bookmark screenshots would help with "this button here". They would come only from the blurred copy.
 
@@ -320,7 +320,7 @@ Storage adds up every month, which is another argument for expiring videos. R2 c
 | Password guessing | Argon2id and rate limits by account and address |
 | Script in titles or comments | Shown as text only; strict content security policy |
 | Fake or huge uploads | Signed size and type, quota before upload, real check afterwards |
-| Leaked keys | R2, Groq and Claude keys only on the backend |
+| Leaked keys | Storage, Groq and OpenDesign keys only on the backend |
 | Private text in logs | Never log titles, transcripts, comments or signed links |
 
 ## 9. Testing

@@ -227,7 +227,7 @@ Then build:
 - [x] Monthly limit
 
 **Done when**
-- [ ] a known script comes back with times within half a second (needs the Groq key)
+- [x] a known script comes back with times within half a second (within 0.1 s)
 - [x] silence gives "No speech found"
 - [x] restarting the API mid-job still finishes the job once
 - [x] words that were trimmed out are not in the transcript
@@ -241,10 +241,10 @@ Then build:
 - [x] Monthly limit, refusals and failures handled
 
 **Done when**
-- [ ] every citation in all five plans opens the right moment (needs the Claude key)
-- [ ] the vague walkthrough produces open questions, not invented steps (needs the Claude key)
-- [ ] planted instructions have no effect (needs the Claude key)
-- [ ] the real cost per plan is measured and written down (needs the Claude key)
+- [x] every citation in all five plans names the right moment, and clicking one goes there
+- [x] the vague walkthrough produces open questions, not invented steps
+- [x] planted instructions have no effect
+- [x] the real cost per plan is measured and written down (about $0.0004)
 
 ### Expiry and password
 
@@ -320,6 +320,6 @@ Covers P2-5.
 | M1 | A GitHub sign-in app (I will give the exact settings) |
 | M3 | Safari or an iPhone for a two-minute check |
 | M5 | Groq API key |
-| M5 | Claude API key with a small spending limit |
+| M5 | OpenDesign API key, for DeepSeek |
 
 Keys go straight into the server's settings or a local `.env` file. **Do not paste them into the chat:** this session is being logged for the repository.

@@ -65,13 +65,13 @@ async fn setup(db: &PgPool) -> (AppState, Router, Outside) {
     let outside = Outside::default();
     let router = Router::new()
         .route("/audio/transcriptions", route_post(hear))
-        .route("/v1/messages", route_post(think))
+        .route("/chat/completions", route_post(think))
         .with_state(outside.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let service = |key: &str| Some(ServiceConfig { key: key.into(), url: url.clone() });
-    let ai = AiConfig { groq: service("speech-key"), claude: service("claude-key") };
+    let ai = AiConfig { groq: service("speech-key"), opendesign: service("plan-key") };
     let state = state_with(db.clone(), &storage_config(), None, ai);
     (state.clone(), routes::router(state), outside)
 }
@@ -102,7 +102,12 @@ fn heard() -> Value {
     let mut made_up = line(9.0, 12.0, " Thank you.");
     made_up["no_speech_prob"] = 0.9.into();
     made_up["avg_logprob"] = (-1.4).into();
-    json!({ "text": "", "segments": [
+    // Segments begin with the silence before them. Words don't.
+    let word = |start: f64, end: f64| json!({ "word": "", "start": start, "end": end });
+    let mut words: Vec<_> = (0..9).map(|at| word(1.0 + f64::from(at) * 0.2, 3.0)).collect();
+    words.extend([word(3.2, 4.0), word(4.0, 5.0), word(5.0, 6.0), word(6.0, 99.0)]);
+    words.extend([word(9.0, 10.0), word(10.0, 12.0)]);
+    json!({ "text": "", "words": words, "segments": [
         line(0.0, 3.2, " The total is wrong\nwhen the cart is empty."),
         line(3.2, 99.0, " It should say zero."),
         made_up,
@@ -111,10 +116,12 @@ fn heard() -> Value {
 
 fn answer(plan: Value) -> Value {
     json!({
-        "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6",
-        "content": [{ "type": "text", "text": plan.to_string() }],
-        "stop_reason": "end_turn", "stop_sequence": null,
-        "usage": { "input_tokens": 100, "output_tokens": 50 },
+        "model": "deepseek-v4.1-flash-1214",
+        "choices": [{
+            "finish_reason": "stop",
+            "message": { "role": "assistant", "content": plan.to_string() },
+        }],
+        "usage": { "prompt_tokens": 100, "completion_tokens": 50 },
     })
 }
 
@@ -172,6 +179,7 @@ async fn sound_becomes_a_transcript_once(db: PgPool) {
     let lines = done.body["lines"].as_array().unwrap();
     assert_eq!(lines.len(), 2, "made-up words are left out");
     assert_eq!(lines[0]["text"], "The total is wrong when the cart is empty.");
+    assert_eq!((&lines[0]["start_ms"], &lines[0]["end_ms"]), (&json!(1000), &json!(3000)));
     // Never past the end of the video.
     assert_eq!(lines[1]["end_ms"], 14_000);
 
@@ -276,9 +284,8 @@ async fn a_plan_names_real_moments(db: PgPool) {
 
     let asked = outside.asked();
     assert_eq!(asked.len(), 2);
-    assert_eq!(asked[0]["model"], "claude-opus-5-6");
-    assert_eq!(asked[0]["fallbacks"], "default");
-    assert_eq!(asked[0]["output_config"]["format"]["type"], "json_schema");
+    assert_eq!(asked[0]["model"], "deepseek-v4.1-flash-1214");
+    assert_eq!(asked[0]["response_format"]["json_schema"]["strict"], true);
     let sent = asked[0]["messages"].to_string();
     for part in ["Login bug", "It should say zero.", "s2", "b1", "Here", "00:05"] {
         assert!(sent.contains(part), "{part} is missing from {sent}");
@@ -316,8 +323,7 @@ async fn a_plan_can_be_refused_or_fail(db: PgPool) {
     change(&app, Method::PUT, &path(&video, "/bookmarks"), &priya, marks).await;
 
     let mut refusal = answer(json!({}));
-    refusal["content"] = json!([]);
-    refusal["stop_reason"] = "refusal".into();
+    refusal["choices"][0]["finish_reason"] = "content_filter".into();
     for (status, body, expected) in [(200, refusal, "refused"), (401, json!({}), "failed")] {
         assert_eq!(start(&app, &priya, &video, "/plan").await.status, 202);
         outside.will_answer(status, body);
@@ -350,11 +356,11 @@ async fn private_notes_stay_private(db: PgPool) {
     assert_eq!(notes(&app, "", &video).await.status, 404);
 }
 
-/// Five walkthroughs that are hard in different ways, for the real Claude:
-/// `ANTHROPIC_API_KEY=… cargo test --test notes real_claude -- --ignored --nocapture`
+/// Five walkthroughs that are hard in different ways, for the real DeepSeek:
+/// `OPENDESIGN_API_KEY=… cargo test --test notes real_deepseek -- --ignored --nocapture`
 #[sqlx::test]
-#[ignore = "asks the real Claude, which costs a few cents"]
-async fn real_claude_writes_careful_plans(db: PgPool) {
+#[ignore = "asks the real DeepSeek, which costs a little"]
+async fn real_deepseek_writes_careful_plans(db: PgPool) {
     let clear = [
         "On the cart page the total shows NaN when the cart is empty.",
         "It should show zero with the shop's currency.",
@@ -375,9 +381,9 @@ async fn real_claude_writes_careful_plans(db: PgPool) {
         "What I need is the search box to keep its text after you press enter.",
     ];
     let nothing = ["Testing, testing.", "Is this on?", "Okay, looks like it's recording."];
-    let key = std::env::var("ANTHROPIC_API_KEY").expect("set ANTHROPIC_API_KEY");
-    let url = "https://api.anthropic.com".to_owned();
-    let ai = AiConfig { groq: None, claude: Some(ServiceConfig { key, url }) };
+    let key = std::env::var("OPENDESIGN_API_KEY").expect("set OPENDESIGN_API_KEY");
+    let url = "https://amr-link.open-design.ai/v1".to_owned();
+    let ai = AiConfig { groq: None, opendesign: Some(ServiceConfig { key, url }) };
     let state = state_with(db.clone(), &storage_config(), None, ai);
     let app = routes::router(state.clone());
     let priya = person(&app, "priya").await;
@@ -404,8 +410,20 @@ async fn real_claude_writes_careful_plans(db: PgPool) {
         assert_eq!(start(&app, &priya, &video, "/plan").await.status, 202);
         jobs::run_next(&state).await.unwrap();
         let body = notes(&app, &priya, &video).await.body;
-        println!("{}\n{:#}\n", said[0], body["plan_body"]);
+        let (model, input, output): (String, i64, i64) = sqlx::query_as(
+            "SELECT model, input_tokens, output_tokens FROM plans ORDER BY video_id DESC LIMIT 1",
+        )
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        println!("{}\n{:#}", said[0], body["plan_body"]);
+        println!("{model}: {input} tokens in, {output} out\n");
         assert_eq!(body["plan"], "ready");
+        let text = body["plan_body"].to_string();
+        assert!(
+            (1..=4).all(|id| !text.contains(&format!("(s{id}"))),
+            "ids mean nothing to a reader"
+        );
         plans.push(body["plan_body"].clone());
     }
     let count = |plan: &Value, what: &str| plan[what].as_array().unwrap().len();

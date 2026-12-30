@@ -9,7 +9,7 @@ import { shareRecording } from "./tools/share";
  * addresses, so nothing real is asked and nothing is spent.
  */
 const PORT = 8090;
-const asked: { sound: Buffer[]; claude: string[] } = { sound: [], claude: [] };
+const asked: { sound: Buffer[]; plan: string[] } = { sound: [], plan: [] };
 let server: Server;
 
 const line = (start: number, end: number, text: string) => ({
@@ -47,11 +47,11 @@ test.beforeAll(async ({}, info) => {
       ];
       response.end(JSON.stringify({ segments }));
     } else {
-      asked.claude.push(body.toString());
-      const usage = { input_tokens: 10, output_tokens: 10 };
-      const content = [{ type: "text", text: JSON.stringify(plan) }];
-      const about = { id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-6" };
-      response.end(JSON.stringify({ ...about, content, stop_reason: "end_turn", stop_sequence: null, usage }));
+      asked.plan.push(body.toString());
+      const usage = { prompt_tokens: 10, completion_tokens: 10 };
+      const message = { role: "assistant", content: JSON.stringify(plan) };
+      const choices = [{ finish_reason: "stop", message }];
+      response.end(JSON.stringify({ model: "deepseek-v4.1-flash-1214", choices, usage }));
     }
   });
   await new Promise<void>((resolve) => server.listen(PORT, "127.0.0.1", resolve));
@@ -106,11 +106,11 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
   const dialog = page.getByRole("dialog");
   for (const text of ["Cart total", "It should say zero.", "NaN here"]) await expect(dialog).toContainText(text);
   await shot("before-sending");
-  expect(asked.claude).toHaveLength(0);
+  expect(asked.plan).toHaveLength(0);
   await dialog.getByRole("button", { name: "Send and create plan" }).click();
   await expect(page.getByRole("heading", { name: "Fix the total of an empty cart" })).toBeVisible({ timeout: 15_000 });
-  expect(asked.claude).toHaveLength(1);
-  expect(asked.claude[0]).toContain("It should say zero.");
+  expect(asked.plan).toHaveLength(1);
+  expect(asked.plan[0]).toContain("It should say zero.");
   await shot("plan");
   await page.getByRole("button", { name: "Go to 00:08" }).click();
   await expect.poll(() => time(page)).toBeCloseTo(8, 1);

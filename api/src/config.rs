@@ -15,7 +15,8 @@ pub struct Config {
 pub struct AiConfig {
     /// Speech to text.
     pub groq: Option<ServiceConfig>,
-    pub claude: Option<ServiceConfig>,
+    /// Handoffs, written by DeepSeek.
+    pub opendesign: Option<ServiceConfig>,
 }
 
 pub struct ServiceConfig {
@@ -115,7 +116,11 @@ impl Config {
         };
         let ai = AiConfig {
             groq: service("GROQ_API_KEY", "GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-            claude: service("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
+            opendesign: service(
+                "OPENDESIGN_API_KEY",
+                "OPENDESIGN_BASE_URL",
+                "https://amr-link.open-design.ai/v1",
+            ),
         };
 
         Ok(Self { port, database_url, storage, auth, ai })

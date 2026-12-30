@@ -256,6 +256,39 @@ pub struct Speech {
 struct Heard {
     #[serde(default)]
     segments: Vec<Segment>,
+    #[serde(default)]
+    words: Vec<Word>,
+}
+
+#[derive(Deserialize)]
+struct Word {
+    start: f64,
+    end: f64,
+}
+
+impl Heard {
+    /// A segment's own times can be a second off, because they include the
+    /// silence before it. Its first and last word are much closer.
+    fn segments(self) -> Vec<Segment> {
+        let Self { mut segments, words } = self;
+        let counts: Vec<_> =
+            segments.iter().map(|segment| segment.text.split_whitespace().count()).collect();
+        // Not so in languages without spaces, which keep the rough times.
+        if counts.iter().sum::<usize>() == words.len() {
+            let mut rest = &words[..];
+            for (segment, count) in segments.iter_mut().zip(counts) {
+                let (own, after) = rest.split_at(count);
+                if let [first, ..] = own {
+                    segment.start = first.start;
+                }
+                if let [.., last] = own {
+                    segment.end = last.end;
+                }
+                rest = after;
+            }
+        }
+        segments
+    }
 }
 
 #[derive(Deserialize)]
@@ -298,6 +331,7 @@ impl Speech {
             .text("model", "whisper-large-v3-turbo")
             .text("response_format", "verbose_json")
             .text("timestamp_granularities[]", "segment")
+            .text("timestamp_granularities[]", "word")
             .text("temperature", "0");
         let reply = self
             .http
@@ -328,7 +362,8 @@ pub async fn work(state: &AppState, job: &Job) -> Result<(), Failure> {
     let heard = speech.listen(sound).await?;
 
     let ms = |seconds: f64| ((seconds * 1000.0) as i32).clamp(0, video.duration_ms);
-    let lines: Vec<_> = heard.segments.iter().filter(|segment| segment.is_speech()).collect();
+    let segments = heard.segments();
+    let lines: Vec<_> = segments.iter().filter(|segment| segment.is_speech()).collect();
     let mut change = state.db.begin().await?;
     if !job.finish(&mut change).await? {
         return Ok(());

@@ -48,14 +48,14 @@ export function Plan(props: PlanProps) {
   const ask = (label: string) => <Ask {...props} label={label} onSend={() => void start()} />;
   if (status === "ready" && plan) return <Ready {...props} plan={plan} again={ask("Create again")} />;
   if (status === "working") {
-    return <p role="status">Claude is writing the plan. You can leave this page.</p>;
+    return <p role="status">DeepSeek is writing the plan. You can leave this page.</p>;
   }
   const enough = notes.lines.length > 0 || bookmarks.some(({ note }) => note);
   return (
     <div className="max-w-[60ch]">
       <p className="text-text-2">
         {status === "refused"
-          ? "Claude declined to write a plan for this video. This didn’t count towards your monthly limit."
+          ? "DeepSeek declined to write a plan for this video. This didn’t count towards your monthly limit."
           : status === "failed"
             ? "The plan couldn’t be made. The video is fine, and this didn’t count towards your monthly limit."
             : "Turn this walkthrough into steps another developer or a coding agent can follow. Every step links to the moment it comes from, and anything unclear becomes a question."}
@@ -94,10 +94,10 @@ function Ask({ title, notes, bookmarks, label, onSend }: PlanProps & { label: st
       <DialogTrigger render={<Button />}>{label}</DialogTrigger>
       <DialogBackdrop className="fixed inset-0 z-20 bg-black/70 transition-opacity duration-(--dur-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <DialogContent className="popup fixed top-1/2 left-1/2 z-30 flex max-h-[min(640px,calc(100dvh-32px))] w-[min(560px,calc(100vw-32px))] -translate-1/2 flex-col rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
-        <DialogTitle className="text-title-3">Send this to Claude?</DialogTitle>
+        <DialogTitle className="text-title-3">Send this to DeepSeek?</DialogTitle>
         <DialogDescription className="mt-2 text-text-2">
-          Claude is an AI made by Anthropic, which keeps what it’s sent for up to 30 days. Only the text below is
-          sent, never the video. Everyone who can watch the video will see the plan.
+          DeepSeek is an AI. We reach it through OpenDesign, which says it doesn’t store what it’s sent. Only the
+          text below is sent, never the video. Everyone who can watch the video will see the plan.
         </DialogDescription>
         <div
           tabIndex={0}

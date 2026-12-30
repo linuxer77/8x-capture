@@ -357,7 +357,7 @@ export interface paths {
         get?: never;
         /** Save a plan the owner has edited. */
         put: operations["save_plan"];
-        /** Ask for a plan. The transcript and bookmarks are sent to Anthropic. */
+        /** Ask for a plan. The transcript and bookmarks are sent to DeepSeek, through OpenDesign. */
         post: operations["start_plan"];
         /** Remove a video's plan. */
         delete: operations["remove_plan"];

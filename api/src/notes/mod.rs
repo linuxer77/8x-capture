@@ -29,14 +29,14 @@ use transcript::{Line, TranscriptStatus};
 /// The outside services. Without a key, its feature isn't offered.
 pub struct Ai {
     speech: Option<transcript::Speech>,
-    claude: Option<anthropic::Client>,
+    planner: Option<plan::Planner>,
 }
 
 impl Ai {
     pub fn new(config: AiConfig) -> Result<Self, String> {
         Ok(Self {
             speech: config.groq.map(transcript::Speech::new).transpose()?,
-            claude: config.claude.map(plan::client).transpose()?,
+            planner: config.opendesign.map(plan::Planner::new).transpose()?,
         })
     }
 }
@@ -97,7 +97,7 @@ pub async fn read_notes(
         plan_body,
         offers: own.then(|| Offers {
             transcript: state.ai.speech.is_some(),
-            plan: state.ai.claude.is_some(),
+            plan: state.ai.planner.is_some(),
         }),
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(notes)).into_response())
