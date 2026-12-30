@@ -93,3 +93,22 @@ test("the glass returns after the graphics restart", async ({ page }) => {
   await expect(glass).toHaveCount(0);
   await expect(glass).toHaveCount(1);
 });
+
+test("a slow computer keeps the glass after scrolling down and back", async ({ page }) => {
+  // Every frame seems to take three times as long.
+  await page.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (step) => real((time) => step(time * 3));
+  });
+  await page.goto("/");
+  const glass = page.locator("canvas[data-live]");
+  test.skip(!(await glass.waitFor({ timeout: 8000 }).then(() => true, () => false)), "No graphics chip here.");
+  const width = () => glass.evaluate((canvas: HTMLCanvasElement) => canvas.width);
+  await expect.poll(width).toBeGreaterThan(300);
+  for (const top of [300, 700, 0]) {
+    await page.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), top);
+    await page.waitForTimeout(3500);
+  }
+  await expect(glass).toBeVisible();
+  await expect(page.locator('img[src="/demo/glass.webp"]')).toHaveCount(0);
+});

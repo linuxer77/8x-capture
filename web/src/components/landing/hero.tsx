@@ -67,7 +67,10 @@ export function Hero() {
     // Nothing starts by itself for people who asked for less motion.
     now.current.paused = calm;
     let stone: Glass | undefined;
-    let [frame, last, amount, pointer, turn, quality, slow, still, textured] = [0, 0, 0, 0, 0, 1, 0, 0, 0];
+    let [frame, last, amount, pointer, turn, slow, still, textured] = [0, 0, 0, 0, 0, 0, 0, 0];
+    // Slower computers get a smaller picture instead of a jerky one. Scrolling costs more, so it has its own size.
+    const quality = { closed: 1, open: 1 };
+    let [tooSlow, crawling] = [false, 0];
     let [seen, gone, wanted] = [true, false, false];
 
     const make = () =>
@@ -137,7 +140,8 @@ export function Hero() {
     function compose(made: Glass, time: number) {
       const box = stageNow.getBoundingClientRect();
       const player = screenNow.getBoundingClientRect();
-      const scale = Math.min(devicePixelRatio || 1, 1.5, 1500 / box.width) * quality;
+      const most = Math.sqrt(1_100_000 / (box.width * box.height));
+      const scale = Math.min(devicePixelRatio || 1, 1.5, most) * (amount > 0 ? quality.open : quality.closed);
       const [width, height] = [Math.round(box.width * scale), Math.round(box.height * scale)];
       if (Math.abs(width - made.width) > 2 || Math.abs(height - made.height) > 2) made.resize(width, height);
 
@@ -188,7 +192,8 @@ export function Hero() {
         screenNow.style.setProperty("--shut", `${50 - ease(amount * 1.5) * 50}%`);
         if (amount > 0) paint();
       }
-      if (stone && seen) {
+      canvas.style.opacity = tooSlow && stone ? String(1 - ease(amount * 4)) : "";
+      if (stone && seen && !(tooSlow && amount > 0.25)) {
         if (amount > 0 && time - textured > 160) {
           stone.setPicture(viewNow);
           textured = time;
@@ -196,19 +201,24 @@ export function Hero() {
         compose(stone, time);
         if (!calm || moving) {
           stone.add(moving ? 0.35 : 0.84);
-          if (moving) stone.add(1);
           stone.present();
         } else if (still < 60) {
           stone.add(still++ ? 1 : 0);
           stone.present();
         }
-        // Slower computers get a smaller picture instead of a jerky one.
+        // One long pause is nothing. Many in a row are a computer that can’t do this.
+        crawling = passed > 0.09 ? crawling + 1 : Math.max(0, crawling - 1);
         slow = passed > 0.026 ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > (passed > 0.09 ? 8 : 40)) {
-          if (quality > 0.45) quality *= 0.8;
-          else {
-            stone = undefined;
-            setLight("still");
+          const which = amount > 0 ? "open" : "closed";
+          if (quality[which] > 0.45) quality[which] *= 0.8;
+          else if (crawling > 12) {
+            // Not even the smallest is smooth. While scrolling, the glass fades away. Closed, a still takes its place.
+            if (amount > 0) tooSlow = true;
+            else {
+              stone = undefined;
+              setLight("still");
+            }
           }
           slow = 0;
         }
