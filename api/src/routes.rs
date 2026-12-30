@@ -5,7 +5,7 @@ use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, auth, error::ApiError, status};
+use crate::{AppState, auth, error::ApiError, status, videos};
 
 #[derive(OpenApi)]
 #[openapi(info(title = "8x Capture API"))]
@@ -15,6 +15,7 @@ fn documented() -> OpenApiRouter<AppState> {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(status::get_status))
         .merge(auth::router())
+        .merge(videos::router())
 }
 
 /// The website's TypeScript types are generated from this.

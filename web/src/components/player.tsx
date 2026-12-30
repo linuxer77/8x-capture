@@ -1,25 +1,59 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { Pause, Play } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Choice } from "@/components/choice";
 import { clock } from "@/lib/format";
 
 type PlayerProps = {
-  screen: string;
+  src: string;
+  /** Gets a new address when the old one has expired. */
+  refresh?: () => Promise<string | undefined>;
+  poster?: string;
   camera?: string;
   /** How long after the screen the camera started. */
   cameraDelayMs?: number;
   durationMs: number;
+  /** Width divided by height, so that the page doesn't jump when the video loads. */
+  ratio?: number;
+  startAt?: number;
+  /** Shown if the video can't be played. */
+  failure: string;
 };
 
-export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: PlayerProps) {
+const SPEEDS = ["0.75", "1", "1.25", "1.5", "2"].map((value) => ({ value, label: `${value}×` }));
+
+export function Player({
+  src: firstSrc,
+  refresh,
+  poster,
+  camera,
+  cameraDelayMs = 0,
+  durationMs,
+  ratio,
+  startAt = 0,
+  failure,
+}: PlayerProps) {
+  const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const face = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [failed, setFailed] = useState(false);
   const duration = durationMs / 1000;
+  const start = startAt < duration ? startAt : 0;
+  const [src, setSrc] = useState(firstSrc);
+  /** Where to carry on once a new address has loaded. */
+  const resume = useRef({ at: start, play: false });
+  const refreshedAt = useRef(-Infinity);
+  const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [time, setTime] = useState(start);
+  const [speed, setSpeed] = useState("1");
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const silent = muted || volume === 0;
 
   // The camera is its own video, so it's kept in step with the screen.
   function matchCamera(force = false) {
@@ -28,6 +62,7 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
     if (!main || !small) return;
     const target = Math.max(0, main.currentTime - cameraDelayMs / 1000);
     if (force || Math.abs(small.currentTime - target) > 0.15) small.currentTime = target;
+    if (small.playbackRate !== main.playbackRate) small.playbackRate = main.playbackRate;
     if (main.paused === small.paused) return;
     if (main.paused) small.pause();
     else small.play().catch(() => {});
@@ -35,55 +70,138 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
 
   useEffect(() => {
     if (!playing) return;
-    let frame = 0;
+    let next = 0;
     const follow = () => {
       if (video.current) setTime(video.current.currentTime);
-      frame = requestAnimationFrame(follow);
+      next = requestAnimationFrame(follow);
     };
     follow();
-    return () => cancelAnimationFrame(frame);
+    return () => cancelAnimationFrame(next);
   }, [playing]);
+
+  useEffect(() => {
+    const change = () => setFull(document.fullscreenElement === frame.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
 
   function toggle() {
     const main = video.current;
     if (!main) return;
-    if (main.paused) main.play().catch(() => setFailed(true));
-    else main.pause();
+    if (!main.paused) return main.pause();
+    // Anything really wrong with the file arrives through `onError`.
+    main.play().catch(() => {});
   }
 
   function seek(to: number) {
-    if (!video.current) return;
+    const main = video.current;
+    if (!main) return;
     const next = Math.min(Math.max(to, 0), duration);
-    video.current.currentTime = next;
+    resume.current.at = next;
+    main.currentTime = next;
     setTime(next);
   }
 
-  function onKeyDown(event: KeyboardEvent) {
-    const onButton = (event.target as HTMLElement).closest("button");
-    if (event.key === " " && !onButton) toggle();
+  function changeVolume(next: number) {
+    setVolume(next);
+    setMuted(false);
+    if (video.current) Object.assign(video.current, { volume: next, muted: false });
+  }
+
+  function toggleSound() {
+    if (volume === 0) return changeVolume(1);
+    setMuted(!muted);
+    if (video.current) video.current.muted = !muted;
+  }
+
+  function toggleFull() {
+    if (document.fullscreenElement) return void document.exitFullscreen();
+    if (frame.current?.requestFullscreen) return void frame.current.requestFullscreen().catch(() => {});
+    // iPhones only allow this on the video itself.
+    const phone = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+    phone?.webkitEnterFullscreen?.();
+  }
+
+  async function recover() {
+    // A second failure right after a new address isn't about the address.
+    if (!refresh || performance.now() - refreshedAt.current < 5000) return setFailed(true);
+    refreshedAt.current = performance.now();
+    resume.current = { at: time, play: playing };
+    const next = await refresh().catch(() => undefined);
+    if (next) setSrc(next);
+    else setFailed(true);
+  }
+
+  function begin() {
+    const main = video.current;
+    if (!main) return;
+    const { at, play } = resume.current;
+    Object.assign(main, { playbackRate: Number(speed), volume, muted });
+    if (at) main.currentTime = at;
+    if (play) main.play().catch(() => {});
+  }
+
+  // The page arrives with the video in it, which can load, or fail, before
+  // there's anything here to hear about it.
+  const catchUp = useEffectEvent(() => {
+    if (video.current?.error) void recover();
+    else if (video.current?.readyState) begin();
+  });
+  useEffect(() => catchUp(), []);
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=combobox]")) return;
+    const key = event.key.toLowerCase();
+    if (key === " " && target.closest("button, a")) return;
+    // The sliders have their own arrow keys.
+    if (key.startsWith("arrow") && target.closest("[role=slider]")) return;
+    const now = video.current?.currentTime ?? 0;
+    if (key === " " || key === "k") toggle();
+    else if (key === "arrowleft") seek(now - 5);
+    else if (key === "arrowright") seek(now + 5);
+    else if (key === "arrowup") changeVolume(Math.min(1, volume + 0.1));
+    else if (key === "arrowdown") changeVolume(Math.max(0, volume - 0.1));
+    else if (key === "f") toggleFull();
+    else if (key === "m") toggleSound();
     else return;
     event.preventDefault();
-  }
+  });
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   if (failed) {
     return (
       <p role="alert" className="rounded-video bg-surface p-8 text-danger ring-1 ring-line">
-        This video can’t be played here. The recording is still on this computer. Reload the page to
-        try again.
+        {failure}
       </p>
     );
   }
 
   return (
-    <section aria-label="Video" onKeyDown={onKeyDown}>
-      <div className="relative overflow-hidden rounded-video bg-black ring-1 ring-line">
+    <section
+      ref={frame}
+      aria-label="Video"
+      className={full ? "flex h-full flex-col justify-center bg-black" : undefined}
+    >
+      <div
+        className={`relative overflow-hidden bg-black ${full ? "min-h-0 flex-1" : "rounded-video ring-1 ring-line"}`}
+      >
         <video
           ref={video}
-          src={screen}
+          src={src}
+          poster={poster}
           playsInline
           preload="auto"
           onClick={toggle}
+          onLoadedMetadata={begin}
           onPlay={() => {
+            setStarted(true);
             setPlaying(true);
             matchCamera();
           }}
@@ -91,11 +209,17 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
             setPlaying(false);
             matchCamera();
           }}
-          onSeeked={() => matchCamera(true)}
+          onWaiting={() => setWaiting(true)}
+          onPlaying={() => setWaiting(false)}
+          onSeeked={() => {
+            setWaiting(false);
+            matchCamera(true);
+          }}
           onTimeUpdate={() => matchCamera()}
           onEnded={() => setTime(duration)}
-          onError={() => setFailed(true)}
-          className="mx-auto max-h-[70dvh] w-full"
+          onError={() => void recover()}
+          style={ratio && !full ? { aspectRatio: ratio } : undefined}
+          className={full ? "size-full object-contain" : `mx-auto w-full ${ratio ? "" : "max-h-[70dvh]"}`}
         />
         {camera && (
           <video
@@ -108,21 +232,28 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
             className="pointer-events-none absolute bottom-[4%] left-[2.5%] aspect-square w-[16%] rounded-full object-cover shadow-[0_8px_32px_rgb(0_0_0/0.4)]"
           />
         )}
+        {!started && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-black/60 ring-1 ring-white/20 backdrop-blur-md"
+          >
+            <Play size={24} strokeWidth={1.5} className="translate-x-0.5 fill-text" />
+          </span>
+        )}
+        {waiting && (
+          <span
+            role="status"
+            className="appear-late pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded-control bg-black/70 px-3 py-2 text-small"
+          >
+            Loading…
+          </span>
+        )}
       </div>
-      <div className="mt-2 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={playing ? "Pause" : "Play"}
-          className="press grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised"
-        >
-          {playing ? (
-            <Pause aria-hidden size={20} strokeWidth={1.5} />
-          ) : (
-            <Play aria-hidden size={20} strokeWidth={1.5} />
-          )}
-        </button>
-        <span className="font-mono text-small whitespace-nowrap tabular-nums">
+      <div className={`flex flex-wrap items-center gap-1 sm:flex-nowrap sm:gap-2 ${full ? "px-4 py-2" : "mt-2"}`}>
+        <IconButton label={playing ? "Pause" : "Play"} onClick={toggle}>
+          {playing ? <Pause aria-hidden size={20} strokeWidth={1.5} /> : <Play aria-hidden size={20} strokeWidth={1.5} />}
+        </IconButton>
+        <span className="mr-auto font-mono sm:mr-2 text-small whitespace-nowrap tabular-nums">
           {clock(time * 1000)} <span className="text-text-2">/ {clock(durationMs)}</span>
         </span>
         <Slider
@@ -133,7 +264,8 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
           step={0.1}
           largeStep={5}
           format={(value: number) => `${clock(value * 1000)} of ${clock(durationMs)}`}
-          className="min-w-0 flex-1"
+          // On phones it gets a row of its own, so it's long enough to aim at.
+          className="order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0"
         >
           <SliderControl className="group flex h-11 cursor-pointer items-center">
             <SliderTrack className="relative h-1 w-full rounded-full bg-line-strong transition-[height] duration-(--dur-fast) group-hover:h-2">
@@ -145,7 +277,61 @@ export function Player({ screen, camera, cameraDelayMs = 0, durationMs }: Player
             </SliderTrack>
           </SliderControl>
         </Slider>
+        <IconButton label={silent ? "Turn sound on" : "Turn sound off"} onClick={toggleSound}>
+          {silent ? <VolumeX aria-hidden size={20} strokeWidth={1.5} /> : <Volume2 aria-hidden size={20} strokeWidth={1.5} />}
+        </IconButton>
+        {/* Phones have buttons for this, and iPhones ignore it. */}
+        <Slider
+          value={silent ? 0 : volume}
+          onValueChange={(value) => changeVolume(value as number)}
+          min={0}
+          max={1}
+          step={0.05}
+          format={(value: number) => `${Math.round(value * 100)}%`}
+          className="hidden w-16 pointer-fine:sm:block"
+        >
+          <SliderControl className="flex h-11 cursor-pointer items-center">
+            <SliderTrack className="relative h-1 w-full rounded-full bg-line-strong">
+              <SliderIndicator className="h-full rounded-full bg-text-2" />
+              <SliderThumb
+                aria-label="Volume"
+                className="size-3 rounded-full bg-text has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-text"
+              />
+            </SliderTrack>
+          </SliderControl>
+        </Slider>
+        {/* Menus open outside the frame, where full screen would hide them. */}
+        {!full && (
+          <Choice
+            quiet
+            label="Speed"
+            value={speed}
+            items={SPEEDS}
+            onChange={(next) => {
+              setSpeed(next);
+              if (video.current) video.current.playbackRate = Number(next);
+              matchCamera();
+            }}
+          />
+        )}
+        <IconButton label={full ? "Leave full screen" : "Full screen"} onClick={toggleFull}>
+          {full ? <Minimize aria-hidden size={20} strokeWidth={1.5} /> : <Maximize aria-hidden size={20} strokeWidth={1.5} />}
+        </IconButton>
       </div>
     </section>
+  );
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="press grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised"
+    >
+      {children}
+    </button>
   );
 }

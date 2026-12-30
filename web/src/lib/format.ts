@@ -12,6 +12,13 @@ export function fileSize(bytes: number) {
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+const full = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** A name that's still true tomorrow, unlike "today at 14:20". */
+export function defaultTitle(at: number) {
+  return `Recording, ${full.format(at)}`;
+}
+
 /** "today at 14:20", or "28 Dec 2026 at 14:20". */
 export function when(at: number) {
   const date = new Date(at);

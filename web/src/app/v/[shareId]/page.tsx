@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { Suspense } from "react";
+import { LoadingMark } from "@/components/loading-mark";
+import { SiteHeader } from "@/components/site-header";
+import { getShared } from "@/lib/server-api";
+import { SharedView } from "./shared-view";
+
+const HIDDEN: Metadata = { robots: { index: false, follow: false } };
+
+export async function generateMetadata({ params }: PageProps<"/v/[shareId]">): Promise<Metadata> {
+  const { shareId } = await params;
+  const video = await getShared(shareId).catch(() => null);
+  if (!video) return { ...HIDDEN, title: "Video" };
+  const sent = await headers();
+  const host = sent.get("x-forwarded-host") ?? sent.get("host");
+  const scheme = sent.get("x-forwarded-proto") ?? "http";
+  return {
+    ...HIDDEN,
+    metadataBase: new URL(`${scheme}://${host}`),
+    title: video.title,
+    description: `A video by ${video.owner_name}`,
+    openGraph: {
+      type: "video.other",
+      title: video.title,
+      description: `A video by ${video.owner_name}`,
+      siteName: "8x Capture",
+      images: video.has_poster ? [`/api/v1/share/${shareId}/poster`] : undefined,
+    },
+    twitter: { card: "summary_large_image" },
+  };
+}
+
+export default function SharePage(props: PageProps<"/v/[shareId]">) {
+  return (
+    <>
+      <SiteHeader />
+      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 pb-16 sm:px-6 sm:pt-2">
+        <Suspense fallback={<LoadingMark />}>
+          <Content {...props} />
+        </Suspense>
+      </main>
+    </>
+  );
+}
+
+async function Content({ params, searchParams }: PageProps<"/v/[shareId]">) {
+  const [{ shareId }, { t }] = await Promise.all([params, searchParams]);
+  const video = await getShared(shareId);
+  if (!video) {
+    return (
+      <div className="mx-auto mt-[20dvh] max-w-[440px]">
+        <h1 className="text-title-2">This video isn’t available</h1>
+        <p className="mt-3 text-text-2">
+          The link may be wrong, or the owner may have removed it or made it private.
+        </p>
+      </div>
+    );
+  }
+  const seconds = typeof t === "string" ? Number.parseFloat(t) : 0;
+  return <SharedView key={shareId} shareId={shareId} video={video} startAt={seconds > 0 ? seconds : 0} />;
+}

@@ -24,7 +24,7 @@ use crate::{
     error::{ApiError, ApiJson, ErrorBody},
 };
 use rate_limit::Limit;
-pub use session::CurrentUser;
+pub use session::{CurrentUser, Viewer};
 
 const LOGIN_BY_ACCOUNT: Limit = Limit { name: "login-account", max: 10, minutes: 15 };
 const LOGIN_BY_ADDRESS: Limit = Limit { name: "login-address", max: 50, minutes: 15 };

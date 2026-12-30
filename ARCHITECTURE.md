@@ -115,7 +115,14 @@ Mediabunny 1.66.8 (MPL-2.0) runs in a worker and has two paths:
 | **Fast** | no edits, no camera | copied as is | 0.6 s |
 | **Full** | trim, mask or camera | every frame redrawn and re-encoded | 11.4 s |
 
-This laptop has no hardware video encoding, so the full path runs at roughly half the video's length. The clip was a simple test pattern. Real screens may take longer.
+Measured in the finished app, on this laptop, which has no hardware video encoding:
+
+| Recording | Prepared in | Most memory in the tab |
+|---|---|---|
+| 30 minutes, no camera, 570 MB | 49 s | 470 MB |
+| 1 minute, 1080p with a camera, every pixel moving | 37 s | 1.1 GB, the same at 2 minutes |
+
+So a long recording with a camera takes a large part of its own length to prepare. Real screens are mostly still, and unchanged frames are skipped, so they should be faster.
 
 **Audio must become AAC.** Safari does not reliably play Opus audio in MP4. Chrome on this machine cannot encode AAC by itself, so we use `@mediabunny/aac-encoder` as a fallback. It worked in my test. It adds a large download, so it loads only at export.
 
@@ -155,11 +162,9 @@ One Rust program. The API and the job worker run together and can be split later
 api/src/
   main.rs        startup, settings, routes
   auth/          sessions, GitHub, passwords
-  videos/        library, visibility, expiry
-  uploads/       multipart state and signing
+  videos/        library, uploads, share page, clean-up
   access.rs      the only place that decides who can watch
   comments/  bookmarks/  transcripts/  plans/
-  jobs/          queue and handlers
   storage.rs     R2
 ```
 
@@ -168,31 +173,30 @@ api/src/
 | Table | Holds |
 |---|---|
 | `users`, `sessions`, `oauth_accounts` | accounts; only a hash of each session token |
-| `videos` | owner, share id, title, status, visibility, password hash, expiry, current version |
-| `video_versions` | file location, size, length, dimensions, checksum |
-| `uploads` | R2 upload id, part size, status |
+| `videos` | owner, share id, title, status, visibility, file size, length, dimensions, R2 upload id |
+| `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
 | `comments`, `reactions` | time, text, author or guest name |
 | `transcript_segments` | start, end, text, search index |
 | `plans` | structured result, transcript version, model |
 | `views`, `usage` | daily view records, monthly limits |
-| `jobs` | type, status, attempts, run time |
 
-Video status: `draft → uploading → checking → ready`, plus `failed`, `expired` and `deleted`. Changes happen only through one function that allows those steps.
+Built so far: accounts, `videos` and `file_deletions`. The other tables arrive with their features.
 
-Editing a published video creates a **new version** in a new file, switches to it, then deletes the old file.
+Video status: `uploading → ready`, or `failed` if the upload is never finished. Deleting a video removes its row and queues its files in the same transaction, so a file is never forgotten.
 
 ### Main endpoints
 
 ```
 POST   /v1/auth/signup | login | logout        GET  /v1/auth/github
-GET    /v1/me
+GET    /v1/auth/me
 POST   /v1/videos                              GET  /v1/videos?cursor=
 PATCH  /v1/videos/:id                          DELETE /v1/videos/:id
-POST   /v1/videos/:id/uploads                  GET  /v1/uploads/:id
-POST   /v1/uploads/:id/parts                   POST /v1/uploads/:id/complete
-GET    /v1/share/:shareId                      POST /v1/share/:shareId/unlock
-POST   /v1/share/:shareId/playback             (returns a short-lived video link)
+GET    /v1/videos/:id/upload                   (what has already arrived)
+POST   /v1/videos/:id/upload/links             POST /v1/videos/:id/upload/complete
+GET    /v1/videos/:id/download
+GET    /v1/share/:shareId                      (includes a short-lived video link)
+GET    /v1/share/:shareId/poster               POST /v1/share/:shareId/unlock
 GET/POST /v1/share/:shareId/comments | reactions | views
 POST   /v1/videos/:id/transcript | summary | plan
 GET    /healthz | /readyz

@@ -28,6 +28,8 @@ pub enum ApiError {
     BadRequest(#[from] JsonRejection),
     #[error("database error")]
     Database(#[from] sqlx::Error),
+    #[error(transparent)]
+    Storage(#[from] crate::storage::StorageError),
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -83,6 +85,10 @@ impl IntoResponse for ApiError {
             }
             Self::Database(error) => {
                 tracing::error!(%error, "database error");
+                internal()
+            }
+            Self::Storage(error) => {
+                tracing::error!(%error, "storage error");
                 internal()
             }
             Self::Internal(error) => {

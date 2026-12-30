@@ -1,0 +1,227 @@
+"use client";
+
+import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "@ui-sdk/react/progress";
+import { ExternalLink } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/button";
+import { CopyLink } from "@/components/copy-link";
+import { DeleteRecording } from "@/components/delete-recording";
+import { LinkButton } from "@/components/link-button";
+import { OwnVisibility } from "@/components/own-visibility";
+import { VisibilityChoice } from "@/components/visibility-choice";
+import { api, type OwnVideo, type Visibility } from "@/lib/api";
+import { defaultTitle, fileSize } from "@/lib/format";
+import { withNext } from "@/lib/next-path";
+import { type LocalRecording, updateRecording } from "@/lib/recorder/store";
+import { cancelSharing, share, type Sharing, useSharing } from "@/lib/share/session";
+
+type ShareRecordingProps = { recording: LocalRecording; onDeleted: () => void };
+
+/** The title, who can watch, and everything that happens after Share is pressed. */
+export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
+  const { id } = recording;
+  const [title, setTitle] = useState(recording.title ?? defaultTitle(recording.startedAt));
+  const [visibility, setVisibility] = useState<Visibility>("link");
+  const [earlier, setEarlier] = useState<Sharing | "signed-out" | undefined>();
+  const sharing = useSharing(id);
+  const pathname = usePathname();
+  const { shared, exported } = recording;
+
+  // Picks up a video that was shared, or half uploaded, before this page opened.
+  useEffect(() => {
+    if (!shared) return;
+    let current = true;
+    void (async () => {
+      const { data, response } = await api
+        .GET("/v1/videos/{id}/upload", { params: { path: { id: shared.id } } })
+        .catch(() => ({ data: undefined, response: undefined }));
+      if (!current) return;
+      if (response?.status === 401) return setEarlier("signed-out");
+      if (response?.status === 404) return void updateRecording(id, { shared: undefined });
+      if (!data) return;
+      const { video, done, part_count } = data;
+      if (video.status === "ready") setEarlier({ phase: "ready", video });
+      else if (video.status === "uploading") {
+        const share = done.length / part_count;
+        setTitle(video.title);
+        setEarlier({
+          phase: "stopped",
+          reason: "retry",
+          message: "Your recording is safe on this computer. What’s already uploaded won’t be sent again.",
+          share,
+          video,
+        });
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [id, shared]);
+
+  const state = sharing ?? (earlier === "signed-out" ? undefined : earlier);
+  const running = state?.phase === "preparing" || state?.phase === "uploading";
+  const video = state && "video" in state ? state.video : undefined;
+  const start = () => {
+    setEarlier(undefined);
+    void share(id, { title: title.trim() || defaultTitle(recording.startedAt), visibility });
+  };
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1 basis-72">
+          <h1 className="sr-only">{title}</h1>
+          <input
+            aria-label="Title"
+            value={video?.title ?? title}
+            readOnly={!!state}
+            maxLength={200}
+            onChange={(event) => setTitle(event.target.value)}
+            onBlur={() => void updateRecording(id, { title: title.trim() || undefined })}
+            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+            className="-ml-2 h-9 w-full truncate rounded-small bg-transparent px-2 text-title-3 outline-none not-read-only:hover:bg-surface not-read-only:focus:bg-surface not-read-only:focus:ring-2 not-read-only:focus:ring-text"
+          />
+          <p className="mt-0.5 text-small font-normal text-text-2">
+            {fileSize(recording.size)}.{" "}
+            {state?.phase === "ready"
+              ? "The original is still only on this computer."
+              : "Only on this computer until you share."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {!running && (
+            <DeleteRecording
+              recording={
+                state?.phase === "ready"
+                  ? { ...recording, shared: { id: state.video.id, shareId: state.video.share_id, ready: true } }
+                  : recording
+              }
+              onDeleted={onDeleted}
+            />
+          )}
+          {!state && (
+            <>
+              <VisibilityChoice value={visibility} onChange={setVisibility} />
+              <Button variant="primary" onClick={start}>
+                {exported ? "Continue sharing" : "Share"}
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+      {earlier === "signed-out" && !sharing && (
+        <Strip>
+          <p className="text-text-2">You’ve shared this recording. Sign in to see it.</p>
+          <LinkButton href={withNext("/sign-in", pathname)}>Sign in</LinkButton>
+        </Strip>
+      )}
+      {state && <Status state={state} id={id} pathname={pathname} onStart={start} onVideo={(video) => setEarlier({ phase: "ready", video })} />}
+    </>
+  );
+}
+
+type StatusProps = {
+  state: Sharing;
+  id: string;
+  pathname: string;
+  onStart: () => void;
+  onVideo: (video: OwnVideo) => void;
+};
+
+function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
+  const [changed, setChanged] = useState<OwnVideo>();
+
+  if (state.phase === "preparing" || state.phase === "uploading") {
+    const uploading = state.phase === "uploading";
+    return (
+      <Strip>
+        <Progress value={Math.floor(state.share * 100)} className="min-w-0 flex-1 basis-60">
+          <div className="flex justify-between gap-4">
+            <ProgressLabel>
+              {!uploading
+                ? "Preparing your video. Keep this tab open."
+                : state.offline
+                  ? "You’re offline. The upload carries on when you’re back."
+                  : "Uploading. Keep this tab open."}
+            </ProgressLabel>
+            <ProgressValue className="font-mono text-small tabular-nums" />
+          </div>
+          <ProgressTrack className="mt-3 h-1 overflow-hidden rounded-full bg-line-strong">
+            <ProgressIndicator className="h-full rounded-full bg-(image:--spectrum) transition-[width] duration-(--dur-base)" />
+          </ProgressTrack>
+        </Progress>
+        {uploading && <CopyLink shareId={state.video.share_id} />}
+        <Button onClick={() => void cancelSharing(id).catch(() => {})}>Cancel</Button>
+      </Strip>
+    );
+  }
+
+  if (state.phase === "stopped") {
+    const signedOut = state.reason === "signed-out";
+    const heading = signedOut
+      ? "Sign in to share"
+      : state.share !== undefined
+        ? `Upload stopped at ${Math.floor(state.share * 100)}%`
+        : state.reason === "limit"
+          ? "This video can’t be shared yet"
+          : "Sharing stopped";
+    return (
+      <Strip alert>
+        <div className="min-w-0 flex-1 basis-60">
+          <p className="font-medium">{heading}</p>
+          <p className="mt-0.5 text-text-2">
+            {signedOut ? "You need an account to share. Your recording stays on this computer." : state.message}
+          </p>
+        </div>
+        {signedOut ? (
+          <>
+            <LinkButton href={withNext("/sign-up", pathname)}>Create account</LinkButton>
+            <LinkButton href={withNext("/sign-in", pathname)} variant="primary">
+              Sign in
+            </LinkButton>
+          </>
+        ) : (
+          <>
+            {state.reason === "limit" && <LinkButton href="/library">See your videos</LinkButton>}
+            <Button variant="primary" onClick={onStart}>
+              {state.share !== undefined ? "Continue upload" : "Try again"}
+            </Button>
+          </>
+        )}
+      </Strip>
+    );
+  }
+
+  const video = changed ?? state.video;
+  return (
+    <Strip>
+      <p className="min-w-0 flex-1 basis-40 font-medium" role="status">
+        Your video is ready
+      </p>
+      <OwnVisibility
+        video={video}
+        onChanged={(next) => {
+          setChanged(next);
+          onVideo(next);
+        }}
+      />
+      <LinkButton href={`/v/${video.share_id}`}>
+        <ExternalLink aria-hidden size={16} strokeWidth={1.5} />
+        Open
+      </LinkButton>
+      <CopyLink shareId={video.share_id} variant="primary" />
+    </Strip>
+  );
+}
+
+function Strip({ alert, children }: { alert?: boolean; children: ReactNode }) {
+  return (
+    <div
+      role={alert ? "alert" : undefined}
+      className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-panel bg-surface p-4 ring-1 ring-line-strong"
+    >
+      {children}
+    </div>
+  );
+}

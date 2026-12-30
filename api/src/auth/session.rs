@@ -29,6 +29,21 @@ impl FromRequestParts<AppState> for CurrentUser {
     }
 }
 
+/// The signed-in person, or nobody. For pages that work without an account.
+pub struct Viewer(pub Option<Uuid>);
+
+impl FromRequestParts<AppState> for Viewer {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        match CurrentUser::from_request_parts(parts, state).await {
+            Ok(CurrentUser(user)) => Ok(Self(Some(user))),
+            Err(ApiError::SignedOut) => Ok(Self(None)),
+            Err(error) => Err(error),
+        }
+    }
+}
+
 /// Starts a session, ends the one this browser had, and returns the cookie.
 pub async fn replace(
     state: &AppState,

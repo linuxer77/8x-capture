@@ -14,6 +14,19 @@ export type LocalRecording = {
   cameraDelayMs: number;
   /** What it was recorded in: H.264 is repacked as MP4, VP8 (Firefox) as WebM. */
   codec: "h264" | "vp8";
+  title?: string;
+  /** The finished copy waiting to be uploaded. Gone once the video is shared. */
+  exported?: Exported;
+  /** The shared video made from this recording. */
+  shared?: { id: string; shareId: string; ready: boolean };
+};
+
+export type Exported = {
+  size: number;
+  width: number;
+  height: number;
+  durationMs: number;
+  hasPoster: boolean;
 };
 
 const LOCK = "recording:";
@@ -130,6 +143,28 @@ const fileName = (track: Track, codec: LocalRecording["codec"]) =>
 
 export async function getFile({ id, codec }: LocalRecording, track: Track): Promise<File> {
   return (await (await folder(id)).getFileHandle(fileName(track, codec))).getFile();
+}
+
+/** Files made for sharing. The recording itself is never one of these. */
+export type SharedFile = "export.mp4" | "poster.jpg";
+
+export async function openShared(id: string, name: SharedFile) {
+  return (await folder(id)).getFileHandle(name, { create: true });
+}
+
+export async function removeShared(id: string) {
+  const directory = await folder(id);
+  await directory.removeEntry("export.mp4").catch(() => {});
+  await directory.removeEntry("poster.jpg").catch(() => {});
+}
+
+/** Changes a recording that's still here, and returns it. */
+export async function updateRecording(id: string, change: Partial<LocalRecording>) {
+  const recording = await getRecording(id);
+  if (!recording) return undefined;
+  const next = { ...recording, ...change };
+  await saveRecording(next);
+  return next;
 }
 
 export async function deleteRecording(id: string) {

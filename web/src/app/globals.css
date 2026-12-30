@@ -4,6 +4,8 @@
 /* Tokens from DESIGN.md. Use these names, not raw values. */
 @theme {
   --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
   --color-canvas: #050505;
   --color-surface: #101012;
   --color-raised: #18181b;

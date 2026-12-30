@@ -68,7 +68,7 @@ async fn unknown_paths_return_json(db: PgPool) {
 async fn signed_links_upload_only_what_they_were_signed_for() {
     let storage = Storage::new(&storage_config());
     let key = format!("test/{}.txt", Uuid::new_v4());
-    let url = storage.signed_put(&key, Duration::from_secs(60)).await.unwrap();
+    let url = storage.signed_put(&key, None, Duration::from_secs(60)).await.unwrap();
     let http = reqwest::Client::new();
 
     let other_file = url.replace(&key, &format!("test/{}.txt", Uuid::new_v4()));
@@ -89,7 +89,7 @@ async fn signed_links_upload_only_what_they_were_signed_for() {
 async fn signed_links_expire() {
     let storage = Storage::new(&storage_config());
     let key = format!("test/{}.txt", Uuid::new_v4());
-    let url = storage.signed_put(&key, Duration::from_secs(1)).await.unwrap();
+    let url = storage.signed_put(&key, None, Duration::from_secs(1)).await.unwrap();
     tokio::time::sleep(Duration::from_millis(2500)).await;
 
     let response = reqwest::Client::new().put(url).body("late").send().await.unwrap();

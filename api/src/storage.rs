@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use aws_sdk_s3::{
     Client,
@@ -6,8 +6,9 @@ use aws_sdk_s3::{
         BehaviorVersion, Credentials, Region, RequestChecksumCalculation,
         ResponseChecksumValidation, timeout::TimeoutConfig,
     },
+    error::ProvideErrorMetadata,
     presigning::PresigningConfig,
-    types::{CorsConfiguration, CorsRule},
+    types::{CompletedMultipartUpload, CompletedPart, CorsConfiguration, CorsRule},
 };
 use thiserror::Error;
 
@@ -22,6 +23,13 @@ pub struct Storage {
 #[derive(Debug, Error)]
 #[error("storage error: {0}")]
 pub struct StorageError(String);
+
+/// One piece of an unfinished upload.
+pub struct Part {
+    pub number: i32,
+    pub size: i64,
+    pub tag: String,
+}
 
 impl StorageError {
     fn new(error: impl std::error::Error) -> Self {
@@ -108,16 +116,160 @@ impl Storage {
             .map_err(StorageError::new)
     }
 
-    pub async fn signed_put(&self, key: &str, ttl: Duration) -> Result<String, StorageError> {
+    /// With a length, the link accepts a file of exactly that size.
+    pub async fn signed_put(
+        &self,
+        key: &str,
+        length: Option<i64>,
+        ttl: Duration,
+    ) -> Result<String, StorageError> {
         let expires = PresigningConfig::expires_in(ttl).map_err(StorageError::new)?;
         self.client
             .put_object()
             .bucket(&self.bucket)
             .key(key)
+            .set_content_length(length)
             .presigned(expires)
             .await
             .map(|request| request.uri().to_string())
             .map_err(StorageError::new)
+    }
+
+    pub async fn signed_get(
+        &self,
+        key: &str,
+        ttl: Duration,
+        disposition: Option<&str>,
+    ) -> Result<String, StorageError> {
+        let expires = PresigningConfig::expires_in(ttl).map_err(StorageError::new)?;
+        self.client
+            .get_object()
+            .bucket(&self.bucket)
+            .key(key)
+            .set_response_content_disposition(disposition.map(Into::into))
+            .presigned(expires)
+            .await
+            .map(|request| request.uri().to_string())
+            .map_err(StorageError::new)
+    }
+
+    pub async fn start_upload(&self, key: &str, kind: &str) -> Result<String, StorageError> {
+        let started = self
+            .client
+            .create_multipart_upload()
+            .bucket(&self.bucket)
+            .key(key)
+            .content_type(kind)
+            .send()
+            .await
+            .map_err(StorageError::new)?;
+        started.upload_id.ok_or_else(|| StorageError("the upload has no id".into()))
+    }
+
+    /// A link that accepts one part of exactly this length.
+    pub async fn signed_part(
+        &self,
+        key: &str,
+        upload_id: &str,
+        number: i32,
+        length: i64,
+        ttl: Duration,
+    ) -> Result<String, StorageError> {
+        let expires = PresigningConfig::expires_in(ttl).map_err(StorageError::new)?;
+        self.client
+            .upload_part()
+            .bucket(&self.bucket)
+            .key(key)
+            .upload_id(upload_id)
+            .part_number(number)
+            .content_length(length)
+            .presigned(expires)
+            .await
+            .map(|request| request.uri().to_string())
+            .map_err(StorageError::new)
+    }
+
+    /// Parts that have arrived, or `None` when there's no such unfinished upload.
+    pub async fn parts(
+        &self,
+        key: &str,
+        upload_id: &str,
+    ) -> Result<Option<Vec<Part>>, StorageError> {
+        let mut pages = self
+            .client
+            .list_parts()
+            .bucket(&self.bucket)
+            .key(key)
+            .upload_id(upload_id)
+            .into_paginator()
+            .items()
+            .send();
+        let mut parts = Vec::new();
+        while let Some(part) = pages.next().await {
+            match part {
+                Ok(part) => parts.push(Part {
+                    number: part.part_number.unwrap_or_default(),
+                    size: part.size.unwrap_or_default(),
+                    tag: part.e_tag.unwrap_or_default(),
+                }),
+                Err(error) if is_missing_upload(&error) => return Ok(None),
+                Err(error) => return Err(StorageError::new(error)),
+            }
+        }
+        Ok(Some(parts))
+    }
+
+    pub async fn finish_upload(
+        &self,
+        key: &str,
+        upload_id: &str,
+        parts: BTreeMap<i32, String>,
+    ) -> Result<(), StorageError> {
+        let parts = parts
+            .into_iter()
+            .map(|(number, tag)| CompletedPart::builder().part_number(number).e_tag(tag).build())
+            .collect();
+        self.client
+            .complete_multipart_upload()
+            .bucket(&self.bucket)
+            .key(key)
+            .upload_id(upload_id)
+            .multipart_upload(CompletedMultipartUpload::builder().set_parts(Some(parts)).build())
+            .send()
+            .await
+            .map(|_| ())
+            .map_err(StorageError::new)
+    }
+
+    /// Throws away the parts of an unfinished upload. Fine if there are none.
+    pub async fn abandon_upload(&self, key: &str, upload_id: &str) -> Result<(), StorageError> {
+        let result = self
+            .client
+            .abort_multipart_upload()
+            .bucket(&self.bucket)
+            .key(key)
+            .upload_id(upload_id)
+            .send()
+            .await;
+        match result {
+            Err(error) if !is_missing_upload(&error) => Err(StorageError::new(error)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The first bytes of a file.
+    pub async fn beginning(&self, key: &str, length: usize) -> Result<Vec<u8>, StorageError> {
+        let file = self
+            .client
+            .get_object()
+            .bucket(&self.bucket)
+            .key(key)
+            .range(format!("bytes=0-{}", length - 1))
+            .send()
+            .await
+            .map_err(StorageError::new)?;
+        let bytes = file.body.collect().await.map_err(StorageError::new)?;
+        Ok(bytes.into_bytes().to_vec())
     }
 
     /// Size in bytes, or `None` when the file isn't there.
@@ -139,4 +291,8 @@ impl Storage {
             .map(|_| ())
             .map_err(StorageError::new)
     }
+}
+
+fn is_missing_upload(error: &impl ProvideErrorMetadata) -> bool {
+    error.code() == Some("NoSuchUpload")
 }

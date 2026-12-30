@@ -45,17 +45,19 @@ function FieldFrame({ name, label, hint, invalidMessage, serverError, children }
 type TextFieldProps = Omit<FieldFrameProps, "children"> & {
   type?: "text" | "email";
   autoComplete: string;
+  defaultValue?: string;
   maxLength?: number;
   onEdit: () => void;
 };
 
-export function TextField({ type = "text", autoComplete, maxLength, onEdit, ...frame }: TextFieldProps) {
+export function TextField({ type = "text", autoComplete, defaultValue, maxLength, onEdit, ...frame }: TextFieldProps) {
   return (
     <FieldFrame {...frame}>
       <Input
         type={type}
         required
         autoComplete={autoComplete}
+        defaultValue={defaultValue}
         maxLength={maxLength}
         spellCheck={false}
         autoCapitalize={type === "email" ? "none" : undefined}

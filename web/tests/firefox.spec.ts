@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { startFirefox } from "./tools/firefox";
+import { inspect } from "./tools/recordings";
 
 function installed() {
   try {
@@ -36,8 +38,11 @@ test.afterEach(async () => {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 });
 
-test("Firefox records with a mic and camera, pauses, plays and seeks", async ({ baseURL }, info) => {
+test("Firefox records with a mic and camera, pauses, plays, seeks and shares", async ({ baseURL }, info) => {
   const tab = await firefox.open(`${baseURL}/record`);
+  const account = { name: "Priya", email: `test-${randomUUID()}@example.com`, password: "correct horse battery" };
+  const signedUp = `fetch("/api/v1/auth/signup", { method: "POST", headers: { "content-type": "application/json" }, body: ${JSON.stringify(JSON.stringify(account))} }).then((response) => response.ok)`;
+  expect(await tab.run(signedUp)).toBe(true);
   await tab.click("Turn on microphone");
   await expect.poll(() => tab.run("!!document.querySelector('[role=combobox]')")).toBe(true);
   await tab.click("Turn on camera");
@@ -70,6 +75,19 @@ test("Firefox records with a mic and camera, pauses, plays and seeks", async ({ 
   await info.attach("playing", { body: await tab.picture(), contentType: "image/png" });
   await video(tab, "(video.pause(), video.currentTime = 4, true)");
   await expect.poll(() => video(tab, "[video.seeking, video.error, video.currentTime]")).toEqual([false, null, 4]);
+
+  const recorded = await video<number>(tab, "video.duration");
+  await tab.click("Share");
+  await expect.poll(() => text(tab), { timeout: 30_000 }).toContain("Your video is ready");
+  await info.attach("shared-firefox", { body: await tab.picture(), contentType: "image/png" });
+  const shareId = await tab.run<string>("document.querySelector('a[href^=\"/v/\"]').getAttribute('href').slice(3)");
+  const { url } = await (await fetch(`${baseURL}/api/v1/share/${shareId}`)).json();
+  // Recorded as VP8 and Opus, which Safari can't be relied on to play.
+  const file = inspect(Buffer.from(await (await fetch(url)).arrayBuffer()));
+  expect(file.video).toMatchObject({ codec_name: "h264", width: 1280, height: 720 });
+  expect(file.audio).toMatchObject({ codec_name: "aac" });
+  expect(Math.abs(file.seconds - recorded)).toBeLessThan(0.3);
+  expect(file.problems).toBe("");
 });
 
 test("a Firefox recording survives the browser being killed", async ({ baseURL }) => {

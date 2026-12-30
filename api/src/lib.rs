@@ -1,9 +1,11 @@
+pub mod access;
 pub mod auth;
 pub mod config;
 pub mod error;
 pub mod routes;
 pub mod status;
 pub mod storage;
+pub mod videos;
 
 use std::sync::Arc;
 

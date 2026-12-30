@@ -8,7 +8,6 @@ import { Button } from "@/components/button";
 import { DeleteRecording } from "@/components/delete-recording";
 import { LoadingMark } from "@/components/loading-mark";
 import { Player } from "@/components/player";
-import { fileSize, when } from "@/lib/format";
 import {
   EmptyRecording,
   finishRecording,
@@ -17,6 +16,7 @@ import {
   recordingsInUse,
   type LocalRecording,
 } from "@/lib/recorder/store";
+import { ShareRecording } from "./share-recording";
 
 type View =
   | { kind: "loading" }
@@ -135,25 +135,18 @@ export function LocalVideo({ id }: { id: string }) {
       const note = recovered ? "Recovered. The last second or two before it was cut off may be missing." : endings[recording.endedBy ?? "person"];
       return (
         <>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div>
-              <h1 className="text-title-3">Recording from {when(recording.startedAt)}</h1>
-              <p className="mt-0.5 text-small font-normal text-text-2">
-                {fileSize(recording.size)}, saved only in this browser
-              </p>
-            </div>
-            <DeleteRecording recording={recording} onDeleted={leave} />
-          </div>
+          <ShareRecording recording={recording} onDeleted={leave} />
           {note && (
             <p role="status" className="mb-5 text-text-2">
               {note}
             </p>
           )}
           <Player
-            screen={screen}
+            src={screen}
             camera={camera}
             cameraDelayMs={recording.cameraDelayMs}
             durationMs={recording.durationMs}
+            failure="This video can’t be played here. The recording is still on this computer. Reload the page to try again."
           />
         </>
       );

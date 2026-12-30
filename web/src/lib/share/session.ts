@@ -1,0 +1,351 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { api, type OwnVideo, type Visibility } from "@/lib/api";
+import {
+  type Exported,
+  getRecording,
+  type LocalRecording,
+  openShared,
+  removeShared,
+  updateRecording,
+} from "@/lib/recorder/store";
+import type { ExportMessage } from "./export.worker";
+
+/** One recording being turned into a shared video. */
+export type Sharing =
+  | { phase: "preparing"; share: number }
+  | { phase: "uploading"; share: number; video: OwnVideo; offline: boolean }
+  | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo }
+  | { phase: "ready"; video: OwnVideo };
+
+/** What to offer next: sign in, try again, or nothing until something is deleted. */
+type Stop = "signed-out" | "retry" | "limit" | "busy";
+
+class Stopped extends Error {
+  constructor(
+    readonly reason: Stop,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const AT_ONCE = 3;
+const RETRY_AFTER = [1000, 2000, 4000, 8000, 16_000];
+
+const active = new Map<string, AbortController>();
+const states = new Map<string, Sharing>();
+const listeners = new Set<() => void>();
+
+function set(id: string, state: Sharing | undefined) {
+  if (state) states.set(id, state);
+  else states.delete(id);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export function useSharing(id: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => states.get(id),
+    () => undefined,
+  );
+}
+
+/** Starts sharing, or carries on from wherever it stopped. */
+export async function share(id: string, choice: { title: string; visibility: Visibility }) {
+  if (active.has(id)) return;
+  const stop = new AbortController();
+  active.set(id, stop);
+  if (active.size === 1) window.addEventListener("beforeunload", warn);
+  try {
+    await navigator.locks.request(`sharing:${id}`, { ifAvailable: true }, async (lock) => {
+      if (!lock) throw new Stopped("busy", "This is already being shared in another tab.");
+      set(id, { phase: "ready", video: await run(id, choice, stop.signal) });
+    });
+  } catch (error) {
+    if (stop.signal.aborted) set(id, undefined);
+    else set(id, describe(error, states.get(id)));
+  } finally {
+    active.delete(id);
+    if (active.size === 0) window.removeEventListener("beforeunload", warn);
+  }
+}
+
+/** Stops, takes back anything already uploaded, and leaves only the original. */
+export async function cancelSharing(id: string) {
+  active.get(id)?.abort();
+  set(id, undefined);
+  const recording = await getRecording(id);
+  if (!recording || recording.shared?.ready) return;
+  // Forgotten here first, so a lost connection can't leave a copy on the disk.
+  await updateRecording(id, { shared: undefined, exported: undefined });
+  await removeShared(id);
+  if (!recording.shared) return;
+  await api.DELETE("/v1/videos/{id}", { params: { path: { id: recording.shared.id } } });
+}
+
+function warn(event: BeforeUnloadEvent) {
+  event.preventDefault();
+}
+
+function describe(error: unknown, before?: Sharing): Sharing {
+  const share = before?.phase === "uploading" ? before.share : undefined;
+  const video = before?.phase === "uploading" ? before.video : undefined;
+  if (error instanceof Stopped) {
+    return { phase: "stopped", reason: error.reason, message: error.message, share, video };
+  }
+  const full = error instanceof Error && error.name === "QuotaExceededError";
+  const message = full
+    ? "There isn’t enough free space on this computer to prepare the video. Free some up, then try again."
+    : video
+      ? "Your recording is safe on this computer. What’s already uploaded won’t be sent again."
+      : "Your recording is safe on this computer. Check your connection, then try again.";
+  return { phase: "stopped", reason: "retry", message, share, video };
+}
+
+async function run(
+  id: string,
+  choice: { title: string; visibility: Visibility },
+  signal: AbortSignal,
+): Promise<OwnVideo> {
+  let recording = await getRecording(id);
+  if (!recording) throw new Stopped("limit", "This recording isn’t in this browser any more.");
+
+  if (!recording.exported) {
+    set(id, { phase: "preparing", share: 0 });
+    // Asked first, so that nobody waits for a video they then can't share.
+    await checked(api.GET("/v1/auth/me", { signal }));
+    const exported = await prepare(recording, signal, (share) =>
+      set(id, { phase: "preparing", share }),
+    );
+    recording = await updateRecording(id, { exported });
+    if (!recording) throw new Stopped("limit", "This recording was deleted.");
+  }
+  const { exported } = recording;
+  const file = await (await openShared(id, "export.mp4")).getFile();
+  if (!exported || file.size !== exported.size) {
+    // The prepared copy is damaged or gone, so it's made again.
+    await updateRecording(id, { exported: undefined });
+    return run(id, choice, signal);
+  }
+
+  let video = recording.shared && (await existing(recording.shared.id, signal));
+  if (!video) {
+    video = await checked(
+      api.POST("/v1/videos", {
+        body: {
+          ...choice,
+          size: exported.size,
+          width: exported.width,
+          height: exported.height,
+          duration_ms: exported.durationMs,
+        },
+        signal,
+      }),
+    );
+    await updateRecording(id, { shared: { id: video.id, shareId: video.share_id, ready: false } });
+  }
+
+  if (video.status !== "ready") video = await upload(id, video, file, exported, signal);
+  await updateRecording(id, {
+    exported: undefined,
+    shared: { id: video.id, shareId: video.share_id, ready: true },
+  });
+  await removeShared(id);
+  return video;
+}
+
+/** The video from an earlier attempt, unless it was deleted or belongs to someone else. */
+async function existing(id: string, signal: AbortSignal): Promise<OwnVideo | undefined> {
+  const { data, error, response } = await api.GET("/v1/videos/{id}/upload", {
+    params: { path: { id } },
+    signal,
+  });
+  if (response.status === 404 || data?.video.status === "failed") return undefined;
+  if (!data) throw problem(response.status, error?.message);
+  return data.video;
+}
+
+function prepare(recording: LocalRecording, signal: AbortSignal, onProgress: (share: number) => void) {
+  return new Promise<Exported>((resolve, reject) => {
+    const worker = new Worker(new URL("./export.worker.ts", import.meta.url), { type: "module" });
+    const end = (finish: () => void) => {
+      worker.terminate();
+      finish();
+    };
+    signal.addEventListener("abort", () => end(() => reject(signal.reason)), { once: true });
+    worker.onerror = (event) => end(() => reject(new Error(event.message)));
+    worker.onmessage = ({ data }: MessageEvent<ExportMessage>) => {
+      if ("share" in data) onProgress(data.share);
+      else if ("done" in data) end(() => resolve(data.done));
+      else if (data.name === "QuotaExceededError") {
+        end(() => reject(Object.assign(new Error(data.failed), { name: data.name })));
+      } else {
+        console.error("Preparing the video failed:", data.failed);
+        end(() =>
+          reject(
+            new Stopped("retry", "The video couldn’t be prepared. Your recording is safe on this computer."),
+          ),
+        );
+      }
+    };
+    worker.postMessage(recording);
+  });
+}
+
+async function upload(
+  id: string,
+  video: OwnVideo,
+  file: File,
+  exported: Exported,
+  signal: AbortSignal,
+): Promise<OwnVideo> {
+  const path = { params: { path: { id: video.id } }, signal };
+  for (let round = 0; ; round++) {
+    const progress = await checked(api.GET("/v1/videos/{id}/upload", path));
+    const { part_size, part_count, done } = progress;
+    const lengthOf = (number: number) => Math.min(part_size, file.size - part_size * (number - 1));
+    const sent = new Map(done.map((number) => [number, lengthOf(number)]));
+    let offline = false;
+    const show = () => {
+      const bytes = [...sent.values()].reduce((sum, size) => sum + size, 0);
+      set(id, { phase: "uploading", share: bytes / file.size, video, offline });
+    };
+    show();
+
+    if (exported.hasPoster && round === 0) await sendPoster(id, video.id, signal).catch(() => {});
+
+    const waiting = Array.from({ length: part_count }, (_, at) => at + 1).filter((n) => !sent.has(n));
+    const failed = new AbortController();
+    const either = AbortSignal.any([signal, failed.signal]);
+    const sender = async () => {
+      for (let number = waiting.shift(); number; number = waiting.shift()) {
+        const part = number;
+        const start = part_size * (part - 1);
+        await patiently(
+          either,
+          (now) => {
+            offline = now;
+            show();
+          },
+          async () => {
+            const links = await checked(
+              api.POST("/v1/videos/{id}/upload/links", { ...path, body: { parts: [part] }, signal: either }),
+            );
+            const blob = file.slice(start, start + part_size);
+            await put(links.parts[0].url, blob, either, (bytes) => {
+              sent.set(part, bytes);
+              show();
+            });
+          },
+        );
+        sent.set(part, lengthOf(part));
+        show();
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: AT_ONCE }, sender));
+    } catch (error) {
+      failed.abort();
+      throw error;
+    }
+
+    const { data, error, response } = await patiently(signal, () => {}, () =>
+      api.POST("/v1/videos/{id}/upload/complete", path),
+    );
+    if (data) return data;
+    // Storage lost a part after all. Its own list says which.
+    if (error?.code === "parts_missing" && round < 2) continue;
+    if (error?.code === "not_a_video") {
+      await updateRecording(id, { exported: undefined, shared: undefined });
+      throw new Stopped("retry", "The upload arrived damaged. Your recording is safe on this computer.");
+    }
+    throw problem(response.status, error?.message);
+  }
+}
+
+async function sendPoster(id: string, videoId: string, signal: AbortSignal) {
+  const image = await (await openShared(id, "poster.jpg")).getFile();
+  const links = await checked(
+    api.POST("/v1/videos/{id}/upload/links", {
+      params: { path: { id: videoId } },
+      body: { parts: [], poster_size: image.size },
+      signal,
+    }),
+  );
+  if (links.poster) await put(links.poster, image, signal, () => {});
+}
+
+/** Tries again with growing pauses. Time spent offline doesn't count as a try. */
+async function patiently<T>(
+  signal: AbortSignal,
+  onOffline: (offline: boolean) => void,
+  attempt: () => Promise<T>,
+): Promise<T> {
+  for (let tries = 0; ; ) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (signal.aborted || error instanceof Stopped) throw error;
+      if (!navigator.onLine) {
+        onOffline(true);
+        await until(signal, (go) => window.addEventListener("online", go, { once: true }));
+        onOffline(false);
+        continue;
+      }
+      if (tries === RETRY_AFTER.length) throw error;
+      const wait = RETRY_AFTER[tries++];
+      await until(signal, (go) => setTimeout(go, wait));
+    }
+  }
+}
+
+function until(signal: AbortSignal, start: (go: () => void) => void) {
+  return new Promise<void>((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    start(resolve);
+  });
+}
+
+/** `fetch` can't say how much has been sent, so this is an XMLHttpRequest. */
+function put(url: string, body: Blob, signal: AbortSignal, onProgress: (bytes: number) => void) {
+  return new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const cancel = () => request.abort();
+    signal.addEventListener("abort", cancel, { once: true });
+    const failed = (reason: string) => () => {
+      onProgress(0);
+      reject(new Error(reason));
+    };
+    request.upload.onprogress = (event) => onProgress(event.loaded);
+    request.onload = () =>
+      request.status < 300 ? resolve() : failed(`Storage answered ${request.status}`)();
+    request.onerror = failed("The connection dropped");
+    request.onabort = failed("Cancelled");
+    request.onloadend = () => signal.removeEventListener("abort", cancel);
+    request.open("PUT", url);
+    // A bare blob, so the browser adds no type that the link wasn't signed for.
+    request.send(body.type ? body.slice() : body);
+  });
+}
+
+type Answer<T> = { data?: T; error?: { message: string }; response: Response };
+
+async function checked<T>(request: Promise<Answer<T>>): Promise<T> {
+  const { data, error, response } = await request;
+  if (data !== undefined) return data;
+  throw problem(response.status, error?.message);
+}
+
+function problem(status: number, message?: string) {
+  if (status === 401) return new Stopped("signed-out", "Sign in to share this video.");
+  if (status === 404) return new Stopped("retry", "The shared copy was deleted. Try again to upload it as a new video.");
+  if (status === 422 && message) return new Stopped("limit", message);
+  return new Error(message ?? `The API answered ${status}`);
+}

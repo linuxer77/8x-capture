@@ -72,8 +72,14 @@ pub async fn get(app: &Router, path: &str, cookie: &str) -> Reply {
 
 #[allow(dead_code)]
 pub async fn post(app: &Router, path: &str, cookie: &str, body: Value) -> Reply {
+    change(app, Method::POST, path, cookie, body).await
+}
+
+/// Any request that changes something, sent the way our own page would.
+#[allow(dead_code)]
+pub async fn change(app: &Router, method: Method, path: &str, cookie: &str, body: Value) -> Reply {
     let request = Request::builder()
-        .method(Method::POST)
+        .method(method)
         .uri(path)
         .header(header::ORIGIN, SITE)
         .header(header::COOKIE, cookie)
