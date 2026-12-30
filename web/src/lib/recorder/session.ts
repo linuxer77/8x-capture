@@ -25,6 +25,9 @@ export type Session =
       surface: Surface;
       mic: MicState;
       analyser?: AnalyserNode;
+      /** What's being recorded, to show while it happens. */
+      picture: MediaStreamTrack;
+      camera?: MediaStreamTrack;
       /** The newest bookmark, for a moment after it's made. */
       marked?: Bookmark;
     }
@@ -87,13 +90,15 @@ export function canRecordTabs() {
   return !!known.suppressLocalAudioPlayback;
 }
 
-type PictureInPicture = { requestWindow(options: { width: number; height: number }): Promise<Window> };
+type PictureInPicture = {
+  requestWindow(options: { width: number; height: number; preferInitialWindowPlacement: boolean }): Promise<Window>;
+};
 
 async function openControls() {
   const api = (window as { documentPictureInPicture?: PictureInPicture }).documentPictureInPicture;
   if (!api) return;
   try {
-    const opened = await api.requestWindow({ width: 400, height: 124 });
+    const opened = await api.requestWindow({ width: 400, height: 341, preferInitialWindowPlacement: true });
     opened.addEventListener("pagehide", () => {
       if (controls !== opened) return;
       controls = undefined;
@@ -237,7 +242,16 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
   const elapsed = () => counted + (resumedAt === undefined ? 0 : performance.now() - resumedAt);
   const justMarked = () => (performance.now() - markedAt < MARKED_MS ? bookmarks.at(-1) : undefined);
   const show = (phase: "recording" | "paused" | "saving") =>
-    update({ phase, elapsedMs: elapsed(), surface, mic: micState, analyser: sound.micAnalyser, marked: justMarked() });
+    update({
+      phase,
+      elapsedMs: elapsed(),
+      surface,
+      mic: micState,
+      analyser: sound.micAnalyser,
+      picture,
+      camera,
+      marked: justMarked(),
+    });
 
   function save(track: Track, index: number, piece: Blob) {
     if (writeFailed || piece.size === 0) return;

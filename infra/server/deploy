@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Builds the API here, because the server is too small to, and starts it there.
+set -euo pipefail
+cd "$(dirname "$0")"
+source ./server.env
+host=ubuntu@${SITE%.sslip.io}
+ssh() { command ssh -i ~/.ssh/capture-server -o StrictHostKeyChecking=accept-new "$host" "$@"; }
+
+docker build -q -t capture-api ../../api
+until ssh test -e /var/lib/capture-ready; do echo "Waiting for the server to finish setting up"; sleep 8; done
+docker save capture-api | gzip -1 | ssh 'gunzip | docker load -q'
+tar c compose.yaml Caddyfile api.env --transform 's/server.env/.env/' server.env |
+  ssh 'mkdir -p capture && chmod 700 capture && tar x -C capture'
+ssh 'cd capture && docker compose up -d --remove-orphans --quiet-pull && docker image prune -f >/dev/null'
+curl -fsS --retry 30 --retry-delay 2 --retry-all-errors "https://$SITE/$API_PATH/readyz" && echo " live"

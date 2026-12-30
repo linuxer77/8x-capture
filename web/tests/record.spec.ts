@@ -40,6 +40,15 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
   const controls = await floating;
   await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
   await expect(page).toHaveTitle(/● Recording 00:0/);
+  // The small window shows what's being recorded, moving, whatever its size.
+  for (const name of ["What’s being recorded", "Your camera"]) {
+    const live = controls.getByLabel(name);
+    await expect.poll(() => live.evaluate((v: HTMLVideoElement) => v.videoWidth)).toBeGreaterThan(0);
+    const frames = () => live.evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
+    const before = await frames();
+    await expect.poll(frames).toBeGreaterThan(before);
+  }
+  await info.attach("mini", { body: await controls.screenshot(), contentType: "image/png" });
 
   await controls.getByRole("button", { name: "Pause" }).click();
   await expect(page).toHaveTitle(/Paused/);

@@ -1,0 +1,42 @@
+# The production server: Caddy, the API and the database. See ./deploy.
+name: capture-server
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${SITE:?}
+      API_PATH: ${API_PATH:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [api]
+
+  api:
+    image: capture-api
+    pull_policy: never
+    restart: unless-stopped
+    env_file: api.env
+    environment:
+      DATABASE_URL: postgres://capture:${POSTGRES_PASSWORD:?}@db/capture
+      # Only the website can reach us, so this can't be made up. See Caddyfile.
+      CLIENT_IP_HEADER: x-vercel-forwarded-for
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: capture
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: pg_isready -U capture
+      interval: 5s
+      retries: 20
+
+volumes:
+  caddy:
+  db:

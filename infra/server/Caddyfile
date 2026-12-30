@@ -1,0 +1,11 @@
+# API_PATH is a long secret that only the website's server knows. Without it
+# there's nothing here, so nobody can go around the website and pretend to
+# come from another address.
+{$SITE} {
+	handle_path /{$API_PATH}/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, Square } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Button } from "@/components/button";
@@ -100,27 +100,62 @@ export function BookmarkButtons({ live, target = window }: { live: Live; target?
   );
 }
 
-/** The same controls in a small window that stays above other apps. */
+/** The live recording and its controls, in a small window that stays above other apps. */
 export function FloatingControls({ session, target }: { session: Session; target: Window }) {
+  // Some desktops ignore the size we ask for, so this fills whatever it gets.
   return createPortal(
-    <div className="flex h-dvh flex-col justify-center gap-3 overflow-hidden bg-surface px-4 whitespace-nowrap">
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
       {"elapsedMs" in session ? (
         <>
-          <div className="flex items-center justify-between gap-4">
-          <RecordingState live={session} />
-          <span className="font-mono text-small tabular-nums">{clock(session.elapsedMs)}</span>
-          <Sound live={session} />
-          <span className="flex gap-2">
-            <PauseButton live={session} small />
-            <StopButton live={session} onStop={() => window.focus()} />
-          </span>
+          <LivePicture live={session} />
+          <div className="shrink-0 bg-surface p-3 whitespace-nowrap [@media(max-height:200px)]:my-auto">
+            <div className="mx-auto flex max-w-[480px] flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <RecordingState live={session} />
+                <span className="font-mono text-small tabular-nums">{clock(session.elapsedMs)}</span>
+                <Sound live={session} />
+                <span className="flex gap-2">
+                  <PauseButton live={session} small />
+                  <StopButton live={session} onStop={() => window.focus()} />
+                </span>
+              </div>
+              <BookmarkButtons live={session} target={target} />
+            </div>
           </div>
-          <BookmarkButtons live={session} target={target} />
         </>
       ) : (
-        <p className="text-small text-text-2">Choose what to record in the browser window.</p>
+        <p className="m-auto max-w-[30ch] px-4 text-center text-text-2">
+          Choose what to record in the browser window. You’ll see it here.
+        </p>
       )}
     </div>,
     target.document.body,
   );
+}
+
+function LivePicture({ live }: { live: Live }) {
+  return (
+    <div
+      className={`relative min-h-0 flex-1 transition-opacity duration-(--dur-base) [@media(max-height:200px)]:hidden ${
+        live.phase === "recording" ? "" : "opacity-40"
+      }`}
+    >
+      <LiveVideo track={live.picture} label="What’s being recorded" className="size-full object-contain" />
+      {live.camera && (
+        <LiveVideo
+          track={live.camera}
+          label="Your camera"
+          className="absolute bottom-3 left-3 aspect-square h-1/4 max-h-40 rounded-full object-cover"
+        />
+      )}
+    </div>
+  );
+}
+
+function LiveVideo({ track, label, className }: { track: MediaStreamTrack; label: string; className: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (video.current) video.current.srcObject = new MediaStream([track]);
+  }, [track]);
+  return <video ref={video} autoPlay muted playsInline aria-label={label} className={className} />;
 }
