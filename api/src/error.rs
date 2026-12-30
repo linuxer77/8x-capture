@@ -16,6 +16,8 @@ pub enum ApiError {
     NotFound,
     #[error("not signed in")]
     SignedOut,
+    #[error("this video has a password")]
+    PasswordNeeded,
     #[error("wrong email or password")]
     WrongCredentials,
     #[error("invalid {field}")]
@@ -53,6 +55,9 @@ impl IntoResponse for ApiError {
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "This doesn't exist.".into()),
             Self::SignedOut => {
                 (StatusCode::UNAUTHORIZED, "signed_out", "Sign in to continue.".into())
+            }
+            Self::PasswordNeeded => {
+                (StatusCode::UNAUTHORIZED, "password_needed", "This video has a password.".into())
             }
             Self::WrongCredentials => (
                 StatusCode::UNAUTHORIZED,

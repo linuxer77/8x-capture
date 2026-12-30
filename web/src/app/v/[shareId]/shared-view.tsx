@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CopyLink } from "@/components/copy-link";
-import { LocalTime } from "@/components/local-time";
+import { Expiry } from "@/components/expiry";
+import { LocalTime, useLocal } from "@/components/local-time";
 import { Notes } from "@/components/notes";
 import { useNotes } from "@/components/notes/use-notes";
 import { OwnVisibility } from "@/components/own-visibility";
 import { Player, type PlayerHandle } from "@/components/player";
 import { VideoActions } from "@/components/video-actions";
+import { until } from "@/lib/format";
 import { api, type OwnVideo, type SharedVideo } from "@/lib/api";
 import { toCaptions } from "@/lib/notes/text";
 
@@ -17,6 +19,7 @@ type SharedViewProps = { shareId: string; video: SharedVideo; startAt: number };
 export function SharedView({ shareId, video, startAt }: SharedViewProps) {
   const router = useRouter();
   const { own, status, url } = video;
+  const expires = useLocal(() => (video.expires_at ? `, until ${until(Date.parse(video.expires_at)).replace(/^on /, "")}` : ""));
   const player = useRef<PlayerHandle>(null);
   const waiting = status === "uploading";
   const { notes, load } = useNotes(shareId);
@@ -88,6 +91,7 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
           <h1 className="text-title-2 wrap-anywhere">{video.title}</h1>
           <p className="mt-1 text-text-2">
             {video.owner_name}, <LocalTime at={video.created_at} />
+            {!own && video.expires_at && expires}
           </p>
         </div>
         {own && <OwnerControls video={own} />}
@@ -112,6 +116,7 @@ function OwnerControls({ video }: { video: OwnVideo }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <OwnVisibility video={video} onChanged={() => router.refresh()} />
+      <Expiry video={video} onChanged={() => router.refresh()} />
       <CopyLink shareId={video.share_id} />
       <VideoActions
         video={video}

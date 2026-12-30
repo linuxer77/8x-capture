@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/share/{share_id}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter a video's password. Sets a cookie that opens it. */
+        post: operations["unlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/status": {
         parameters: {
             query?: never;
@@ -271,6 +288,23 @@ export interface paths {
         /** The file itself, for its owner. */
         get: operations["download"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/videos/{id}/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set when a video stops working, or remove that. It's deleted then. */
+        put: operations["set_expiry"];
         post?: never;
         delete?: never;
         options?: never;
@@ -432,6 +466,18 @@ export interface components {
             /** @description Plain sentence that can be shown to a person. */
             message: string;
         };
+        ExpiryChange: {
+            /**
+             * Format: date-time
+             * @description Or at this moment. With neither, it never expires.
+             */
+            at?: string | null;
+            /**
+             * Format: int32
+             * @description That many hours from now.
+             */
+            hours?: number | null;
+        };
         /** @enum {string} */
         Health: "ok" | "down";
         Line: {
@@ -499,6 +545,11 @@ export interface components {
             created_at: string;
             /** Format: int32 */
             duration_ms: number;
+            /**
+             * Format: date-time
+             * @description When it stops working and is deleted.
+             */
+            expires_at?: string | null;
             has_poster: boolean;
             /** Format: uuid */
             id: string;
@@ -528,6 +579,11 @@ export interface components {
             created_at: string;
             /** Format: int32 */
             duration_ms: number;
+            /**
+             * Format: date-time
+             * @description When it stops working and is deleted.
+             */
+            expires_at?: string | null;
             has_poster: boolean;
             /** Format: int32 */
             height: number;
@@ -565,6 +621,9 @@ export interface components {
         };
         /** @enum {string} */
         TranscriptStatus: "sending" | "working" | "ready" | "silent" | "failed";
+        UnlockInput: {
+            password: string;
+        };
         UploadLinks: {
             parts: components["schemas"]["PartLink"][];
             poster?: string | null;
@@ -591,6 +650,11 @@ export interface components {
             name: string;
         };
         VideoChange: {
+            /**
+             * @description Needed when `visibility` becomes `password`. A new one locks out
+             *     everyone who used the old one.
+             */
+            password?: string | null;
             title?: string | null;
             visibility?: components["schemas"]["Visibility"] | null;
         };
@@ -605,7 +669,7 @@ export interface components {
         /** @enum {string} */
         VideoStatus: "uploading" | "ready" | "failed";
         /** @enum {string} */
-        Visibility: "private" | "link";
+        Visibility: "private" | "link" | "password";
     };
     responses: never;
     parameters: never;
@@ -852,6 +916,14 @@ export interface operations {
                     "application/json": components["schemas"]["SharedVideo"];
                 };
             };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -879,6 +951,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notes"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             404: {
@@ -909,7 +989,62 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnlockInput"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1174,6 +1309,55 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_expiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpiryChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnVideo"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -13,14 +13,11 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Ellipsis } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/button";
+import { backdrop, panel } from "@/components/panel";
 import { TextField } from "@/components/text-field";
 import { api, type OwnVideo } from "@/lib/api";
 import { listRecordings, updateRecording } from "@/lib/recorder/store";
 
-const backdrop =
-  "fixed inset-0 z-20 bg-black/70 transition-opacity duration-(--dur-base) data-ending-style:opacity-0 data-starting-style:opacity-0";
-const panel =
-  "popup fixed top-1/2 left-1/2 z-30 w-[min(440px,calc(100vw-32px))] -translate-1/2 rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none";
 const item =
   "flex min-h-9 w-full cursor-default items-center rounded-small px-2 py-1.5 outline-none data-highlighted:bg-line-strong pointer-coarse:min-h-11";
 

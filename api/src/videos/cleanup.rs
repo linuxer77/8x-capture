@@ -33,7 +33,8 @@ pub async fn discard_file(change: &mut PgConnection, key: &str) -> Result<(), sq
     Ok(())
 }
 
-/// Removes files that are due, and gives up on uploads nobody finished.
+/// Removes files that are due and videos that have expired, and gives up on
+/// uploads nobody finished.
 pub async fn clean_up(state: &AppState) {
     if let Err(error) = try_clean_up(state).await {
         tracing::error!(%error, "clean-up stopped early");
@@ -55,6 +56,16 @@ async fn try_clean_up(state: &AppState) -> Result<(), sqlx::Error> {
             .bind(video.id)
             .execute(&mut *change)
             .await?;
+    }
+    // Everything written about them goes too.
+    let expired: Vec<Video> = sqlx::query_as(
+        "DELETE FROM videos WHERE id IN (SELECT id FROM videos WHERE expires_at <= now()
+                                         LIMIT 50 FOR UPDATE SKIP LOCKED) RETURNING *",
+    )
+    .fetch_all(&mut *change)
+    .await?;
+    for video in &expired {
+        discard_files(&mut change, video).await?;
     }
     // Sound that was sent, but never asked to be written down.
     sqlx::query(

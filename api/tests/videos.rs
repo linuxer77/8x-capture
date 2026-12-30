@@ -2,7 +2,8 @@ mod common;
 
 use axum::{
     Router,
-    http::{Method, StatusCode, header},
+    body::Body,
+    http::{Method, Request, StatusCode, header},
 };
 use capture_api::{
     AppState,
@@ -11,11 +12,13 @@ use capture_api::{
     videos::{self, Video},
 };
 use common::{
-    PART, app_with, change, complete, create, details, get, mp4, path, person, post, send_part,
-    share, state_with, storage_config, upload,
+    PART, Reply, SITE, app_with, change, complete, create, details, get, mp4, path, person, post,
+    ready_video, send, send_part, share, state_with, storage_config, upload,
 };
 use serde_json::{Value, json};
 use sqlx::PgPool;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use url::Url;
 
 fn app(db: &PgPool) -> Router {
     app_with(db.clone(), &storage_config(), None)
@@ -312,4 +315,129 @@ async fn bookmarks_are_replaced_and_shared(db: PgPool) {
     assert_eq!(kept, 2);
     assert_eq!(put(&priya, json!([])).await, StatusCode::NO_CONTENT);
     assert_eq!(get(&app, &share(&video), "").await.body["bookmarks"], json!([]));
+}
+
+async fn unlock(app: &Router, video: &Value, password: &str) -> Reply {
+    let body = json!({ "password": password });
+    post(app, &format!("{}/unlock", share(video)), "", body).await
+}
+
+#[sqlx::test]
+async fn a_password_hides_everything(db: PgPool) {
+    let app = app(&db);
+    let priya = person(&app, "priya").await;
+    let video = ready_video(&app, &priya).await;
+    let set =
+        async |body: Value| change(&app, Method::PATCH, &path(&video, ""), &priya, body).await;
+
+    assert_eq!(set(json!({ "visibility": "password" })).await.body["code"], "password_missing");
+    let short = set(json!({ "visibility": "password", "password": "abc" })).await;
+    assert_eq!(short.body["code"], "password_length");
+    let done = set(json!({ "visibility": "password", "password": "open sesame" })).await;
+    assert_eq!(done.body["visibility"], "password");
+    assert!(!done.body.to_string().contains("argon2"));
+
+    for what in ["", "/poster", "/notes"] {
+        let locked = get(&app, &format!("{}{what}", share(&video)), "").await;
+        assert_eq!(locked.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(locked.body["code"], "password_needed");
+        assert!(!locked.body.to_string().contains("Login bug"));
+    }
+    assert_eq!(get(&app, &share(&video), &priya).await.status, StatusCode::OK);
+
+    assert_eq!(unlock(&app, &video, "open sesame!").await.body["code"], "password_wrong");
+    let opened = unlock(&app, &video, "open sesame").await;
+    assert_eq!(opened.status, StatusCode::NO_CONTENT);
+    let pass = opened.cookie(&format!("pass-{}", video["share_id"].as_str().unwrap()));
+    assert_eq!(get(&app, &share(&video), &pass).await.body["title"], "Login bug");
+
+    // A pass opens only its own video.
+    let other = ready_video(&app, &priya).await;
+    let body = json!({ "visibility": "password", "password": "open sesame" });
+    change(&app, Method::PATCH, &path(&other, ""), &priya, body).await;
+    let stolen =
+        pass.replace(video["share_id"].as_str().unwrap(), other["share_id"].as_str().unwrap());
+    assert_eq!(get(&app, &share(&other), &stolen).await.status, StatusCode::UNAUTHORIZED);
+
+    // A rename keeps people in. A new password locks them out.
+    set(json!({ "title": "Login bug, again" })).await;
+    assert_eq!(get(&app, &share(&video), &pass).await.status, StatusCode::OK);
+    set(json!({ "password": "another one" })).await;
+    assert_eq!(get(&app, &share(&video), &pass).await.status, StatusCode::UNAUTHORIZED);
+
+    set(json!({ "visibility": "link" })).await;
+    assert_eq!(get(&app, &share(&video), "").await.status, StatusCode::OK);
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM passes) + count(password_hash) FROM videos WHERE share_id = $1",
+    )
+    .bind(video["share_id"].as_str().unwrap())
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test]
+async fn passwords_cannot_be_guessed_forever(db: PgPool) {
+    let app = app(&db);
+    let priya = person(&app, "priya").await;
+    let video = ready_video(&app, &priya).await;
+    let body = json!({ "visibility": "password", "password": "open sesame" });
+    change(&app, Method::PATCH, &path(&video, ""), &priya, body).await;
+    let guess = async |address: &str, password: &str| {
+        let request = Request::post(format!("{}/unlock", share(&video)))
+            .header(header::ORIGIN, SITE)
+            .header("x-test-address", address)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "password": password }).to_string()))
+            .unwrap();
+        send(&app, request).await.status.as_u16()
+    };
+    for _ in 0..10 {
+        assert_eq!(guess("1.1.1.1", "wrong one").await, 422);
+    }
+    // Even the right one has to wait now, but only from there.
+    assert_eq!(guess("1.1.1.1", "open sesame").await, 429);
+    assert_eq!(guess("2.2.2.2", "open sesame").await, 204);
+}
+
+#[sqlx::test]
+async fn an_expired_video_is_gone(db: PgPool) {
+    let app = app(&db);
+    let priya = person(&app, "priya").await;
+    let video = ready_video(&app, &priya).await;
+    let expiry = path(&video, "/expiry");
+    let set = async |body: Value| change(&app, Method::PUT, &expiry, &priya, body).await;
+    let now = OffsetDateTime::now_utc();
+    let soon = |minutes: i64| (now + time::Duration::minutes(minutes)).format(&Rfc3339).unwrap();
+
+    for bad in
+        [json!({ "at": soon(-5) }), json!({ "at": soon(60 * 24 * 400) }), json!({ "hours": 0 })]
+    {
+        assert_eq!(set(bad).await.body["code"], "expiry_invalid");
+    }
+    assert!(set(json!({ "hours": 24 })).await.body["expires_at"].is_string());
+    assert!(set(json!({})).await.body["expires_at"].is_null());
+
+    // No link outlives the video.
+    set(json!({ "at": soon(2) })).await;
+    let shared = get(&app, &share(&video), "").await.body;
+    let url = Url::parse(shared["url"].as_str().unwrap()).unwrap();
+    let (_, seconds) = url.query_pairs().find(|(name, _)| name == "X-Amz-Expires").unwrap();
+    assert!((100..=120).contains(&seconds.parse::<i32>().unwrap()), "{seconds}");
+    assert!(reqwest::get(url.clone()).await.unwrap().status().is_success());
+
+    sqlx::query("UPDATE videos SET expires_at = now()").execute(&db).await.unwrap();
+    for cookie in ["", &priya] {
+        assert_eq!(get(&app, &share(&video), cookie).await.status, StatusCode::NOT_FOUND);
+    }
+    assert_eq!(get(&app, &path(&video, "/download"), &priya).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(get(&app, "/v1/videos", &priya).await.body["videos"], json!([]));
+    // Too late to extend it.
+    assert_eq!(set(json!({ "hours": 24 })).await.status, StatusCode::NOT_FOUND);
+
+    videos::clean_up(&state(&db)).await;
+    assert_eq!(reqwest::get(url).await.unwrap().status(), 404, "the file is still there");
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM videos").fetch_one(&db).await.unwrap();
+    assert_eq!(left, 0);
 }

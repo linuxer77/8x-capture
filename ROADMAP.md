@@ -248,14 +248,14 @@ Then build:
 
 ### Expiry and password
 
-- [ ] Expiry choices, extend and remove
-- [ ] Hourly clean-up of files and data
-- [ ] Password with limited attempts
+- [x] Expiry choices, extend and remove
+- [x] Clean-up of files and data, every 30 seconds
+- [x] Password with limited attempts
 
 **Done when**
-- [ ] with a two-minute expiry, the page, the API and a copied file link all stop on time
-- [ ] the file is gone from R2 after clean-up
-- [ ] title and image stay hidden before the password is entered
+- [x] with an expiry about a minute away, the page, the API and a copied file link all stop on time
+- [x] the file is gone from storage after clean-up
+- [x] title and image stay hidden before the password is entered
 
 ### Comments and reactions
 

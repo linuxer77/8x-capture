@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import { addRecording, makeVideo } from "./tools/recordings";
+import { makeVideo } from "./tools/recordings";
+import { shareRecording } from "./tools/share";
 
 /**
  * Stands in for the outside services. `./check` starts the API with these
@@ -61,26 +61,11 @@ test.afterAll(() => server?.close());
 const video = (page: Page) => page.getByRole("region", { name: "Video" }).locator("video");
 const time = (page: Page) => video(page).evaluate((v: HTMLVideoElement) => v.currentTime);
 
-async function share(page: Page, file: Buffer, seconds: number, edits?: object) {
-  const id = await addRecording(page, file, seconds * 1000, edits);
-  await page.goto(`/sign-up?next=/edit/${id}`);
-  await page.getByLabel("Name").fill("Priya");
-  await page.getByLabel("Email").fill(`${randomUUID()}@example.com`);
-  await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByLabel("Title").fill("Cart total");
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
-  const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
-  await page.goto(path);
-  return path;
-}
-
 test("a walkthrough becomes a transcript, captions and a handoff", async ({ page, browser }, info) => {
   const shot = async (name: string, on = page) =>
     info.attach(name, { body: await on.screenshot({ fullPage: true }), contentType: "image/png" });
   const bookmarks = [{ id: "1", at: 5, label: "bug", note: "NaN here" }];
-  const path = await share(page, makeVideo(12, 1), 12, { bookmarks });
+  const path = await shareRecording(page, makeVideo(12, 1), 12, { bookmarks });
 
   // An owner without a transcript starts there.
   await shot("nothing-yet");
@@ -160,7 +145,7 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
 
 test("a video without speech sends nothing", async ({ page }) => {
   const before = asked.sound.length;
-  await share(page, makeVideo(4, 1, "1280x720", "anullsrc=r=48000"), 4);
+  await shareRecording(page, makeVideo(4, 1, "1280x720", "anullsrc=r=48000"), 4);
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByText("No speech found in this video.")).toBeVisible({ timeout: 20_000 });
   expect(asked.sound).toHaveLength(before);

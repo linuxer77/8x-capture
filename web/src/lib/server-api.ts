@@ -32,16 +32,17 @@ export async function hasGithub(): Promise<boolean> {
   return data?.github ?? false;
 }
 
-/** A shared video, or null when this visitor can't watch it, for whatever reason. */
-export const getShared = cache(async (shareId: string): Promise<SharedVideo | null> => {
+/** A shared video, "locked" when it needs a password, or null when this visitor can't watch it. */
+export const getShared = cache(async (shareId: string): Promise<SharedVideo | "locked" | null> => {
   await connection();
-  const { data, response } = await api.GET("/v1/share/{share_id}", {
+  const { data, error, response } = await api.GET("/v1/share/{share_id}", {
     params: { path: { share_id: shareId } },
     headers: { cookie: (await cookies()).toString() },
     cache: "no-store",
   });
   if (data) return data;
   if (response.status === 404) return null;
+  if (error?.code === "password_needed") return "locked";
   throw new Error(`The API answered ${response.status}`);
 });
 

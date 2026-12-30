@@ -27,7 +27,7 @@ sha2 = "0.11.3"
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "tls-rustls", "postgres", "macros", "migrate", "time", "uuid", "json"] }
 subtle = "2.6.1"
 thiserror = "2"
-time = { version = "0.3", features = ["serde", "formatting"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "net", "signal", "time"] }
 tower-http = { version = "0.7", features = ["trace", "timeout", "request-id"] }
 tracing = "0.1"

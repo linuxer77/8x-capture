@@ -7,6 +7,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
 import { DeleteRecording } from "@/components/delete-recording";
+import { Expiry } from "@/components/expiry";
 import { LinkButton } from "@/components/link-button";
 import { OwnVisibility } from "@/components/own-visibility";
 import { VisibilityChoice } from "@/components/visibility-choice";
@@ -197,18 +198,17 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
   }
 
   const video = changed ?? state.video;
+  const change = (next: OwnVideo) => {
+    setChanged(next);
+    onVideo(next);
+  };
   return (
     <Strip>
       <p className="min-w-0 flex-1 basis-40 font-medium" role="status">
         Your video is ready
       </p>
-      <OwnVisibility
-        video={video}
-        onChanged={(next) => {
-          setChanged(next);
-          onVideo(next);
-        }}
-      />
+      <OwnVisibility video={video} onChanged={change} />
+      <Expiry video={video} onChanged={change} />
       <LinkButton href={`/v/${video.share_id}`}>
         <ExternalLink aria-hidden size={16} strokeWidth={1.5} />
         Open

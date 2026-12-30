@@ -61,6 +61,9 @@ pub async fn create(
     {
         return Err(refused("video_invalid", "This doesn't look like a video."));
     }
+    if matches!(input.visibility, Visibility::Password) {
+        return Err(refused("password_later", "Share the video first, then set its password."));
+    }
     if input.duration_ms > MAX_DURATION_MS {
         return Err(refused("video_too_long", "Videos can be up to 30 minutes long."));
     }

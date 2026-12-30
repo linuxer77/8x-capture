@@ -111,6 +111,6 @@ fn name(secure: bool) -> &'static str {
     if secure { "__Host-session" } else { "session" }
 }
 
-fn hash(token: &str) -> Vec<u8> {
+pub fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token).to_vec()
 }

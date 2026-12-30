@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use axum::{
     Json,
     extract::{Path, State},
@@ -16,13 +14,10 @@ use super::{
     status,
 };
 use crate::{
-    AppState, access,
-    auth::Viewer,
+    AppState,
+    access::{self, Visitor},
     error::{ApiError, ErrorBody},
 };
-
-/// After a video is made private, a link someone already has works this long.
-pub const LINK_TTL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Serialize, ToSchema)]
 pub struct SharedVideo {
@@ -35,6 +30,9 @@ pub struct SharedVideo {
     pub has_poster: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// When it stops working and is deleted.
+    #[serde(with = "time::serde::rfc3339::option", skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<OffsetDateTime>,
     pub bookmarks: Vec<Bookmark>,
     /// Where to play it from, once it's ready. Works for 10 minutes.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -49,20 +47,22 @@ pub struct SharedVideo {
     get,
     path = "/v1/share/{share_id}",
     params(("share_id" = String, Path)),
-    responses((status = 200, body = SharedVideo), (status = 404, body = ErrorBody))
+    responses((status = 200, body = SharedVideo), (status = 401, body = ErrorBody), (status = 404, body = ErrorBody))
 )]
 pub async fn watch(
     State(state): State<AppState>,
-    Viewer(viewer): Viewer,
+    visitor: Visitor,
     Path(share_id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let video = access::watchable(&state.db, &share_id, viewer).await?;
+    let video = access::watchable(&state.db, &share_id, &visitor).await?;
     let owner_name = sqlx::query_scalar("SELECT name FROM users WHERE id = $1")
         .bind(video.owner_id)
         .fetch_one(&state.db)
         .await?;
     let url = match video.status.as_str() {
-        "ready" => Some(state.storage.signed_get(&video.file_key(), LINK_TTL, None).await?),
+        "ready" => {
+            Some(state.storage.signed_get(&video.file_key(), access::link_ttl(&video), None).await?)
+        }
         _ => None,
     };
     let shared = SharedVideo {
@@ -74,9 +74,10 @@ pub async fn watch(
         height: video.height,
         has_poster: video.has_poster,
         created_at: video.created_at,
+        expires_at: video.expires_at,
         bookmarks: bookmarks::of_video(&state.db, video.id).await?,
         url,
-        own: (viewer == Some(video.owner_id)).then(|| video.into()),
+        own: (visitor.user == Some(video.owner_id)).then(|| video.into()),
     };
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(shared)).into_response())
 }
@@ -88,19 +89,21 @@ pub async fn watch(
     params(("share_id" = String, Path)),
     responses(
         (status = 303, description = "Goes to the image"),
+        (status = 401, body = ErrorBody),
         (status = 404, body = ErrorBody),
     )
 )]
 pub async fn poster(
     State(state): State<AppState>,
-    Viewer(viewer): Viewer,
+    visitor: Visitor,
     Path(share_id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let video = access::watchable(&state.db, &share_id, viewer).await?;
+    let video = access::watchable(&state.db, &share_id, &visitor).await?;
     if !video.has_poster {
         return Err(ApiError::NotFound);
     }
-    let link = state.storage.signed_get(&video.poster_key(), LINK_TTL, None).await?;
+    let link =
+        state.storage.signed_get(&video.poster_key(), access::link_ttl(&video), None).await?;
     let headers =
         [(header::LOCATION, link), (header::CACHE_CONTROL, "private, max-age=300".into())];
     Ok((StatusCode::SEE_OTHER, headers).into_response())

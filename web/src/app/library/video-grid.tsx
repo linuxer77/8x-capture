@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CopyLink } from "@/components/copy-link";
-import { LocalTime } from "@/components/local-time";
+import { LocalTime, useLocal } from "@/components/local-time";
 import { VideoActions } from "@/components/video-actions";
 import { VisibilityIcon, visibilityLabels } from "@/components/visibility-choice";
 import type { OwnVideo } from "@/lib/api";
-import { clock } from "@/lib/format";
+import { clock, until } from "@/lib/format";
 
 type VideoGridProps = {
   videos: OwnVideo[];
@@ -53,6 +53,7 @@ export function VideoGrid({ videos, originals }: VideoGridProps) {
                 {visibilityLabels[video.visibility]}
               </span>
               <LocalTime at={video.created_at} />
+              {video.expires_at && <Expires at={video.expires_at} />}
             </p>
             <div className="mt-3 flex items-center gap-2">
               {video.status === "uploading" && original ? (
@@ -76,4 +77,8 @@ export function VideoGrid({ videos, originals }: VideoGridProps) {
       })}
     </ul>
   );
+}
+
+function Expires({ at }: { at: string }) {
+  return <span>{useLocal(() => `Expires ${until(Date.parse(at))}`)}</span>;
 }

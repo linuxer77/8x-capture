@@ -5,12 +5,12 @@ import { when } from "@/lib/format";
 
 const never = () => () => {};
 
-/** The visitor's own time zone, which the server doesn't know. */
+/** Text in the visitor's own time zone, which the server doesn't know. */
+export function useLocal(text: () => string) {
+  return useSyncExternalStore(never, text, () => "\u00a0");
+}
+
 export function LocalTime({ at }: { at: string }) {
-  const text = useSyncExternalStore(
-    never,
-    () => when(Date.parse(at)),
-    () => "\u00a0",
-  );
+  const text = useLocal(() => when(Date.parse(at)));
   return <time dateTime={at}>{text}</time>;
 }

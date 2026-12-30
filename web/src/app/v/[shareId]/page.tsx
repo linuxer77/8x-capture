@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LoadingMark } from "@/components/loading-mark";
 import { SiteHeader } from "@/components/site-header";
 import { getShared } from "@/lib/server-api";
+import { Locked } from "./locked";
 import { SharedView } from "./shared-view";
 
 const HIDDEN: Metadata = { robots: { index: false, follow: false } };
@@ -11,7 +12,7 @@ const HIDDEN: Metadata = { robots: { index: false, follow: false } };
 export async function generateMetadata({ params }: PageProps<"/v/[shareId]">): Promise<Metadata> {
   const { shareId } = await params;
   const video = await getShared(shareId).catch(() => null);
-  if (!video) return { ...HIDDEN, title: "Video" };
+  if (!video || video === "locked") return { ...HIDDEN, title: "Video" };
   const sent = await headers();
   const host = sent.get("x-forwarded-host") ?? sent.get("host");
   const scheme = sent.get("x-forwarded-proto") ?? "http";
@@ -52,11 +53,12 @@ async function Content({ params, searchParams }: PageProps<"/v/[shareId]">) {
       <div className="mx-auto mt-[20dvh] max-w-[440px]">
         <h1 className="text-title-2">This video isn’t available</h1>
         <p className="mt-3 text-text-2">
-          The link may be wrong, or the owner may have removed it or made it private.
+          The link may be wrong, or the owner may have removed it, made it private or set it to expire.
         </p>
       </div>
     );
   }
+  if (video === "locked") return <Locked shareId={shareId} />;
   const seconds = typeof t === "string" ? Number.parseFloat(t) : 0;
   return <SharedView key={shareId} shareId={shareId} video={video} startAt={seconds > 0 ? seconds : 0} />;
 }

@@ -18,8 +18,8 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 use crate::{
-    AppState, access,
-    auth::Viewer,
+    AppState,
+    access::{self, Visitor},
     config::AiConfig,
     error::{ApiError, ErrorBody},
 };
@@ -74,15 +74,15 @@ pub struct Offers {
     get,
     path = "/v1/share/{share_id}/notes",
     params(("share_id" = String, Path)),
-    responses((status = 200, body = Notes), (status = 404, body = ErrorBody))
+    responses((status = 200, body = Notes), (status = 401, body = ErrorBody), (status = 404, body = ErrorBody))
 )]
 pub async fn read_notes(
     State(state): State<AppState>,
-    Viewer(viewer): Viewer,
+    visitor: Visitor,
     Path(share_id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let video = access::watchable(&state.db, &share_id, viewer).await?;
-    let own = viewer == Some(video.owner_id);
+    let video = access::watchable(&state.db, &share_id, &visitor).await?;
+    let own = visitor.user == Some(video.owner_id);
     let mut transcript = transcript::status(&state.db, video.id).await?;
     let (mut plan, plan_body) = plan::of_video(&state.db, video.id).await?;
     // Only the owner needs to know that something is on its way, or went wrong.

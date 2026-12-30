@@ -77,8 +77,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] A restart in the middle still finishes the job, once
 - [x] Monthly limits: 60 minutes of transcripts, 10 plans. Failures don't count
 - [ ] Tried with the real Groq and Claude. So far only with local stand-ins, because there are no keys yet
-- [ ] Expiry
-- [ ] Password
+- [x] Expiry: 1 hour, 24 hours, 7 days or a date. Then the page, the API and even a copied file link stop working, and everything is deleted
+- [x] Password: until it's entered, the title and picture stay hidden. A new password locks everyone out. Guesses are limited
 - [ ] Comments and reactions
 
 ## Waiting for you

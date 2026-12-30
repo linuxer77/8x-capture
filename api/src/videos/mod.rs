@@ -18,7 +18,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 
 use crate::{
-    AppState,
+    AppState, access,
     auth::CurrentUser,
     error::{ApiError, ApiJson, ErrorBody},
 };
@@ -31,6 +31,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(list, upload::create))
         .routes(routes!(change, remove))
+        .routes(routes!(set_expiry))
         .routes(routes!(download))
         .routes(routes!(upload::progress))
         .routes(routes!(upload::links))
@@ -56,6 +57,8 @@ pub struct Video {
     pub upload_id: Option<String>,
     pub has_poster: bool,
     pub created_at: OffsetDateTime,
+    pub expires_at: Option<OffsetDateTime>,
+    pub password_hash: Option<String>,
 }
 
 impl Video {
@@ -80,6 +83,8 @@ pub enum Visibility {
     Private,
     /// Anyone with the link.
     Link,
+    /// Anyone with the link and the password.
+    Password,
 }
 
 impl Visibility {
@@ -87,6 +92,7 @@ impl Visibility {
         match self {
             Self::Private => "private",
             Self::Link => "link",
+            Self::Password => "password",
         }
     }
 }
@@ -112,6 +118,9 @@ pub struct OwnVideo {
     pub has_poster: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// When it stops working and is deleted.
+    #[serde(with = "time::serde::rfc3339::option", skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<OffsetDateTime>,
 }
 
 fn status(name: &str) -> VideoStatus {
@@ -131,24 +140,29 @@ impl From<Video> for OwnVideo {
             status: status(&video.status),
             visibility: match video.visibility.as_str() {
                 "link" => Visibility::Link,
+                "password" => Visibility::Password,
                 _ => Visibility::Private,
             },
             duration_ms: video.duration_ms,
             size: video.size,
             has_poster: video.has_poster,
             created_at: video.created_at,
+            expires_at: video.expires_at,
         }
     }
 }
 
-/// Someone else's video looks exactly like one that doesn't exist.
+/// Someone else's video, or an expired one, looks exactly like one that doesn't exist.
 pub async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<Video, ApiError> {
-    sqlx::query_as("SELECT * FROM videos WHERE id = $1 AND owner_id = $2")
-        .bind(id)
-        .bind(owner)
-        .fetch_optional(db)
-        .await?
-        .ok_or(ApiError::NotFound)
+    sqlx::query_as(
+        "SELECT * FROM videos WHERE id = $1 AND owner_id = $2
+         AND (expires_at IS NULL OR expires_at > now())",
+    )
+    .bind(id)
+    .bind(owner)
+    .fetch_optional(db)
+    .await?
+    .ok_or(ApiError::NotFound)
 }
 
 /// For work that isn't done on anyone's request.
@@ -185,6 +199,7 @@ pub async fn list(
 ) -> Result<Response, ApiError> {
     let mut videos: Vec<Video> = sqlx::query_as(
         "SELECT * FROM videos WHERE owner_id = $1 AND ($2::uuid IS NULL OR id < $2)
+             AND (expires_at IS NULL OR expires_at > now())
          ORDER BY id DESC LIMIT $3",
     )
     .bind(user)
@@ -203,6 +218,18 @@ pub async fn list(
 pub struct VideoChange {
     pub title: Option<String>,
     pub visibility: Option<Visibility>,
+    /// Needed when `visibility` becomes `password`. A new one locks out
+    /// everyone who used the old one.
+    pub password: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+pub struct ExpiryChange {
+    /// That many hours from now.
+    pub hours: Option<i32>,
+    /// Or at this moment. With neither, it never expires.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub at: Option<OffsetDateTime>,
 }
 
 /// Rename a video, or change who can watch it.
@@ -225,14 +252,104 @@ pub async fn change(
     ApiJson(input): ApiJson<VideoChange>,
 ) -> Result<Json<OwnVideo>, ApiError> {
     let title = input.title.as_deref().map(valid_title).transpose()?;
-    let video: Option<Video> = sqlx::query_as(
-        "UPDATE videos SET title = coalesce($3, title), visibility = coalesce($4, visibility)
-         WHERE id = $1 AND owner_id = $2 RETURNING *",
+    let hash = match input.password {
+        Some(password) => {
+            if !(6..=128).contains(&password.chars().count()) {
+                return Err(ApiError::Invalid {
+                    field: "password",
+                    code: "password_length",
+                    message: "Use between 6 and 128 characters.",
+                });
+            }
+            Some(state.auth.hash_password(password).await?)
+        }
+        None => None,
+    };
+    let mut change = state.db.begin().await?;
+    let before: Video = sqlx::query_as(
+        "SELECT * FROM videos WHERE id = $1 AND owner_id = $2
+         AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE",
     )
     .bind(id)
     .bind(user)
+    .fetch_optional(&mut *change)
+    .await?
+    .ok_or(ApiError::NotFound)?;
+    let visibility = match input.visibility {
+        Some(visibility) => visibility.as_str(),
+        None => &before.visibility,
+    };
+    let with_password = visibility == "password";
+    if with_password && hash.is_none() && before.password_hash.is_none() {
+        return Err(ApiError::Invalid {
+            field: "password",
+            code: "password_missing",
+            message: "Enter a password.",
+        });
+    }
+    if hash.is_some() || !with_password {
+        sqlx::query("DELETE FROM passes WHERE video_id = $1")
+            .bind(id)
+            .execute(&mut *change)
+            .await?;
+    }
+    let video: Video = sqlx::query_as(
+        "UPDATE videos SET title = coalesce($2, title), visibility = $3,
+             password_hash = CASE WHEN $3 = 'password' THEN coalesce($4, password_hash) END
+         WHERE id = $1 RETURNING *",
+    )
+    .bind(id)
     .bind(title)
-    .bind(input.visibility.map(Visibility::as_str))
+    .bind(visibility)
+    .bind(hash)
+    .fetch_one(&mut *change)
+    .await?;
+    change.commit().await?;
+    Ok(Json(video.into()))
+}
+
+/// Set when a video stops working, or remove that. It's deleted then.
+#[utoipa::path(
+    put,
+    path = "/v1/videos/{id}/expiry",
+    params(("id" = Uuid, Path)),
+    request_body = ExpiryChange,
+    responses(
+        (status = 200, body = OwnVideo),
+        (status = 401, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 422, body = ErrorBody),
+    )
+)]
+pub async fn set_expiry(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(id): Path<Uuid>,
+    ApiJson(input): ApiJson<ExpiryChange>,
+) -> Result<Json<OwnVideo>, ApiError> {
+    const YEAR: i32 = 366 * 24;
+    let now = OffsetDateTime::now_utc();
+    // Counted from the server's clock, because the browser's could be wrong.
+    let hours = |hours: i32| now + time::Duration::hours(hours.into());
+    let at = match input.hours {
+        Some(number) => Some(hours(number.clamp(0, YEAR + 1))),
+        None => input.at,
+    };
+    if at.is_some_and(|at| at < now + time::Duration::minutes(1) || at > hours(YEAR)) {
+        return Err(ApiError::Invalid {
+            field: "expiry",
+            code: "expiry_invalid",
+            message: "Choose a time between a minute and a year from now.",
+        });
+    }
+    let video: Option<Video> = sqlx::query_as(
+        "UPDATE videos SET expires_at = $3
+         WHERE id = $1 AND owner_id = $2 AND (expires_at IS NULL OR expires_at > now())
+         RETURNING *",
+    )
+    .bind(id)
+    .bind(user)
+    .bind(at)
     .fetch_optional(&state.db)
     .await?;
     Ok(Json(video.ok_or(ApiError::NotFound)?.into()))
@@ -291,7 +408,7 @@ pub async fn download(
     }
     let link = state
         .storage
-        .signed_get(&video.file_key(), share::LINK_TTL, Some(&attachment(&video.title)))
+        .signed_get(&video.file_key(), access::link_ttl(&video), Some(&attachment(&video.title)))
         .await?;
     Ok((
         StatusCode::SEE_OTHER,

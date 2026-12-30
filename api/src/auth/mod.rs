@@ -23,8 +23,8 @@ use crate::{
     config::AuthConfig,
     error::{ApiError, ApiJson, ErrorBody},
 };
-use rate_limit::Limit;
-pub use session::{CurrentUser, Viewer};
+pub use rate_limit::Limit;
+pub use session::{CurrentUser, Viewer, hash as hash_token, random_token, read_cookie};
 
 const LOGIN_BY_ACCOUNT: Limit = Limit { name: "login-account", max: 10, minutes: 15 };
 const LOGIN_BY_ADDRESS: Limit = Limit { name: "login-address", max: 50, minutes: 15 };
@@ -51,7 +51,19 @@ impl Auth {
         self.config.public_url.starts_with("https://")
     }
 
-    fn client_address<'a>(&self, headers: &'a HeaderMap) -> Option<&'a str> {
+    pub fn cookie(&self, name: &str, value: &str, max_age: i64) -> String {
+        session::cookie(name, value, max_age, self.secure())
+    }
+
+    pub async fn hash_password(&self, password: String) -> Result<String, ApiError> {
+        password::hash(&self.hashing, password).await
+    }
+
+    pub async fn password_matches(&self, given: String, hash: String) -> Result<bool, ApiError> {
+        password::verify(&self.hashing, given, Some(hash)).await
+    }
+
+    pub fn client_address<'a>(&self, headers: &'a HeaderMap) -> Option<&'a str> {
         let value = headers.get(self.config.client_ip_header.as_deref()?)?.to_str().ok()?;
         value.split(',').next().map(str::trim).filter(|address| !address.is_empty())
     }

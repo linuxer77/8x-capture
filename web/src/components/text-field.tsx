@@ -70,10 +70,11 @@ export function TextField({ type = "text", autoComplete, defaultValue, maxLength
 
 type PasswordFieldProps = Omit<FieldFrameProps, "children"> & {
   isNew?: boolean;
+  minLength?: number;
   onEdit: () => void;
 };
 
-export function PasswordField({ isNew = false, onEdit, ...frame }: PasswordFieldProps) {
+export function PasswordField({ isNew = false, minLength = isNew ? 10 : undefined, onEdit, ...frame }: PasswordFieldProps) {
   return (
     <FieldFrame {...frame}>
       <PasswordInput
@@ -84,7 +85,7 @@ export function PasswordField({ isNew = false, onEdit, ...frame }: PasswordField
         className="relative"
       >
         <PasswordInputControl
-          minLength={isNew ? 10 : undefined}
+          minLength={minLength}
           maxLength={128}
           className={`${box} pr-12`}
         />

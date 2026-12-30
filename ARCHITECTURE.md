@@ -180,6 +180,7 @@ api/src/
 |---|---|
 | `users`, `sessions`, `oauth_accounts` | accounts; only a hash of each session token |
 | `videos` | owner, share id, title, status, visibility, file size, length, dimensions, R2 upload id |
+| `passes` | which browsers entered a video's password; only hashes |
 | `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
 | `comments`, `reactions` | time, text, author or guest name |
@@ -202,7 +203,7 @@ POST   /v1/videos                              GET  /v1/videos?cursor=
 PATCH  /v1/videos/:id                          DELETE /v1/videos/:id
 GET    /v1/videos/:id/upload                   (what has already arrived)
 POST   /v1/videos/:id/upload/links             POST /v1/videos/:id/upload/complete
-GET    /v1/videos/:id/download
+GET    /v1/videos/:id/download                 PUT  /v1/videos/:id/expiry
 GET    /v1/share/:shareId                      (includes a short-lived video link)
 GET    /v1/share/:shareId/poster               POST /v1/share/:shareId/unlock
 GET/POST /v1/share/:shareId/comments | reactions | views
@@ -221,6 +222,8 @@ Jobs live in PostgreSQL and are picked up with `FOR UPDATE SKIP LOCKED`. No Redi
 
 The bucket is private. To play a video, the page asks our API, which checks visibility, password and expiry, then returns a signed R2 link.
 
+- A visitor who enters the right password gets a cookie that works for 7 days, for that video only. Changing the password makes all of them useless.
+- An expired video is gone at once for everyone, its owner too. The next clean-up, within 30 seconds, deletes its row, files, transcript and plan.
 - A link lasts **10 minutes or until the video expires, whichever is sooner**.
 - The player fetches a new one when needed and keeps its position.
 - So making a video private takes full effect within 10 minutes. This is a known trade-off. Instant cut-off would mean checking every video request ourselves.

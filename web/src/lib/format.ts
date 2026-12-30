@@ -33,6 +33,20 @@ export function when(at: number) {
   return `${name} at ${time.format(date)}`;
 }
 
+/** "today at 14:20", or "on 28 Dec 2026 at 14:20", for something still to come. */
+export function until(at: number) {
+  const date = new Date(at);
+  const now = new Date();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const name =
+    date.toDateString() === now.toDateString()
+      ? "today"
+      : date.toDateString() === tomorrow.toDateString()
+        ? "tomorrow"
+        : `on ${day.format(date)}`;
+  return `${name} at ${time.format(date)}`;
+}
+
 /** "00:03.2", for places where a tenth of a second matters. */
 export function exactTime(seconds: number) {
   const tenths = Math.round(seconds * 10);
