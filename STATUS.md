@@ -104,7 +104,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 - [x] Reads the text in the shared copy, in the owner's browser. By itself with "Share when I stop", or with a button under the video
 - [x] Search what was said and shown, jump there, and see it outlined in the picture
-- [x] **Copy text** in the player: the picture goes dark, its text lights up, and a tap copies a line. Drag for a part, or copy all. Anyone watching can do it. About 3 seconds the first time and 1.4 after that, here
+- [x] **Pause to copy:** pausing outlines the text in the picture, and a tap copies a line. Drag for a part, or copy all. The Copy text button also darkens the picture. Anyone watching can do it. Checked in Chrome and Firefox. About 3 seconds the first time and 1.4 after that, here
 - [x] Icons and text too small to read are left out, instead of turning into nonsense. Checked on six made-up desktops
 - [x] Ask AI and the handoff get it too. With the real DeepSeek, a silent recording of a failed checkout became a plan naming `src/cart/total.ts:42:18`, and an ordinary screen became no steps
 - [x] An 8-second recording took about 7 seconds here

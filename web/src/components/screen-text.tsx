@@ -52,7 +52,12 @@ export function FoundText({ lines, ratio }: { lines: ScreenLine[]; ratio: number
   );
 }
 
-export type Looked = { lines?: ScreenLine[]; failed?: boolean };
+export type Looked = {
+  lines?: ScreenLine[];
+  failed?: boolean;
+  /** It was only paused. The picture stays as it is, and a click beside the text still plays it. */
+  quiet?: boolean;
+};
 type CopyFromPictureProps = { looked: Looked; ratio: number; full: boolean; onClose: () => void };
 
 /**
@@ -60,7 +65,7 @@ type CopyFromPictureProps = { looked: Looked; ratio: number; full: boolean; onCl
  * The letters themselves are there too, without being seen. Each word is as wide as in the
  * picture, so a selection lands on it.
  */
-export function CopyFromPicture({ looked: { lines, failed }, ratio, full, onClose }: CopyFromPictureProps) {
+export function CopyFromPicture({ looked: { lines, failed, quiet }, ratio, full, onClose }: CopyFromPictureProps) {
   const hole = useId();
   const [copied, setCopied] = useState<{ text: string; line?: number; failed?: boolean }>();
   const rows = useMemo(
@@ -103,10 +108,12 @@ export function CopyFromPicture({ looked: { lines, failed }, ratio, full, onClos
   }
 
   const none = failed || lines?.length === 0;
+  if (quiet && !lines?.length) return null;
+  const over = full || quiet;
   return (
     <>
-      <OverPicture ratio={ratio} above={full ? undefined : "max-sm:bottom-12"}>
-        <svg aria-hidden viewBox="0 0 1 1" preserveAspectRatio="none" className="text-lit absolute inset-0 size-full">
+      <OverPicture ratio={ratio} above={over ? undefined : "max-sm:bottom-12"}>
+        {!quiet && <svg aria-hidden viewBox="0 0 1 1" preserveAspectRatio="none" className="text-lit absolute inset-0 size-full">
           <mask id={hole}>
             <rect width="1" height="1" fill="#fff" />
             {lines?.map(({ x, y, w, h }, index) => (
@@ -114,14 +121,14 @@ export function CopyFromPicture({ looked: { lines, failed }, ratio, full, onClos
             ))}
           </mask>
           <rect width="1" height="1" fill="#000" fillOpacity={none ? 0.4 : 0.62} mask={lines ? `url(#${hole})` : undefined} />
-        </svg>
+        </svg>}
         {!lines && !failed && <span aria-hidden className="looking absolute inset-0" />}
         {lines && rows && (
           <div
             role="group"
             aria-label="Text in the picture"
             style={{ fontFamily: FONT }}
-            className="pointer-events-auto absolute inset-0"
+            className={`absolute inset-0 *:pointer-events-auto ${quiet ? "" : "pointer-events-auto"}`}
             onClick={click}
             onKeyDown={press}
           >
@@ -148,10 +155,10 @@ export function CopyFromPicture({ looked: { lines, failed }, ratio, full, onClos
       </OverPicture>
       {/* Under the picture on a phone, where it would cover too much of it. */}
       <div
-        className={`pointer-events-none flex justify-center ${full ? "absolute inset-x-2 bottom-4" : "max-sm:h-12 max-sm:border-t max-sm:border-line sm:absolute sm:inset-x-2 sm:bottom-4"}`}
+        className={`pointer-events-none flex justify-center ${quiet && !copied ? "max-sm:hidden" : ""} ${over ? "absolute inset-x-2 bottom-4" : "max-sm:h-12 max-sm:border-t max-sm:border-line sm:absolute sm:inset-x-2 sm:bottom-4"}`}
       >
         <div
-          className={`pointer-events-auto flex min-h-11 max-w-full items-center gap-1 text-small ${full ? "" : "max-sm:w-full max-sm:bg-transparent max-sm:ring-0"} rounded-control bg-black/85 pl-4 ring-1 ring-white/20`}
+          className={`pointer-events-auto flex min-h-11 max-w-full items-center gap-1 text-small ${over ? "" : "max-sm:w-full max-sm:bg-transparent max-sm:ring-0"} rounded-control bg-black/85 pl-4 ring-1 ring-white/20`}
         >
           <p role="status" className="min-w-0 flex-1 truncate py-2 pr-2">
             {failed

@@ -224,9 +224,20 @@ test("a silent video can be read: copied from, searched and asked about", async 
   await guest.keyboard.press("k");
   await expect(text).toHaveCount(0);
   await expect.poll(() => time(guest)).toBeGreaterThan(3.3);
+
+  // Pausing is enough. The picture stays as it is, and a click beside the text plays on.
   const again = Date.now();
-  await guest.keyboard.press("t");
+  await video(guest).click({ position: { x: 600, y: 420 } });
   const line = text.getByRole("button", { name: /TypeError/ });
+  await expect(line).toBeVisible({ timeout: 10_000 });
+  await line.click();
+  await expect.poll(clip).toContain(sure);
+  expect(await isPaused()).toBe(true);
+  await shot("paused", guest);
+  await guest.mouse.click((await video(guest).boundingBox())!.x + 600, (await video(guest).boundingBox())!.y + 420);
+  await expect.poll(isPaused).toBe(false);
+  await expect(text).toHaveCount(0);
+  await guest.keyboard.press("t");
   await expect(line).toBeVisible({ timeout: 10_000 });
   info.annotations.push({ type: "next look in ms", description: `${Date.now() - again}` });
   expect(await isPaused()).toBe(true);

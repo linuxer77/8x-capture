@@ -46,6 +46,8 @@ type PlayerProps = {
 
 const SPEEDS = ["0.75", "1", "1.25", "1.5", "2"].map((value) => ({ value, label: `${value}×` }));
 
+const isSavingData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+
 export function Player({
   ref,
   bookmarks = [],
@@ -135,30 +137,42 @@ export function Player({
 
   useImperativeHandle(ref, () => ({ seek, show }));
 
+  const paused = !playing && (started || time > 0);
+  const ms = Math.round(time * 1000);
+
   /** The picture changes, so the text found in it is no longer there. */
   function stopLooking() {
     look.current++;
     setLooked(undefined);
   }
 
-  async function startLooking() {
+  async function startLooking(quiet = false) {
     const main = video.current;
     if (!main) return;
-    if (looked && !looked.failed) return stopLooking();
+    if (!quiet && looked?.quiet && looked.lines) return setLooked({ lines: looked.lines });
+    if (looked && !looked.quiet && !looked.failed) return stopLooking();
     main.pause();
     // A step this small shows the video itself, instead of its preview image.
     if (!main.currentTime) main.currentTime = 0.001;
     const mine = ++look.current;
-    setLooked({});
+    setLooked({ quiet });
     const found = await lookAt(main).then(
-      (lines): Looked => ({ lines }),
-      (): Looked => ({ failed: true }),
+      (lines): Looked => ({ lines, quiet }),
+      (): Looked => ({ failed: true, quiet }),
     );
     if (mine === look.current) setLooked(found);
   }
 
-  const paused = !playing && (started || time > 0);
-  const ms = Math.round(time * 1000);
+  // Pausing is enough to copy what's in the picture. It waits a moment, for someone who is still searching.
+  const glance = useEffectEvent(() => {
+    if (ratio && !looked && !isSavingData()) void startLooking(true);
+  });
+  useEffect(() => {
+    if (!paused) return;
+    const timer = setTimeout(glance, 300);
+    return () => clearTimeout(timer);
+  }, [paused, ms]);
+
   const wanted = marked?.trim().toLowerCase();
   const found = useMemo(
     () =>
@@ -272,6 +286,8 @@ export function Player({
           onSeeking={(event) => event.currentTarget.currentTime > 0.01 && stopLooking()}
           onPlay={() => {
             stopLooking();
+            // By the time it's paused, the reader is ready.
+            if (ratio && !isSavingData()) prepareToLook();
             setStarted(true);
             setPlaying(true);
           }}
@@ -298,7 +314,7 @@ export function Player({
             />
           )}
         </video>
-        {ratio && !looked && found.length > 0 && <FoundText lines={found} ratio={ratio} />}
+        {ratio && (!looked || looked.quiet) && found.length > 0 && <FoundText lines={found} ratio={ratio} />}
         {ratio && looked && <CopyFromPicture looked={looked} ratio={ratio} full={full} onClose={stopLooking} />}
         {!started && !looked && !found.length && (
           <span
@@ -393,11 +409,11 @@ export function Player({
         {ratio && (
           <button
             type="button"
-            aria-pressed={Boolean(looked)}
+            aria-pressed={Boolean(looked && !looked.quiet)}
             onPointerEnter={prepareToLook}
             onClick={() => void startLooking()}
             title="Copy text from the picture"
-            className={`press flex h-11 shrink-0 items-center gap-2 rounded-control px-3 text-small font-medium whitespace-nowrap hover:bg-raised ${looked ? "bg-raised" : ""}`}
+            className={`press flex h-11 shrink-0 items-center gap-2 rounded-control px-3 text-small font-medium whitespace-nowrap hover:bg-raised ${looked && !looked.quiet ? "bg-raised" : ""}`}
           >
             <ScanText aria-hidden size={20} strokeWidth={1.5} />
             <span className="max-sm:sr-only">Copy text</span>

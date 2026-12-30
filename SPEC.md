@@ -266,7 +266,7 @@ The text in the picture becomes something you can search, copy and hand over, al
 
 - **AC1** It's read in the owner's browser from the shared copy only. The API gets words, times and places, never a picture.
 - **AC2** Anyone who can watch can search it. The same rule decides both.
-- **AC2b** Copy text reads the picture that's showing, on the viewer's own device. A tap copies a line, a drag copies a part. It needs nothing prepared, and nothing is sent.
+- **AC2b** Pausing, or Copy text, reads the picture that's showing, on the viewer's own device. A click beside the text still plays the video. With the browser's data saver on, only Copy text reads. A tap copies a line, a drag copies a part. It needs nothing prepared, and nothing is sent.
 - **AC2c** What the reader isn't sure of, such as icons and tiny text, is left out.
 - **AC3** Ask AI and the plan get each text once, with the moment it appeared, and the page says so before it's sent.
 - **AC4** The owner can remove it, and it's deleted with the video. It's never logged.

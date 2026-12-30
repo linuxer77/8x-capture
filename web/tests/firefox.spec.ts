@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 import { startFirefox } from "./tools/firefox";
 import { makePrivateVideo } from "./tools/private";
-import { inspect } from "./tools/recordings";
+import { inspect, makeSilentBug } from "./tools/recordings";
+import { shareRecording } from "./tools/share";
 
 function installed() {
   try {
@@ -160,4 +161,19 @@ test("Firefox finds private details", { tag: "@scan" }, async ({ baseURL }, info
   for (const part of ["maren.holt@", "accounts@tidewater", "7700 900", "4242 4242", "tR4wLq92xz", "hb_live_", "copper-Lantern"]) {
     expect(words).toContain(part);
   }
+});
+
+test("in Firefox, text is copied from a paused video", async ({ page, baseURL }, info) => {
+  const { file } = await makeSilentBug(await page.context().newPage());
+  await page.bringToFront();
+  const path = await shareRecording(page, file, 8);
+  const tab = await firefox.open(`${baseURL}${path}`);
+  await tab.click("Play");
+  await expect.poll(() => video<number>(tab, "video.currentTime"), { timeout: 15_000 }).toBeGreaterThan(3.3);
+  await tab.click("Pause");
+  const name = () => tab.run<string>("document.querySelector('[data-line][aria-label*=TypeError]')?.ariaLabel");
+  await expect.poll(name, { timeout: 30_000 }).toContain("Cannot read properties");
+  await tab.click(await name());
+  await expect.poll(() => text(tab)).toContain("Copied “TypeError");
+  await info.attach("firefox", { body: await tab.picture(), contentType: "image/png" });
 });

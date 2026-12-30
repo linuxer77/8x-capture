@@ -25,6 +25,8 @@ const LATIN = new Map([..."АВЕКМНОРСТУХІаеорсухі"].map((let
 export type Box = [x: number, y: number, width: number, height: number];
 /** One line of text on the screen. `at` is where each letter is, in pixels, and `sure` how sure the reader is of it. */
 export type Line = { box: Box; text: string; at: number[]; sure: number[]; spans: Span[] };
+/** Enough for a screen full of code. Finding private details looks at every moment, so it has lower limits. */
+export const FULL_SCREEN = { lines: 400, pieces: 900 };
 export type Reading = { lines: Line[]; codes: Box[] };
 
 type Letter = { letter: string; at: number; sure: number };
@@ -67,7 +69,7 @@ export async function loadFlinch(judging = true) {
   const strip = pen(LINE_WIDE, LINE_HIGH);
   let before: Piece[] = [];
 
-  return async function read(frame: OffscreenCanvas): Promise<Reading> {
+  return async function read(frame: OffscreenCanvas, most = { lines: MOST_LINES, pieces: MOST_PIECES }): Promise<Reading> {
     const { width, height } = frame;
     const scale = Math.min(WIDE / width, HIGH / height);
     const [padX, padY] = [Math.floor((WIDE - Math.round(width * scale)) / 2), Math.floor((HIGH - Math.round(height * scale)) / 2)];
@@ -92,7 +94,7 @@ export async function loadFlinch(judging = true) {
           return within(x, y, w, h, Math.max(3, 0.04 * w), Math.max(2, 0.42 * h), width, height);
         })
         .filter(([, , w, h]) => w >= 6 && h >= 5),
-    ).slice(0, MOST_LINES);
+    ).slice(0, most.lines);
     const codes = islands(heat.subarray(ACROSS * DOWN), QR, false)
       .filter(({ area, most }) => area >= 6 || (area >= 3 && most >= 2))
       .map(({ box }) => within(...place(box), 10, 7, width, height))
@@ -100,7 +102,7 @@ export async function loadFlinch(judging = true) {
 
     // Long lines are read in overlapping pieces. The largest lines go first when there are too many.
     const rows = lines.map((box) => ({ box, pieces: cut(box) }));
-    let room = MOST_PIECES;
+    let room = most.pieces;
     const kept = new Set(
       [...rows]
         .sort((a, b) => weight(b.box) - weight(a.box))

@@ -21,7 +21,33 @@ export default function Home() {
         </div>
         <Hero />
 
-        <section id="how" className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
+        <section id="how" className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20`}>
+          <div className="relative w-full lg:order-first max-lg:order-last">
+            <PrismLight kind="fan" className="prism-drift -inset-x-[40%] -inset-y-[30%] opacity-60" />
+            <div className="prism-rim overflow-hidden rounded-video">
+              <Image
+                src="/demo/screen.webp"
+                alt="A paused video of a checkout page with a thin outline around its text. The TypeError line was tapped, and a bar says it was copied"
+                width={1560}
+                height={1078}
+                unoptimized
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div>
+            <Words title="Pause the video." rest="Copy what’s on it.">
+              An error, a command, a link. Tap it in the picture, and it’s copied.
+            </Words>
+            <dl className="mt-8 border-t border-line-strong">
+              <Point term="No more retyping">Tap a line, drag over a part, or copy all of it.</Point>
+              <Point term="Works for anyone">Whoever has the link can do it, without an account.</Point>
+              <Point term="Search it too">Type TypeError and land on the second it appeared.</Point>
+            </dl>
+          </div>
+        </section>
+
+        <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
           <Words title="Point at the bug." rest="Mark the moment.">
             Draw on the picture while you record, and mark a bug, change or decision.
           </Words>
@@ -37,32 +63,6 @@ export default function Home() {
                 className="w-full"
               />
             </div>
-          </div>
-        </section>
-
-        <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20`}>
-          <div className="relative w-full lg:order-first max-lg:order-last">
-            <PrismLight kind="fan" className="prism-drift -inset-x-[40%] -inset-y-[30%] opacity-60" />
-            <div className="prism-rim overflow-hidden rounded-video">
-              <Image
-                src="/demo/screen.webp"
-                alt="A paused video of a checkout page with its text lit up. The TypeError line is outlined, and a bar says it was copied"
-                width={1560}
-                height={1078}
-                unoptimized
-                className="w-full"
-              />
-            </div>
-          </div>
-          <div>
-            <Words title="Say nothing." rest="It reads the screen.">
-              Pause, tap the text in the picture, and it’s copied. Or search for it.
-            </Words>
-            <dl className="mt-8 border-t border-line-strong">
-              <Point term="Find the error">Type TypeError and land on the second it appeared.</Point>
-              <Point term="Skip the talking">A silent recording still becomes a handoff.</Point>
-              <Point term="Keep secrets out">Only the finished copy is read, so hidden text isn’t in it.</Point>
-            </dl>
           </div>
         </section>
 
@@ -97,7 +97,7 @@ export default function Home() {
 
         <section className={`${wide} ${gap} grid items-start gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
           <Words title="Say it once." rest="Hand over a plan.">
-            What you said becomes steps linked to the video, ready to copy.
+            What you said, or only showed, becomes steps linked to the video.
           </Words>
           <picture>
             <source media="(max-width: 640px)" srcSet="/demo/plan-phone.webp" />

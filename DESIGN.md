@@ -180,6 +180,7 @@ One shared component for the player and the editor.
 
 ### Editor masks
 
+- **Paused:** the text in the picture gets a thin outline and can be tapped. The picture stays as it is.
 - **Copy text:** the picture goes dark except for its text, which gets a thin white outline. A bar at the bottom says what to do and what was copied. On a phone the bar is under the picture.
 - **Hide:** the real blur or box in the preview, with a thin white outline while selected.
 - **Highlight:** everything outside is dimmed by 60%.

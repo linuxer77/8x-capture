@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   // first-party and the API needs no cross-site setup.
   rewrites: async () => [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }],
   headers: async () => [
+    // Their names change with their version, so they never have to be asked for again.
+    { source: "/flinch/:file*.onnx", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     {
       source: "/:path*",
       headers: [

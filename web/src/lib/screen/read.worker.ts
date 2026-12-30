@@ -1,6 +1,6 @@
 import { ALL_FORMATS, BlobSource, Input, UrlSource, VideoSampleSink } from "mediabunny";
 import type { ScreenLine } from "@/lib/api";
-import { loadFlinch } from "../find/flinch";
+import { FULL_SCREEN, loadFlinch } from "../find/flinch";
 import { place } from "./place";
 
 export type ReadMessage = { share: number } | { done: ScreenLine[] } | { failed: string };
@@ -61,7 +61,7 @@ async function readScreen(video: string | Blob) {
     if (before && !differs(before, now)) continue;
     before = now;
     const ms = Math.round(time * 1000);
-    const next = (await read(paper.canvas)).lines.flatMap((line) => place(line, ms, width, height));
+    const next = (await read(paper.canvas, FULL_SCREEN)).lines.flatMap((line) => place(line, ms, width, height));
     const still = next.map((line) => showing.find((other) => isSame(other, line)) ?? line);
     for (const line of showing) if (!still.includes(line)) line.end_ms = ms;
     all.push(...still.filter((line) => !showing.includes(line)));

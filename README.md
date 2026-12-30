@@ -16,7 +16,7 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - **Press Stop and it's shared:** the link, transcript and handoff make themselves. Turn that off to edit first
 - **Share** a link that anyone can watch without an account, with an optional password and expiry. You choose whether viewers can download it
 - **Hear back:** comments and reactions at a moment in the video
-- **Copy text from the video:** press Copy text, and the text in the picture lights up. Tap a line to copy it. It's read on the viewer's own device
+- **Copy text from the video:** pause, and tap any line in the picture to copy it, or drag over a part. It's read on the viewer's own device
 - **Read the screen:** search for any text that was shown and jump to it. A recording without a word still becomes a plan. It's read on your computer from the shared copy, so what you hid isn't in it
 - **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent. Both can be copied as Markdown
 - **Ask the video:** a question gets a short answer with the moments it comes from, or "the video doesn't say"
