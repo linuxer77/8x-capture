@@ -3,7 +3,7 @@
 What works, what doesn't yet, and what we're waiting for. Updated after every milestone.
 The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
-**Last updated:** 30 December 2026, 21:25
+**Last updated:** 30 December 2026, 22:15
 
 ## At a glance
 
@@ -17,7 +17,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here, with the real Groq and DeepSeek. Needs your try |
 | M6 | Launch | Landing page, demo, submission | Landing page, demo, README and note are done. Going online is next |
 
-**Later, after submission:** AI summary, view counts, search, masks while recording, automatic blur.
+**Later, after submission:** AI summary, view counts, search, masks while recording.
 
 ## Done
 
@@ -52,7 +52,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] The uploaded file is identical to the prepared one
 - [x] Anyone with the link, or only you. A private, deleted or wrong link all look the same
 - [x] Player with speed, volume, full screen, keyboard and `?t=` links
-- [x] Recordings page: rename, copy link, download, delete
+- [x] Recordings page: what's on this computer and what's uploaded, each with its next step. Manage access, rename, copy link, download, delete
 - [x] Download a recording without sharing it and without an account. Nothing is sent
 - [x] The owner decides whether viewers can download. Off at first
 - [x] Shares from Chrome and Firefox, and plays in both
@@ -94,16 +94,20 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] README and the submission note
 - [ ] Online, and tested there
 
-## Automatic hiding
+## Find private details
 
-Not built. The recommendation is to run it on the user's computer and never on our server, because the server would have to receive the screen before anything is hidden. The model we'd use, Blink-4.3M, needs its makers' approval before it can be downloaded.
+- [x] A button in the editor that hides emails, keys, passwords, names, card and phone numbers. It runs on your computer, in Chrome and Firefox
+- [x] Everything found is hidden first. You switch off what's fine to show
+- [x] Keeps hiding while the page scrolls: 7 of 7 invented details, in every frame of the test video
+- [x] On our demo: the key, 6 names and 6 emails, plus 2 things that aren't private
+- [ ] Faster. A busy recording takes about 1.5 times its own length here
+- [ ] Tried on your own recordings. It will miss some things
 
 ## Waiting for you
 
 | What | Needed for |
 |---|---|
 | GitHub sign-in keys in `api/.env` | GitHub sign-in |
-| Access to Blink-4.3M from your Hugging Face account, and permission to use it on a public site | Automatic hiding |
 | Should your email be hidden in the session logs? | Making the repo public |
 
 ## Not tested yet

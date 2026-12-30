@@ -12,8 +12,10 @@ import type { LocalRecording } from "@/lib/recorder/store";
 import { editAgain, useSharing } from "@/lib/share/session";
 import { CameraBox, MaskBox } from "./boxes";
 import { Panel } from "./panel";
+import { PrivateDetails } from "./private-details";
 import { Tracks } from "./tracks";
 import { useEdits } from "./use-edits";
+import { useFind } from "./use-find";
 
 type EditorProps = { recording: LocalRecording; screen: string; camera?: string };
 
@@ -36,6 +38,7 @@ export function Editor({ recording, screen, camera }: EditorProps) {
   const busy = sharing?.phase === "preparing" || sharing?.phase === "uploading";
   const shared = sharing?.phase === "ready" || !!recording.shared?.ready;
   const locked = busy || shared;
+  const { finding, start, cancel, close } = useFind(recording, edits, commit, locked);
   const active = new Set(masksAt(edits, time).map(({ id }) => id));
 
   /** The same drawing the finished video gets. */
@@ -347,6 +350,21 @@ export function Editor({ recording, screen, camera }: EditorProps) {
               hasCamera={!!camera}
               names={names}
               selected={selected}
+              privateDetails={
+                <PrivateDetails
+                  finding={finding}
+                  edits={edits}
+                  onStart={start}
+                  onCancel={cancel}
+                  onClose={close}
+                  onSeek={(to) => {
+                    video.current?.pause();
+                    setSelected(undefined);
+                    seek(to);
+                  }}
+                  commit={commit}
+                />
+              }
               onAddMask={addMask}
               onAddBookmark={addBookmark}
               onSeek={seek}
@@ -359,11 +377,14 @@ export function Editor({ recording, screen, camera }: EditorProps) {
   );
 }
 
-/** "Hide 1", "Hide 2", "Highlight 1". */
+/** "Hide 1", "Hide 2, part 1", "Highlight 1". */
 function nameMasks(masks: Mask[]) {
   let [hidden, bright] = [0, 0];
   return new Map(
-    masks.map(({ id, kind }) => [id, kind === "highlight" ? `Highlight ${++bright}` : `Hide ${++hidden}`]),
+    [...Map.groupBy(masks, ({ id, group }) => group ?? id).values()].flatMap((group) => {
+      const name = group[0].kind === "highlight" ? `Highlight ${++bright}` : `Hide ${++hidden}`;
+      return group.map(({ id }, at) => [id, group.length > 1 ? `${name}, part ${at + 1}` : name] as const);
+    }),
   );
 }
 

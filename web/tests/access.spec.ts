@@ -29,7 +29,7 @@ test("a password hides the video until it's entered", async ({ page, browser }, 
   const field = other.getByLabel("Password", { exact: true });
   await field.fill("open sesame?");
   await other.getByRole("button", { name: "Watch video" }).click();
-  await expect(other.getByText("That password isn't right.")).toBeVisible();
+  await expect(other.getByText("That password isn't right.").first()).toBeVisible();
   await info.attach("locked", { body: await other.screenshot(), contentType: "image/png" });
   await field.fill("open sesame");
   await other.keyboard.press("Enter");

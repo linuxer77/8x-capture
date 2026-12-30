@@ -3,6 +3,8 @@ import type { LocalRecording } from "./recorder/store";
 /** Places and sizes are shares of the picture, from 0 to 1. Times are seconds in the original. */
 export type Mask = {
   id: string;
+  /** Boxes that hide the same thing at different moments. */
+  group?: string;
   kind: "blur" | "box" | "highlight";
   x: number;
   y: number;
@@ -65,7 +67,7 @@ export const isTrimmed = (edits: Edits, duration: number) =>
 
 /** Changes whenever the finished video would look or sound different. */
 export function fingerprint({ start, end, masks, camera, drawings }: Edits) {
-  const parts = [start, end, masks.map((mask) => ({ ...mask, id: undefined })), camera];
+  const parts = [start, end, masks.map((mask) => ({ ...mask, id: undefined, group: undefined })), camera];
   return JSON.stringify(drawings.length ? [...parts, drawings] : parts);
 }
 

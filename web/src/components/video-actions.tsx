@@ -11,15 +11,13 @@ import {
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import { Ellipsis } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/button";
+import { item, menu } from "@/components/menu";
 import { backdrop, panel } from "@/components/panel";
 import { TextField } from "@/components/text-field";
 import { api, type OwnVideo } from "@/lib/api";
 import { listRecordings, updateRecording } from "@/lib/recorder/store";
-
-const item =
-  "flex min-h-9 w-full cursor-default items-center rounded-small px-2 py-1.5 outline-none data-highlighted:bg-line-strong pointer-coarse:min-h-11";
 
 const NO_CONNECTION = "That didn’t reach the server. Check your connection, then try again.";
 
@@ -27,17 +25,26 @@ type VideoActionsProps = {
   video: OwnVideo;
   onRenamed: (video: OwnVideo) => void;
   onDeleted: () => void;
+  /** More menu items, before the ones every video has. */
+  children?: ReactNode;
 };
 
-export function VideoActions({ video, onRenamed, onDeleted }: VideoActionsProps) {
+export function VideoActions({ video, onRenamed, onDeleted, children }: VideoActionsProps) {
   const [open, setOpen] = useState<"rename" | "delete">();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [original, setOriginal] = useState(false);
   const path = { params: { path: { id: video.id } } };
 
   function show(which: typeof open) {
     setProblem(undefined);
     setOpen(which);
+  }
+
+  async function askToDelete() {
+    const local = await listRecordings().catch(() => []);
+    setOriginal(local.some(({ shared }) => shared?.id === video.id));
+    show("delete");
   }
 
   async function rename(event: FormEvent<HTMLFormElement>) {
@@ -80,7 +87,8 @@ export function VideoActions({ video, onRenamed, onDeleted }: VideoActionsProps)
         <MenuTrigger render={<Button variant="icon" aria-label={`More for ${video.title}`} />}>
           <Ellipsis aria-hidden size={20} strokeWidth={1.5} />
         </MenuTrigger>
-        <MenuContent className="popup z-10 min-w-40 rounded-control bg-raised p-1 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
+        <MenuContent className={menu}>
+          {children}
           <MenuItem className={item} onSelect={() => show("rename")}>
             Rename
           </MenuItem>
@@ -89,7 +97,7 @@ export function VideoActions({ video, onRenamed, onDeleted }: VideoActionsProps)
               Download
             </MenuItem>
           )}
-          <MenuItem className={`${item} text-danger`} onSelect={() => show("delete")}>
+          <MenuItem className={`${item} text-danger`} onSelect={() => void askToDelete()}>
             Delete
           </MenuItem>
         </MenuContent>
@@ -123,11 +131,13 @@ export function VideoActions({ video, onRenamed, onDeleted }: VideoActionsProps)
       <AlertDialog open={open === "delete"} onOpenChange={(next) => !next && setOpen(undefined)}>
         <AlertDialogBackdrop className={backdrop} />
         <AlertDialogContent className={panel}>
-          <AlertDialogTitle className="text-title-3">Delete this video?</AlertDialogTitle>
+          <AlertDialogTitle className="text-title-3">Delete uploaded copy?</AlertDialogTitle>
           <AlertDialogDescription className="mt-2 text-text-2">
             <span className="font-medium wrap-anywhere text-text">{video.title}</span>
             <br />
-            The link stops working, and it can’t be undone.
+            {original
+              ? "The link stops working. The original stays on this computer."
+              : "The link stops working, and it can’t be undone."}
           </AlertDialogDescription>
           {problem && (
             <p role="alert" className="mt-3 text-danger">

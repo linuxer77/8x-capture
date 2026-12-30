@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Record" };
 export default function RecordPage() {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader current="record" />
       <main className="flex flex-1 flex-col px-6 pt-6 pb-16 sm:pt-10">
         <RecordScreen />
       </main>

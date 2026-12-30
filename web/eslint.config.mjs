@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // Left behind when a browser test run is stopped.
+    "test-results/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

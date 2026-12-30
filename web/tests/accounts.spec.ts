@@ -14,15 +14,16 @@ async function signUp(page: Page, email: string, name = "Priya Shah") {
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
-test("sign up, sign out, and sign in return to the page that asked", async ({ page, context }) => {
+test("sign up, sign out, and sign in return to the page that asked", async ({ page, context, isMobile }) => {
   const email = newEmail();
   await page.goto("/");
-  await page.getByRole("link", { name: "Sign in" }).click();
+  if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole(isMobile ? "menuitem" : "link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   await signUp(page, email);
   await expect(page).toHaveURL("/account");
-  await expect(page.getByRole("definition").filter({ hasText: email })).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Priya Shah" })).toBeVisible();
+  await expect(page.getByRole("main").getByText(email)).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Account, Priya Shah" })).toBeVisible();
 
   const session = (await context.cookies()).find((cookie) => cookie.name === "session");
   expect(session?.httpOnly).toBe(true);
@@ -30,7 +31,7 @@ test("sign up, sign out, and sign in return to the page that asked", async ({ pa
 
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign up" })).toBeVisible();
 
   // The stolen-cookie case: putting the old cookie back does nothing.
   await context.addCookies([session!]);
@@ -99,6 +100,10 @@ test("signing out everywhere ends the other browser too", async ({ page, browser
   await expect(other).toHaveURL("/account");
 
   await page.getByRole("button", { name: "Sign out on every device" }).click();
+  await page.getByRole("button", { name: "Stay signed in" }).click();
+  await expect(page).toHaveURL("/account");
+  await page.getByRole("button", { name: "Sign out on every device" }).click();
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
   await expect(page).toHaveURL("/");
   await other.reload();
   await expect(other).toHaveURL("/sign-in");
@@ -108,8 +113,63 @@ test("very long names fit", async ({ page }) => {
   await page.goto("/sign-up");
   await signUp(page, `${"long".repeat(14)}-${randomUUID()}@${"sub.".repeat(20)}example.com`, "W".repeat(80));
   await expect(page).toHaveURL("/account");
+  await page.setViewportSize({ width: 320, height: 700 });
   const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(content).toBeLessThanOrEqual(screen);
   const logo = await page.getByRole("banner").locator("img").boundingBox();
   expect(logo?.width).toBe(144);
+  // The logo and the buttons used to run into each other on a phone.
+  const profile = page.getByRole("banner").getByRole("button", { name: /^Account, W/ });
+  expect(logo!.x + logo!.width).toBeLessThan((await profile.boundingBox())!.x);
+  await profile.click();
+  const box = (await page.getByRole("menu").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+});
+
+test("the bar stays while the page scrolls, and offers what fits", async ({ page, isMobile }, info) => {
+  await page.goto("/");
+  const bar = page.getByRole("banner");
+  const shot = async (name: string) => {
+    await page.waitForTimeout(400);
+    await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+  };
+  await expect(bar.getByRole("link", { name: "Sign up" })).toBeVisible();
+  // Nothing in it sticks out.
+  const [inside, last] = [(await bar.boundingBox())!, (await bar.getByRole(isMobile ? "button" : "link").last().boundingBox())!];
+  expect(last.x + last.width).toBeLessThanOrEqual(inside.x + inside.width);
+  await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible({ visible: !isMobile });
+  if (!isMobile) {
+    const links = (await bar.getByRole("navigation", { name: "Main" }).boundingBox())!;
+    expect(Math.abs(links.x + links.width / 2 - (inside.x + inside.width / 2))).toBeLessThan(6);
+  }
+  await shot("bar-guest");
+  if (isMobile) {
+    await bar.getByRole("button", { name: "Menu" }).click();
+    await expect(page.getByRole("menuitem", { name: "Recordings" })).toBeVisible();
+    await shot("bar-guest-menu");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
+  } else {
+    await bar.getByRole("link", { name: "Privacy" }).click();
+    await expect(page.getByRole("heading", { name: "What leaves your computer" })).toBeInViewport();
+    const top = (await page.getByRole("heading", { name: "What leaves your computer" }).boundingBox())!.y;
+    expect(top).toBeGreaterThan(72);
+  }
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await shot("bar-scrolled");
+
+  // Signing up from a page comes back to it.
+  await page.goto("/library");
+  await bar.getByRole("link", { name: "Sign up" }).click();
+  await signUp(page, `test-${randomUUID()}@example.com`);
+  await expect(page).toHaveURL("/library");
+  await bar.getByRole("button", { name: /^Account, / }).click();
+  await shot("bar-profile");
+  await page.getByRole("menuitem", { name: "Account" }).click();
+  await expect(page).toHaveURL("/account");
+  await bar.getByRole("button", { name: /^Account, / }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(bar.getByRole("link", { name: "Sign up" })).toBeVisible();
 });

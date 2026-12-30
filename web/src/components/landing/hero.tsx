@@ -287,14 +287,13 @@ export function Hero() {
   );
   return (
     <>
-      <div className="relative z-2 px-(--side) pt-[clamp(1rem,3vh,2.5rem)] text-center">
+      <div className="relative z-2 px-(--side) pt-[clamp(2rem,6vh,4.5rem)] text-center">
         <h1 className="text-[clamp(2.375rem,5.6vw,5rem)] leading-none font-semibold tracking-[-0.04em]">
           Show the bug. <br />
           Keep the rest private.
         </h1>
         <p className="mx-auto mt-5 max-w-[46ch] text-[1.1875rem] leading-[1.875rem] text-balance text-text-2">
-          Record your screen in the browser, hide what’s private, and send a link. The original never leaves your
-          computer.
+          Record your screen in the browser and hide what’s private. The original never leaves your computer.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {records !== false && start}

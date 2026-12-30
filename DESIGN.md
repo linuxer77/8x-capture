@@ -178,7 +178,16 @@ One shared component for the player and the editor.
 - **Hide:** the real blur or box in the preview, with a thin white outline while selected.
 - **Highlight:** everything outside is dimmed by 60%.
 - Handles look 10px and respond at 24px. Arrow keys move by 1px, or 10px with Shift.
-- Each mask has a named bar on the timeline: "Hide 1", "Highlight 1".
+- Each mask has a named bar on the timeline: "Hide 1", "Highlight 1". Boxes that follow one thing share a row, and show their ends once selected.
+- **Find private details:** progress is white, not spectrum. The result is a list with a switch for each thing, on at first. Private text is shown in mono, so that it can be compared letter by letter.
+
+### Top bar
+
+- Floats 16px from the top (12 on phones) and stays while the page scrolls. Dark glass, nearly solid, so it reads over a white recording too.
+- **Left:** the logo. **Centre:** the links, in the middle of the bar whatever is beside them. The landing page links to its own sections, the app to Record and Recordings.
+- **Right, signed out:** Sign in, Sign up. Neither is white, because the page has its own white button. Below 840px: Sign up and a menu.
+- **Right, signed in:** the person's initials. They open a menu with their name and email, Record, Recordings, Account and Sign out.
+- Signing in from a page comes back to it. Sign-in pages have no bar.
 
 ### Video row or card
 
@@ -262,6 +271,8 @@ Then one continuous story using the same recording, each step shown with the rea
 4. **Hear back at 00:14.** A comment on that exact moment.
 5. **Hand it over.** The plan, with a step linked to 00:14.
 
+Headings are two short lines, and descriptions two lines at most on a computer.
+
 Then: a short, plain explanation of what stays on your computer and what is sent; common questions with honest limits; one final button.
 
 **Rule:** a section appears only when its feature is live. "Keep the rest private" can be used only once masks work. Until then the headline is **"Show the bug. Send the link."**
@@ -308,7 +319,14 @@ A permanent note by the title: "Only on this computer until you share."
 
 - Unfinished local recordings first, in their own row, with **Recover** or **Continue upload**.
 - Then a grid: 3 columns, 2 on tablet, a simple list on phones.
-- **Empty:** the small mark, "Your recordings will appear here", and one button.
+- As wide as the share page: 1440 at most.
+- The title and **Start recording** stay in the same place, with or without recordings.
+- "On this computer" and "Uploaded" are separate lists. A private recording offers **Manage access** first, the others **Copy link**. The rest is in the menu.
+- **Empty:** the glass X and what to expect. The one button is still at the top.
+
+### Account
+
+Name and email, then one row each for sign-in details, this browser and every device. Signing out everywhere asks first.
 
 ### Share page
 
@@ -342,7 +360,7 @@ Short, plain and specific. Say what happened, whether the recording is safe, and
 | Preparing | "Preparing your video. Keep this tab open." |
 | Blur reminder | "Blur hides what's on screen. It doesn't hide what you say." |
 | Unavailable | "This video isn't available. The link may be wrong, or the owner may have removed it." |
-| Delete | "Delete this video? The link stops working, and it can't be undone." |
+| Delete | "Delete uploaded copy? The link stops working. The original stays on this computer." |
 
 **Buttons** name the action, and the result uses the same word: "Copy link" gives "Link copied". Two to four words. Loading text ends with "…".
 
@@ -351,7 +369,7 @@ Avoid: "Oops", "Something went wrong", exclamation marks, "seamless", "effortles
 ## 9. Image use
 
 - `hero.webp` (75 KB): demo poster and social image. Keep `hero.png` as the master and do not ship it.
-- `mark.svg`: tab icon and compact spaces. The full logo is never narrower than 144px.
+- `design/light/mark.svg`: tab icon and compact spaces. In a light theme the tab icon sits on a black tile, because the mark is white. The full logo is never narrower than 144px.
 - `prism.png`, `cube.png` and the screenshots are **reference only** and never appear on the site.
 - The demo must be a real 8x Capture recording with invented data.
 

@@ -273,6 +273,16 @@ Then build:
 - [x] HTML and scripts appear as plain text
 - [x] a guest cannot delete someone else's comment
 
+### Recordings and account pages, after the UI review
+
+- [x] One place for **Start recording**, whether or not there are recordings
+- [x] Recordings on this computer and uploaded ones apart, each with its own next step
+- [x] Private recordings offer **Manage access** before the link
+- [x] Account page with details, this browser and every device
+- [x] A bar that floats and stays, with sign in, sign up and a profile menu
+- [x] Landing page headings and descriptions of two lines at most
+- [x] Tab icon for browsers that ask for `favicon.ico`
+
 ## M6. Launch
 
 **Needs:** everything that will be shown. **Covers:** the four deliverables.
@@ -306,11 +316,13 @@ Covers P2-4. Starts with an experiment. If it finds private details by itself, t
 - [ ] **Done when** 10 minutes of masked recording in a background tab drops under 2% of frames, and the hidden area is not in the local file either
 - [ ] If the experiment fails, stop here and write down why
 
-### Auto-blur
+### Find private details
 Covers P2-5.
-- [ ] Fix the known failures: text while scrolling, missed emails, memory use
-- [ ] **Done when** it finds every fake secret in the test recordings, including while scrolling, and the user reviews each suggestion before export
-- [ ] It ships as "suggestions" and never as a guarantee
+- [x] A search that runs on the user's computer, in Chrome and Firefox
+- [x] Text that scrolls stays hidden
+- [x] Memory: about 700 MB more while it runs, down from the prototype's 1.2 GB
+- [x] **Done when** every invented detail in the test recording is hidden in every frame, and none can be read in the shared file
+- [ ] Tried on real recordings by a person
 
 ---
 

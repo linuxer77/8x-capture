@@ -71,7 +71,7 @@ Team workspaces, mobile recording, a desktop app, a browser extension, meeting b
 | P2-2 | Dev handoff plan |
 | P2-3 | Expiring videos |
 | P2-4 | Live masks while recording |
-| P2-5 | Auto-blur (last) |
+| P2-5 | Find private details |
 
 P2-1, P2-2 and P2-3 are built **before** the end of the P1 list, because they are what makes this ours. The build order is in the roadmap.
 
@@ -337,15 +337,18 @@ Turns a walkthrough into: goal, ordered steps, acceptance checks, and open quest
 
 Draw a box before or during recording, and that area is never written to disk. Needs live processing that keeps working in a background tab, so it starts with an experiment.
 
-### P2-5. Auto-blur (last)
+### P2-5. Find private details
 
-Optional, chosen before recording. After recording it scans for emails, keys and tokens and **suggests** masks to review.
+After recording, a button in the editor looks for emails, keys, passwords, names, card and phone numbers, and hides them.
 
-- Runs on the device. Nothing is sent anywhere.
-- Turned off with a reason on devices that cannot run it.
-- Never described as complete protection.
+- **Everything found is hidden straight away.** The owner then switches off what's fine to show. Forgetting to check leaves too much hidden, never too little.
+- Runs in the browser. The recording isn't sent anywhere, only the model is downloaded, and only after the button is pressed.
+- Follows things that scroll, and hides something found once every other time it's readable.
+- The page says it can miss things, before and after. Never described as complete protection.
 
-**Why it is last:** my prototype missed 4 emails on a still table and leaked text while scrolling, and Chrome peaked at about 1.2 GB of memory. It needs real work before anyone should trust it.
+**Honest limits:** something on screen for less than half a second can be missed. So can small, blurred or handwritten text, and languages the model can't read, such as Arabic, Chinese, Japanese and Korean. It doesn't hear what's said or look at the camera.
+
+**How we check it:** a test page with seven invented details, still and scrolling. Every frame of every detail has to be covered, and none can be read in the shared file.
 
 ## 7. Rules for the whole product
 

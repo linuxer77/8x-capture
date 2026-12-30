@@ -10,12 +10,12 @@ Loom is good at "watch this". Developers often need a bit more: show the bug wit
 
 - **Not losing recordings.** Every second is saved as you record. I killed the browser ten times in the middle of recording: all ten came back, with 3 seconds missing at most. You can also have a file saved every time you press Stop, because browser data can be cleared.
 - **Really removing things.** Trims and blurs make a new video. Tests check every frame of the shared file for the hidden text.
+- **Finding private details for you.** One button reads the video on your own computer and hides emails, keys, passwords and names, also while the page scrolls. It hides first and lets you show what's fine, because the other way round a forgotten check is a leak. It can miss things, and the page says so.
 - **Private links that stay private.** One place in the API decides who can watch. Expired, deleted and wrong links all look the same.
 - **Video never passes through my server.** It goes from the browser to storage and from storage to the viewer, so one $7 server is enough.
 
 ## What I left out
 
-- **Automatic blurring.** I tested small models that run in the browser. They missed emails and lost text while scrolling. A privacy feature that works most of the time is worse than none, so you choose what to hide.
 - **Teams, folders, view counts and a desktop app.** Loom has them, but they don't make a single recording better.
 
 ## How it's built

@@ -89,7 +89,7 @@ export function readFrames(video: Buffer, every = 1) {
 export async function addRecording(page: Page, video: Buffer, durationMs: number, edits?: object) {
   await page.goto("/library");
   // By then the page has set its storage up.
-  await page.getByRole("heading", { level: 1 }).waitFor();
+  await page.getByRole("heading", { level: 2 }).first().waitFor();
   await page.route("**/test-video.mp4", (route) => route.fulfill({ body: video, contentType: "video/mp4" }));
   return page.evaluate(async ({ durationMs, edits }) => {
     const id = crypto.randomUUID();

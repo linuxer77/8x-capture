@@ -2,7 +2,7 @@
   position: relative;
   height: clamp(420px, 66vh, 700px);
   margin-top: -34px;
-  scroll-margin-top: -38px;
+  scroll-margin-top: -70px;
   transition: height 700ms var(--ease-in-out);
 }
 .open {
@@ -237,7 +237,7 @@ canvas.glass[data-live] {
   .stage {
     height: 340px;
     margin-top: 0;
-    scroll-margin-top: 0;
+    scroll-margin-top: -20px;
   }
   .open {
     height: calc(var(--tall, 220px) + 240px);

@@ -35,7 +35,7 @@ export function Choice<T extends string>({ label, value, items, onChange, icon, 
         <SelectValue />
         {!quiet && <ChevronDown aria-hidden size={16} strokeWidth={1.5} className="ml-auto shrink-0 text-text-2" />}
       </SelectTrigger>
-      <SelectContent className="popup z-20 max-h-72 min-w-(--anchor-width) overflow-y-auto rounded-control bg-raised p-1 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong">
+      <SelectContent className="popup z-40 max-h-72 min-w-(--anchor-width) overflow-y-auto rounded-control bg-raised p-1 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong">
         {items.map((item) => (
           <SelectItem
             key={item.value}

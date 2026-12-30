@@ -3,8 +3,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Compare } from "@/components/landing/compare";
 import { Hero } from "@/components/landing/hero";
-import { LinkButton } from "@/components/link-button";
 import { SiteHeader } from "@/components/site-header";
+import { StartRecording } from "@/components/start-recording";
 import { Unfinished } from "@/components/unfinished";
 
 const wide = "mx-auto w-[min(1200px,100%-2*var(--side))]";
@@ -13,17 +13,16 @@ const gap = "mt-24 sm:mt-40";
 export default function Home() {
   return (
     <div className="flex-1 overflow-x-clip [--side:clamp(20px,4vw,56px)]">
-      <SiteHeader />
+      <SiteHeader current="home" />
       <main>
         <div className="mx-auto max-w-[440px] px-(--side)">
           <Unfinished />
         </div>
         <Hero />
 
-        <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
-          <Words title="Point at it when you see it." rest="Everyone who watches can jump to that second.">
-            A small window opens while you record. Draw on the picture with a pen, an arrow or a box, and mark a bug, a
-            change or a decision.
+        <section id="how" className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
+          <Words title="Point at the bug." rest="Mark the moment.">
+            Draw on the picture while you record, and mark a bug, change or decision.
           </Words>
           <Image
             src="/demo/record.webp"
@@ -36,17 +35,15 @@ export default function Home() {
         </section>
 
         <section className={`${wide} ${gap}`}>
-          <Words title="Your recording stays whole." rest="The copy you share only has what you left in.">
-            Hiding and trimming happen in your browser, before anything is sent. Hidden parts are changed in every
-            frame of the shared file.
+          <Words title="Keep the original." rest="Share a clean copy.">
+            Trim and hide in your browser, before anything is sent.
           </Words>
           <Compare />
         </section>
 
         <section className={`${wide} ${gap} grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20`}>
-          <Words title="Send a link." rest="They can watch and answer without an account.">
-            Comments and reactions stay at the second they’re about. A link can ask for a password, or stop working
-            after an hour, a day or a week.
+          <Words title="Send a link." rest="Get answers back.">
+            Anyone can watch and comment without an account. Add a password or expiry.
           </Words>
           <Image
             src="/demo/phone.webp"
@@ -59,9 +56,8 @@ export default function Home() {
         </section>
 
         <section className={`${wide} ${gap} grid items-start gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
-          <Words title="Hand it over." rest="What you said becomes a plan to build from.">
-            Every step links back to its moment in the video. What wasn’t said is listed as a question, not guessed.
-            Copy it as Markdown for an issue or a coding agent.
+          <Words title="Say it once." rest="Hand over a plan.">
+            What you said becomes steps linked to the video, ready to copy.
           </Words>
           <picture>
             <source media="(max-width: 640px)" srcSet="/demo/plan-phone.webp" />
@@ -87,13 +83,12 @@ export default function Home() {
           />
         </section>
 
-        <section className={`${wide} ${gap}`}>
+        <section id="privacy" className={`${wide} ${gap}`}>
           <h2 className={heading}>What leaves your computer</h2>
           <dl className="mt-11 border-t border-line-strong">
             <Row term="Never">The original recording, and everything you trimmed or hid.</Row>
             <Row term="When you press Share">
-              The finished copy, its title and your bookmarks. They’re stored in Mumbai, and deleted when you delete the
-              video.
+              The finished copy, its title and your bookmarks. Stored in Mumbai until you delete the video.
             </Row>
             <Row term="When you ask for a transcript">The sound of the shared copy goes to Groq, which writes it down.</Row>
             <Row term="When you ask for a plan">
@@ -102,41 +97,35 @@ export default function Home() {
           </dl>
         </section>
 
-        <section className={`${wide} ${gap} grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16`}>
+        <section id="questions" className={`${wide} ${gap} grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16`}>
           <h2 className={heading}>What to know first</h2>
           <div>
             <Question title="Is the hidden part really gone?" open>
-              From the shared copy, yes: the picture is made again without it. For a password or a key, choose the black
-              box instead of the blur. Your original still has everything, so share the link and not the original.
+              Yes, the shared copy is made again without it. For passwords and keys, use the solid box instead of the blur.
             </Question>
             <Question title="Will it find private details for me?">
-              No. You choose what to hide, so watch the whole recording before you share it. A box stays where you put
-              it when the page underneath scrolls, and it doesn’t hide what you say.
+              Yes, on your own computer: emails, keys, passwords and names. It can miss some, so check before you share.
             </Question>
             <Question title="What happens if my browser crashes?">
-              Your recording is saved in this browser every second. Open this site again in the same browser to recover
-              it. Clearing the browser’s data deletes it, so download or share what you want to keep.
+              It’s saved every second. Open this site in the same browser to recover it, unless you cleared the browser’s data.
             </Question>
             <Question title="Can the video be downloaded?">
-              By you, always, even without an account. The people you send it to only can if you turn that on. Anyone who
-              can watch it could still record their own screen.
+              By you, always, even without an account. By viewers, only if you turn that on.
             </Question>
             <Question title="What are the limits?">
-              A recording can be 30 minutes long. Each month you can make transcripts of 60 minutes of video, and 10
-              plans.
+              30 minutes for each recording. Each month, transcripts for 60 minutes of video, and 10 plans.
             </Question>
             <Question title="Which browsers work?">
-              To record: Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab, or the computer’s
-              sound. Shared videos also play on phones.
+              Record in Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab or the computer’s sound.
             </Question>
           </div>
         </section>
 
         <section className={`${wide} ${gap} text-center`}>
           <h2 className={`${heading} mx-auto`}>Your next bug report can be a link.</h2>
-          <LinkButton href="/record" variant="primary" className="mt-8 h-12 px-6 text-[1.0625rem] pointer-coarse:h-12">
-            Start recording
-          </LinkButton>
+          <div className="mt-8">
+            <StartRecording className="h-12 px-6 text-[1.0625rem] pointer-coarse:h-12" />
+          </div>
         </section>
       </main>
       <footer className="mt-24 flex items-center justify-between gap-6 border-t border-line px-(--side) py-6 text-small font-normal text-text-2 sm:mt-40">
@@ -155,7 +144,7 @@ function Words({ title, rest, children }: { title: string; rest: string; childre
   return (
     <div>
       <h2 className={heading}>
-        {title} <span className="text-text-2">{rest}</span>
+        {title} <span className="block text-text-2">{rest}</span>
       </h2>
       <p className="mt-6 max-w-[52ch] text-[1.1875rem] leading-[1.875rem] text-text-2">{children}</p>
     </div>

@@ -15,6 +15,7 @@ type PanelProps = {
   hasCamera: boolean;
   names: Map<string, string>;
   selected?: string;
+  privateDetails: ReactNode;
   onAddMask: (kind: "blur" | "highlight") => void;
   onAddBookmark: (label: BookmarkLabel) => void;
   onSeek: (time: number) => void;
@@ -57,6 +58,8 @@ export function Panel(props: PanelProps) {
           ))}
         </div>
       </Section>
+
+      <Section title="Private details">{props.privateDetails}</Section>
 
       {mask && (
         <Section title={names.get(mask.id)!}>

@@ -272,9 +272,25 @@ Plan shape: `goal`, `steps[] {title, detail, evidence[]}`, `acceptance_checks[]`
 
 **Later:** bookmark screenshots would help with "this button here". They would come only from the blurred copy.
 
-### Auto-blur
+### Find private details
 
-Separate from all of this. It would run on the user's device and send nothing. It is last in the roadmap.
+Runs in the browser, in `web/src/lib/find/`. Our server would have to receive the screen before anything is hidden, so it never happens there.
+
+- **Model:** Flinch 0.12 (Apache 2.0, 14.8 MB, in `web/public/flinch/` with its licence). One small network finds lines of text, one reads them, one decides which are private. ONNX Runtime runs them on the processor.
+- **Rules** on the text it read: emails, common key formats, card numbers with a valid check digit, and the value next to a label such as "API key". The model alone missed a key in our demo.
+- **Two workers** at most, each on one core. It looks every half second, and skips pictures that didn't change.
+- **Between two looks** a detail is covered from the last look without it to the next one without it, along the way the page scrolled.
+- **Result:** ordinary solid boxes in the edits, so the export needed no changes.
+
+| Measured here | |
+|---|---|
+| Our 21-second demo, busy all the way | 31 s in Chrome. The key, 6 names and 6 emails found, and 2 things that aren't private |
+| 8-second test page with scrolling | 10 to 14 s in Chrome, 10 s in Firefox. 7 of 7 found, no wrong ones |
+| Memory in Chrome | 485 MB before, 1180 MB at most |
+
+By its author's own test Flinch still leaves about a third of private items open somewhere in a video. That's why the page tells people to check.
+
+Rejected: Blink-4.3M scores higher, but its makers have to approve each download.
 
 ## 7. Deployment
 

@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
 import { startFirefox } from "./tools/firefox";
+import { makePrivateVideo } from "./tools/private";
 import { inspect } from "./tools/recordings";
 
 function installed() {
@@ -107,4 +108,45 @@ test("a Firefox recording survives the browser being killed", async ({ baseURL }
   console.log(`Firefox: recorded 6 s, recovered ${recovered.toFixed(2)} s`);
   expect(recovered).toBeGreaterThan(3);
   expect(await text(tab)).toContain("Recovered.");
+});
+
+test("Firefox finds private details", { tag: "@scan" }, async ({ baseURL }, info) => {
+  test.setTimeout(100_000);
+  const chrome = await chromium.launch({ channel: "chrome" });
+  const { video: file, durationMs } = await makePrivateVideo(chrome);
+  await chrome.close();
+  const tab = await firefox.open(`${baseURL}/library`);
+  await expect.poll(() => tab.run("!!document.querySelector('h2')")).toBe(true);
+  const id = randomUUID();
+  await tab.run(`(async () => {
+    const file = await (await fetch("data:video/mp4;base64,${file.toString("base64")}")).blob();
+    const all = await (await navigator.storage.getDirectory()).getDirectoryHandle("recordings", { create: true });
+    const folder = await all.getDirectoryHandle("${id}", { create: true });
+    const writer = await (await folder.getFileHandle("screen.mp4", { create: true })).createWritable();
+    await writer.write(file);
+    await writer.close();
+    const database = await new Promise((resolve) => {
+      const request = indexedDB.open("capture", 1);
+      request.onsuccess = () => resolve(request.result);
+    });
+    await new Promise((resolve) => {
+      const change = database.transaction("recordings", "readwrite");
+      change.oncomplete = resolve;
+      change.objectStore("recordings").put({ id: "${id}", startedAt: Date.now(), state: "ready", durationMs: ${durationMs},
+        size: file.size, hasMic: false, hasCamera: false, cameraDelayMs: 0, codec: "h264" });
+    });
+    database.close();
+    return true;
+  })()`);
+  const editor = await firefox.open(`${baseURL}/edit/${id}`);
+  await expect.poll(() => text(editor)).toContain("Find private details");
+  const started = Date.now();
+  await editor.click("Find private details");
+  await expect.poll(() => text(editor), { timeout: 80_000 }).toMatch(/Found \d+ and hid them|search stopped/);
+  console.log(`Firefox: looked through ${durationMs / 1000} s in ${(Date.now() - started) / 1000} s`);
+  await info.attach("found-firefox", { body: await editor.picture(), contentType: "image/png" });
+  const words = await text(editor);
+  for (const part of ["maren.holt@", "accounts@tidewater", "7700 900", "4242 4242", "tR4wLq92xz", "hb_live_", "copper-Lantern"]) {
+    expect(words).toContain(part);
+  }
 });

@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
-import { DeleteRecording } from "@/components/delete-recording";
 import { LinkButton } from "@/components/link-button";
 import { LoadingMark } from "@/components/loading-mark";
 import { Unfinished } from "@/components/unfinished";
 import type { OwnVideo } from "@/lib/api";
-import { clock, fileSize, when } from "@/lib/format";
+import { when } from "@/lib/format";
 import { useRecordings } from "@/lib/recorder/use-recordings";
+import { LocalGrid } from "./local-grid";
 import { VideoGrid } from "./video-grid";
 
 export type Shared =
@@ -34,32 +34,28 @@ export function Library({ shared }: { shared: Shared }) {
 
   if (lists && empty && videos.length === 0 && shared.state !== "failed" && !older) {
     return (
-      <div className="mt-[16dvh] text-center">
-        <h1 className="text-title-2">Your recordings will appear here</h1>
-        <p className="mt-3 text-text-2">
-          {shared.state === "signed-out"
-            ? "They’re kept in this browser, on this computer. Sign in to see the ones you’ve shared."
-            : "They’re kept in this browser, on this computer, until you share them."}
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {shared.state === "signed-out" && <LinkButton href="/sign-in?next=/library">Sign in</LinkButton>}
-          <LinkButton href="/record" variant="primary">
-            Start recording
+      <div className="flex flex-col items-center pt-[4dvh] text-center">
+        {/* Lighten drops the picture's black background into ours. */}
+        <Image
+          src="/glass-x.webp"
+          alt=""
+          width={440}
+          height={248}
+          className="-mb-6 max-w-full mask-b-from-60% mask-b-to-78% mix-blend-lighten"
+        />
+        <h2 className="text-title-2">Your recordings will appear here</h2>
+        <p className="mt-3 text-text-2">They stay in this browser, on this computer, until you share them.</p>
+        {shared.state === "signed-out" && (
+          <LinkButton href="/sign-in?next=/library" className="mt-6">
+            Sign in to see shared videos
           </LinkButton>
-        </div>
+        )}
       </div>
     );
   }
 
   return (
     <>
-      <div className="mb-8 flex items-center justify-between gap-6">
-        <h1 className="text-title-2">Recordings</h1>
-        <LinkButton href="/record" variant="primary">
-          Start recording
-        </LinkButton>
-      </div>
-
       {lists === null && (
         <p role="alert" className="mb-10 text-danger">
           This browser won’t let us read its storage, so recordings on this computer can’t be shown.
@@ -67,51 +63,32 @@ export function Library({ shared }: { shared: Shared }) {
         </p>
       )}
       {lists && !empty && !older && (
-        <section aria-labelledby="local" className="mb-12">
-          <h2 id="local" className="mb-4 text-title-3">
+        <section aria-labelledby="local" className="mb-16">
+          <h2 id="local" className="text-title-2">
             Only on this computer
           </h2>
-          <Unfinished />
-          {busy.length + local.length > 0 && (
-            <ul className="divide-y divide-line border-y border-line">
-              {busy.map((recording) => (
-                <li key={recording.id} className="py-4 text-text-2">
-                  Recording now, started {when(recording.startedAt)}
-                </li>
-              ))}
-              {local.map((recording) => (
-                <li key={recording.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4">
-                  <div className="min-w-0 flex-1 basis-60">
-                    <Link
-                      href={`/edit/${recording.id}`}
-                      className="line-clamp-2 font-medium wrap-anywhere underline-offset-4 hover:underline"
-                    >
-                      {recording.title ?? `Recording from ${when(recording.startedAt)}`}
-                    </Link>
-                    <p className="mt-0.5 text-small font-normal text-text-2">
-                      <span className="font-mono">{clock(recording.durationMs)}</span>, {fileSize(recording.size)}
-                      {recording.title && `, ${when(recording.startedAt)}`}
-                      {recording.shared?.ready && ", original of a shared video"}
-                    </p>
-                  </div>
-                  <DeleteRecording recording={recording} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-4 text-small font-normal text-text-2">
+          <p className="mt-1 mb-6 text-text-2">
             Clearing this site’s data deletes these, and so does closing a private window.
           </p>
+          <Unfinished />
+          {busy.map((recording) => (
+            <p
+              key={recording.id}
+              className="mb-6 flex items-center gap-3 rounded-panel bg-surface p-5 ring-1 ring-line-strong"
+            >
+              <span aria-hidden className="recording-pulse size-2.5 rounded-full bg-record" />
+              Recording now, started {when(recording.startedAt)}
+            </p>
+          ))}
+          <LocalGrid recordings={local} />
         </section>
       )}
 
       {shared.state === "signed-out" && (
-        <p className="text-text-2">
-          <Link href="/sign-in?next=/library" className="text-link text-text">
-            Sign in
-          </Link>{" "}
-          to see the videos you’ve shared.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-panel bg-surface p-5 ring-1 ring-line-strong">
+          <p>Sign in to see the videos you’ve shared.</p>
+          <LinkButton href="/sign-in?next=/library">Sign in</LinkButton>
+        </div>
       )}
       {shared.state === "failed" && (
         <div role="alert">
@@ -123,11 +100,11 @@ export function Library({ shared }: { shared: Shared }) {
       )}
       {shared.state === "loaded" && (videos.length > 0 || older) && (
         <section aria-labelledby="shared">
-          <h2 id="shared" className="mb-4 text-title-3">
+          <h2 id="shared" className="mb-6 text-title-2">
             Uploaded
           </h2>
           <VideoGrid videos={videos} originals={originals} />
-          <div className="mt-10 flex gap-3">
+          <div className="mt-12 flex gap-3">
             {older && <LinkButton href="/library">Newest</LinkButton>}
             {shared.next && <LinkButton href={`/library?before=${shared.next}`}>Older videos</LinkButton>}
           </div>

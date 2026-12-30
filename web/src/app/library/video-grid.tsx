@@ -1,14 +1,22 @@
 "use client";
 
+import { MenuItem } from "@ui-sdk/react/menu";
+import { UsersRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
+import { LinkButton } from "@/components/link-button";
 import { LocalTime, useLocal } from "@/components/local-time";
+import { ManageAccess } from "@/components/manage-access";
+import { item } from "@/components/menu";
 import { VideoActions } from "@/components/video-actions";
 import { VisibilityIcon, visibilityLabels } from "@/components/visibility-choice";
 import type { OwnVideo } from "@/lib/api";
-import { clock, until } from "@/lib/format";
+import { until } from "@/lib/format";
+import { Card, grid } from "./card";
 
 type VideoGridProps = {
   videos: OwnVideo[];
@@ -16,66 +24,102 @@ type VideoGridProps = {
   originals: Map<string, string>;
 };
 
+const unready = { uploading: "Upload not finished", failed: "Didn’t finish", ready: "" };
+
 export function VideoGrid({ videos, originals }: VideoGridProps) {
-  const router = useRouter();
   return (
-    <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-      {videos.map((video) => {
-        const original = originals.get(video.id);
-        return (
-          <li key={video.id} className="min-w-0">
-            <Link href={`/v/${video.share_id}`} className="group block rounded-panel">
-              <div className="relative grid aspect-video place-items-center overflow-hidden rounded-panel bg-surface ring-1 ring-line group-hover:ring-line-strong">
-                {video.has_poster ? (
-                  <Image
-                    src={`/api/v1/share/${video.share_id}/poster`}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="text-small text-text-2">
-                    {video.status === "uploading" ? "Uploading" : video.status === "failed" ? "Didn’t finish" : ""}
-                  </span>
-                )}
-                <span className="absolute right-2 bottom-2 rounded-small bg-black/75 px-1.5 py-0.5 font-mono text-small">
-                  {clock(video.duration_ms)}
-                </span>
-              </div>
-              <span title={video.title} className="mt-3 line-clamp-2 font-medium wrap-anywhere underline-offset-4 group-hover:underline">
-                {video.title}
-              </span>
-            </Link>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-small font-normal text-text-2">
-              <span className="flex items-center gap-1.5">
-                <VisibilityIcon value={video.visibility} />
-                {visibilityLabels[video.visibility]}
-              </span>
-              <LocalTime at={video.created_at} />
-              {video.expires_at && <Expires at={video.expires_at} />}
-            </p>
-            <div className="mt-3 flex items-center gap-2">
-              {video.status === "uploading" && original ? (
-                <Link href={`/edit/${original}`} className="text-link mr-auto">
-                  Continue upload
-                </Link>
-              ) : (
-                original && (
-                  <Link href={`/edit/${original}`} className="text-link mr-auto text-text-2">
-                    Original
-                  </Link>
-                )
-              )}
-              <span className="ml-auto flex gap-2">
-                {video.status !== "failed" && <CopyLink shareId={video.share_id} />}
-                <VideoActions video={video} onRenamed={() => router.refresh()} onDeleted={() => router.refresh()} />
-              </span>
-            </div>
-          </li>
-        );
-      })}
+    <ul className={grid}>
+      {videos.map((video) => (
+        <VideoCard key={video.id} video={video} original={originals.get(video.id)} />
+      ))}
     </ul>
+  );
+}
+
+function VideoCard({ video, original }: { video: OwnVideo; original?: string }) {
+  const router = useRouter();
+  const [managing, setManaging] = useState(false);
+  const [said, setSaid] = useState<string>();
+  const ready = video.status === "ready";
+  const hidden = video.visibility === "private";
+
+  useEffect(() => {
+    if (!said) return;
+    const timer = setTimeout(() => setSaid(undefined), 4000);
+    return () => clearTimeout(timer);
+  }, [said]);
+
+  function manage() {
+    setSaid(undefined);
+    setManaging(true);
+  }
+
+  async function copyPrivate() {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}/v/${video.share_id}`);
+      setSaid("Link copied. Only you can open it.");
+    } catch {
+      setSaid("The link couldn’t be copied.");
+    }
+  }
+
+  return (
+    <Card
+      href={`/v/${video.share_id}`}
+      title={video.title}
+      durationMs={video.duration_ms}
+      picture={
+        video.has_poster ? (
+          <Image src={`/api/v1/share/${video.share_id}/poster`} alt="" fill unoptimized className="object-cover" />
+        ) : (
+          unready[video.status]
+        )
+      }
+      details={
+        <>
+          <span className="flex items-center gap-1.5">
+            <VisibilityIcon value={video.visibility} />
+            {visibilityLabels[video.visibility]}
+          </span>
+          <span className="inline-block first-letter:uppercase">
+            <LocalTime at={video.created_at} />
+          </span>
+          {video.expires_at && <Expires at={video.expires_at} />}
+        </>
+      }
+    >
+      {video.status === "uploading" && original ? (
+        <LinkButton href={`/edit/${original}`}>Continue upload</LinkButton>
+      ) : ready && hidden ? (
+        <Button onClick={manage}>
+          <UsersRound aria-hidden size={16} strokeWidth={1.5} />
+          Manage access
+        </Button>
+      ) : (
+        ready && <CopyLink shareId={video.share_id} />
+      )}
+      <VideoActions video={video} onRenamed={() => router.refresh()} onDeleted={() => router.refresh()}>
+        {ready && hidden && (
+          <MenuItem className={item} onSelect={() => void copyPrivate()}>
+            Copy private link
+          </MenuItem>
+        )}
+        {ready && !hidden && (
+          <MenuItem className={item} onSelect={manage}>
+            Manage access
+          </MenuItem>
+        )}
+        {original && (
+          <MenuItem className={item} render={<Link href={`/edit/${original}`} />}>
+            Open original
+          </MenuItem>
+        )}
+      </VideoActions>
+      <span role="status" className="min-w-0 text-small font-normal text-text-2">
+        {said}
+      </span>
+      <ManageAccess video={video} open={managing} onClose={() => setManaging(false)} />
+    </Card>
   );
 }
 

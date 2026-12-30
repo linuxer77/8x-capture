@@ -25,6 +25,8 @@ type BarProps = {
   span: Span;
   duration: number;
   selected?: boolean;
+  /** One of several in a row: its ends only show once it's selected. */
+  part?: boolean;
   /** Without this, only the ends can be moved. */
   onSelect?: () => void;
   onDrag: (event: PointerEvent<HTMLElement>, change: (seconds: number) => Span) => void;
@@ -33,7 +35,7 @@ type BarProps = {
 };
 
 /** A stretch of time with an end to pull on each side. */
-function Bar({ name, span, duration, selected, onSelect, onDrag, onStep, children }: BarProps) {
+function Bar({ name, span, duration, selected, part, onSelect, onDrag, onStep, children }: BarProps) {
   const { start, end } = span;
   const pull = {
     start: (by: number) => ({ start: tenth(between(start + by, 0, end - SHORTEST)), end }),
@@ -75,12 +77,13 @@ function Bar({ name, span, duration, selected, onSelect, onDrag, onStep, childre
     </div>
   );
 
+  const ends = !part || selected;
   return (
     <div
-      className="absolute inset-y-0"
+      className={`absolute inset-y-0 ${selected ? "z-1" : ""}`}
       style={{ left: `${(start / duration) * 100}%`, width: `${((end - start) / duration) * 100}%` }}
     >
-      {handle("start")}
+      {ends && handle("start")}
       {onSelect ? (
         <button
           type="button"
@@ -106,7 +109,7 @@ function Bar({ name, span, duration, selected, onSelect, onDrag, onStep, childre
           <span className="truncate">{children}</span>
         </div>
       )}
-      {handle("end")}
+      {ends && handle("end")}
     </div>
   );
 }
@@ -241,19 +244,23 @@ export function Tracks({ edits, duration, time, names, selected, locked, onSelec
               Keep {exactTime(edits.end - edits.start)}
             </Bar>
           </div>
-          {edits.masks.map((mask) => (
-            <div key={mask.id} className="relative h-7 pointer-coarse:h-11">
-              <Bar
-                name={names.get(mask.id)!}
-                span={mask}
-                duration={duration}
-                selected={selected === mask.id}
-                onSelect={() => onSelect(mask.id)}
-                onDrag={(event, change) => drag(event, (by) => withMask(mask, change(by)))}
-                onStep={(span) => commit(withMask(mask, span))}
-              >
-                {names.get(mask.id)}
-              </Bar>
+          {[...Map.groupBy(edits.masks, ({ id, group }) => group ?? id)].map(([row, masks]) => (
+            <div key={row} className="relative h-7 pointer-coarse:h-11">
+              {masks.map((mask) => (
+                <Bar
+                  key={mask.id}
+                  name={names.get(mask.id)!}
+                  span={mask}
+                  duration={duration}
+                  selected={selected === mask.id}
+                  part={masks.length > 1}
+                  onSelect={() => onSelect(mask.id)}
+                  onDrag={(event, change) => drag(event, (by) => withMask(mask, change(by)))}
+                  onStep={(span) => commit(withMask(mask, span))}
+                >
+                  {mask === masks[0] && names.get(mask.id)!.split(",")[0]}
+                </Bar>
+              ))}
             </div>
           ))}
           <span

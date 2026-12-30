@@ -10,6 +10,7 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - **Record** a tab, window or screen with your microphone and camera, up to 30 minutes. Saved on your computer every second, and recovered after a crash
 - **Draw and mark** while recording. A small window has a pen, arrows, boxes, and buttons for a bug, change or decision. Drawings can be removed afterwards
 - **Edit** in the browser: trim, blur or black out, highlight, move the camera
+- **Find private details:** one button looks for emails, keys, passwords and names on your own computer and hides them, also while the page scrolls. You then show what's fine
 - **Keep a copy:** download the finished video without an account, or have it saved every time you press Stop
 - **Share** a link that anyone can watch without an account, with an optional password and expiry. You choose whether viewers can download it
 - **Hear back:** comments and reactions at a moment in the video
@@ -20,7 +21,8 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - A recording lives in the browser until you download or share it. Clearing the browser's data deletes it
 - You draw in the small window, not on the page itself, because a website can't draw over other apps
 - Recording needs Chrome, Edge or Firefox on a computer. Firefox can't record a single tab or the computer's sound
-- A blur stays where you put it. It doesn't follow a page that scrolls, and it doesn't hide what you say
+- Find private details can miss things, so watch the video before you share it. A busy recording takes about 1.5 times its length on a laptop
+- A box you place yourself doesn't follow a page that scrolls, and nothing hides what you say
 - Preparing a video with a camera is slow: one minute can take 37 seconds on a laptop
 - Transcripts stop at 60 minutes of video a month per person, and plans at 10
 - Not tried on Safari or an iPhone yet
@@ -55,3 +57,7 @@ infra/server/deploy    # every time the API changes
 - [DESIGN.md](DESIGN.md): how it looks and behaves
 - [ROADMAP.md](ROADMAP.md): the order it was built in, with what each step had to prove
 - [.claude-logs/](.claude-logs): the prompts behind it
+
+## Thanks
+
+Finding private details uses [Flinch](https://github.com/IshekKhal/flinch) by Abhishek Khanra, under the Apache 2.0 licence. Its licence and notice are in `web/public/flinch/`.

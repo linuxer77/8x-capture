@@ -3,6 +3,8 @@
 
 /* Tokens from DESIGN.md. Use these names, not raw values. */
 @theme {
+  /* Where the top bar has room for its links in the middle. */
+  --breakpoint-bar: 52.5rem;
   --color-*: initial;
   --color-black: #000;
   --color-white: #fff;
@@ -70,6 +72,8 @@
 
 @layer base {
   html {
+    /* Room for the floating bar when something is scrolled to. */
+    scroll-padding-top: 5.5rem;
     background: var(--color-canvas);
     scrollbar-color: var(--color-control-line) transparent;
   }
@@ -101,6 +105,28 @@
   }
   ::selection {
     background: rgb(255 255 255 / 0.24);
+  }
+}
+
+/* The title of a page inside the app: the landing page's voice, at a working size. */
+@utility page-title {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+/* Dark glass, lit from above, for what floats over the page. */
+@utility floating {
+  background: rgb(16 16 18 / 0.88);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line-strong),
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 12px 40px rgb(0 0 0 / 0.5);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+    backdrop-filter: none;
   }
 }
 
