@@ -2,18 +2,15 @@
 
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
+import type { ComponentProps } from "react";
 import { withNext } from "@/lib/next-path";
 import { LinkButton } from "./link-button";
 
-/** Signing in from a page comes back to it. */
-export function SignInLink() {
+/** Signing in from a page comes back to it, and from the landing page it leads into the app. */
+export function SignInLink(props: Pick<ComponentProps<typeof LinkButton>, "variant" | "className">) {
   const path = usePathname();
   return (
-    <LinkButton
-      href={(path === "/" ? "/sign-in" : withNext("/sign-in", path)) as Route}
-      variant="quiet"
-      className="h-9! px-3! hover:bg-white/6! max-sm:hidden pointer-coarse:h-10!"
-    >
+    <LinkButton href={withNext("/sign-in", path === "/" ? "/library" : path) as Route} {...props}>
       Sign in
     </LinkButton>
   );

@@ -176,7 +176,9 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
               <span className="font-mono text-small leading-6 text-text-2">{index + 1}</span>
               <div>
                 <h3 className="text-title-3 wrap-anywhere">{step.title}</h3>
-                <p className="mt-1 whitespace-pre-line text-text-2 wrap-anywhere">{step.detail}</p>
+                {step.detail && (
+                  <p className="mt-1 whitespace-pre-line text-text-2 wrap-anywhere">{step.detail}</p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {step.evidence.map((ms) => (
                     <Moment key={ms} ms={ms} onSeek={onSeek} />

@@ -195,6 +195,21 @@
   }
 }
 
+/* The way in: a flat white box, outlined in the spectrum's four colours. */
+@utility prism-outline {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-action) 0 0) padding-box,
+    linear-gradient(100deg, #7deaff, #9171ff 34%, #ffb447 68%, #ff8cae) border-box;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background:
+        linear-gradient(#e4e4e6 0 0) padding-box,
+        linear-gradient(100deg, #7deaff, #9171ff 34%, #ffb447 68%, #ff8cae) border-box;
+    }
+  }
+}
+
 @utility press {
   transition:
     transform var(--dur-press) var(--ease-out),

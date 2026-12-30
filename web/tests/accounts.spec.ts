@@ -14,15 +14,14 @@ async function signUp(page: Page, email: string, name = "Priya Shah") {
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
-test("sign up, sign out, and sign in return to the page that asked", async ({ page, context, isMobile }) => {
+test("sign up, sign out, and sign in return to the page that asked", async ({ page, context }) => {
   const email = newEmail();
   await page.goto("/");
-  // On a phone it's in the bar at the bottom.
-  if (isMobile) await page.goto("/sign-in");
-  else await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   await signUp(page, email);
-  await expect(page).toHaveURL("/account");
+  await expect(page).toHaveURL("/library");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account, Priya Shah" }).click();
   await expect(page.getByRole("main").getByText(email)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account, Priya Shah" })).toBeVisible();
 
@@ -32,7 +31,7 @@ test("sign up, sign out, and sign in return to the page that asked", async ({ pa
 
   await page.getByRole("main").getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
 
   // The stolen-cookie case: putting the old cookie back does nothing.
   await context.addCookies([session!]);
@@ -133,8 +132,8 @@ test("the landing page leads into the app, where everything is in the sidebar", 
     await page.waitForTimeout(400);
     await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
   };
-  await expect(bar.getByRole("link", { name: "Dashboard" })).toBeVisible();
-  await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible({ visible: !isMobile });
+  await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(bar.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
   await shot("landing-guest");
   if (!isMobile) {
     const [inside, links] = [(await bar.boundingBox())!, (await sidebar.boundingBox())!];
@@ -145,7 +144,10 @@ test("the landing page leads into the app, where everything is in the sidebar", 
     await page.goto("/");
   }
 
-  await bar.getByRole("link", { name: "Dashboard" }).click();
+  // Guests can go in without an account.
+  await page.getByRole("link", { name: "Start recording" }).first().click();
+  await expect(page).toHaveURL("/record");
+  await sidebar.getByRole("link", { name: "Recordings" }).click();
   await expect(page).toHaveURL("/library");
   await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(0);
   await expect(sidebar.getByRole("link", { name: "Recordings" })).toHaveAttribute("aria-current", "page");
@@ -161,6 +163,13 @@ test("the landing page leads into the app, where everything is in the sidebar", 
   await page.getByRole("link", { name: "Create an account" }).click();
   await signUp(page, `test-${randomUUID()}@example.com`);
   await expect(page).toHaveURL("/library");
+  // Now the landing page's one button is the dashboard.
+  await page.goto("/");
+  await expect(bar.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expect(bar.getByRole("link", { name: "Dashboard" })).toBeVisible();
+  await shot("landing-signed-in");
+  await bar.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page).toHaveURL("/library");
   await sidebar.getByRole("link", { name: "Account, Priya Shah" }).click();
   await expect(page).toHaveURL("/account");
   // It stays in view on a long page.
@@ -169,5 +178,5 @@ test("the landing page leads into the app, where everything is in the sidebar", 
   await shot("inside-account");
   await (isMobile ? page.getByRole("main") : sidebar).getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("/");
-  await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible({ visible: !isMobile });
+  await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible();
 });

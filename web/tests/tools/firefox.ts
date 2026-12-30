@@ -28,8 +28,8 @@ const drawnScreen = `() => {
 
 type Message = { id?: number; type: string; result?: unknown; error?: string; message?: string };
 
-export async function startFirefox(profile: string) {
-  const lines = Object.entries(settings).map(([name, value]) => `user_pref("${name}", ${value});`);
+export async function startFirefox(profile: string, more: Record<string, unknown> = {}) {
+  const lines = Object.entries({ ...settings, ...more }).map(([name, value]) => `user_pref("${name}", ${value});`);
   await writeFile(join(profile, "user.js"), lines.join("\n"));
   // Its own process group, so it can be killed the way a crash would.
   const process = spawn(

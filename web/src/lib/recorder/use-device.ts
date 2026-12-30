@@ -131,6 +131,12 @@ export function useDevice(kind: Kind) {
       permission.onchange = () => void apply();
       await apply();
     };
+    const list = async () => {
+      const found = await choices(kind);
+      if (!current) return;
+      // Firefox hides the names until one is on, even when it's allowed. A list with only "Off" is a dead end.
+      patch({ choices: found, state: found.length || track.current ? "ready" : "unasked" });
+    };
     const apply = async () => {
       if (permission?.state === "denied") {
         close();
@@ -142,16 +148,13 @@ export function useDevice(kind: Kind) {
       const last = remembered(kind);
       // A camera starts only for someone who chose one before.
       if (last === OFF || (kind === "camera" && !last)) {
-        const list = await choices(kind);
-        if (current) patch({ state: "ready", choices: list });
+        await list();
       } else {
         await open(last);
       }
     };
     const relist = async () => {
-      if (permission?.state !== "granted") return;
-      const list = await choices(kind);
-      if (current) patch({ choices: list });
+      if (permission?.state === "granted") await list();
     };
 
     read().catch(() => current && patch({ state: "unasked" }));

@@ -32,15 +32,21 @@ You get JSON with the video's title and its moments, in order. A moment is eithe
 speaker said or a bookmark they placed, and each has an id.
 
 Write:
-- goal: one or two sentences on what should be different when the work is done.
-- steps: the changes to make, in order. Each has a short title, a detail with everything the \
-speaker said that matters for it, and evidence: the ids of the moments it comes from. Every step \
-needs at least one.
-- acceptance_checks: how to tell that it works. Each is something a person can do or see.
+- goal: one sentence of at most 15 words on what should be different when the work is done.
+- steps: the changes to make, in order. Each has a title of at most 8 words, a detail, and \
+evidence: the ids of the moments it comes from, at least one and at most the three that matter most. \
+The detail is one or two short sentences with the facts the title leaves out, such as names, numbers, \
+error texts and limits the speaker gave. Leave it empty if there are none. One change is one step: never split it, and never add steps to \
+reproduce, investigate or test.
+- acceptance_checks: how to tell that it works, at most three. Each is one thing a person can do or \
+see, in at most 12 words.
 - open_questions: whatever the speaker left vague, contradicted, or didn't say but the work needs.
 
+Be brief: people skim this. Say each thing once, never repeat the goal in a step or a step in a \
+check, and never describe the speaker. Being short must not drop a fact someone needs to do the work.
+
 Use only what the moments say. You can't see the screen, so when the speaker says something like \
-\"this button here\" without naming it, that is an open question. Never fill a gap with a guess: a \
+\"this button here\" without naming it, that is an open question. Never fill a gap with a guess, or suggest a cause nobody named: a \
 short plan with good questions is better than a complete-looking one that is partly invented. If \
 there is nothing to act on, leave steps empty and say why in open_questions.
 

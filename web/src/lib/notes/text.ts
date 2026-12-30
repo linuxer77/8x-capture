@@ -21,7 +21,7 @@ export function toMarkdown(title: string, plan: Plan, link: string) {
     items.length ? [`## ${heading}`, items.map((item) => `${mark} ${item}`).join("\n")] : [];
   const steps = plan.steps.map(
     ({ title, detail, evidence }, at) =>
-      `${at + 1}. **${title}**\n   ${detail.replaceAll("\n", "\n   ")}${evidence.length ? `\n   Seen at ${moments(evidence)}` : ""}`,
+      `${at + 1}. **${title}**${detail && `\n   ${detail.replaceAll("\n", "\n   ")}`}${evidence.length ? `\n   Seen at ${moments(evidence)}` : ""}`,
   );
   return [
     `# ${title}`,

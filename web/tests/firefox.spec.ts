@@ -39,6 +39,18 @@ test.afterEach(async () => {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 });
 
+test("a camera that was allowed before can still be turned on in Firefox", async ({ baseURL }) => {
+  // Allowed for good, as after ticking "Remember this decision". Firefox then hides its name until it's on.
+  await firefox.kill();
+  firefox = await startFirefox(profile!, { "media.navigator.permission.disabled": false, "permissions.default.camera": 1 });
+  const tab = await firefox.open(`${baseURL}/record`);
+  expect(await tab.run("navigator.permissions.query({ name: 'camera' }).then(({ state }) => state)")).toBe("granted");
+  await expect.poll(() => text(tab)).toContain("Turn on camera");
+  await tab.click("Turn on camera");
+  await expect.poll(() => tab.run("document.querySelector('video')?.videoWidth ?? 0")).toBeGreaterThan(0);
+  expect(await tab.run("document.querySelectorAll('[role=combobox]').length")).toBe(1);
+});
+
 test("Firefox records with a mic and camera, pauses, plays, seeks and shares", async ({ baseURL }, info) => {
   const tab = await firefox.open(`${baseURL}/record`);
   const account = { name: "Priya", email: `test-${randomUUID()}@example.com`, password: "correct horse battery" };

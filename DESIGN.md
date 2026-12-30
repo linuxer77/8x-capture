@@ -55,14 +55,15 @@ Taken from the logo, always in this order:
   #fff 0%, #7deaff 16%, #9171ff 32%, #fff 50%, #ffb447 72%, #ff8cae 86%, #fff 100%);
 ```
 
-**Only on the landing page**, in three places:
+**Only on the landing page**, in four places:
 1. glass artwork
 2. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
 3. glass edges: pictures have a fine line that turns to colour at two corners
+4. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not
 
 The logo keeps its colours everywhere. Inside the app, progress and the played part of a video are white, and glass artwork is grey.
 
-Never on text or buttons, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
+Never on text or any other button, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
 
 Text selection is white at 24%. The text cursor, checkboxes and scrollbars use the neutrals above, never browser blue.
 
@@ -187,7 +188,7 @@ One shared component for the player and the editor.
 ### Top bar
 
 - Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
-- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** Sign in for guests, and **Dashboard**, the way into the app. It isn't white, because the page has its own white button.
+- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. On the landing page it's a flat white box outlined in the spectrum; on a shared video it's grey.
 
 ### Sidebar
 

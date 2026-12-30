@@ -32,16 +32,21 @@ export function SiteHeader({ home }: { home?: boolean }) {
       )}
       <div className="col-start-3 flex h-11 items-center gap-1 justify-self-end sm:gap-2">
         <Suspense>
-          <SignIn />
+          <WayIn variant={home ? "prism" : "secondary"} />
         </Suspense>
-        <LinkButton href="/library" className="h-9! px-3.5! pointer-coarse:h-10!">
-          Dashboard
-        </LinkButton>
       </div>
     </header>
   );
 }
 
-async function SignIn() {
-  return (await getUser().catch(() => null)) ? null : <SignInLink />;
+/** One button: the dashboard for people who are signed in, and signing in for everyone else. */
+async function WayIn({ variant }: { variant: "prism" | "secondary" }) {
+  const size = "h-9! px-3.5! pointer-coarse:h-10!";
+  return (await getUser().catch(() => null)) ? (
+    <LinkButton href="/library" variant={variant} className={size}>
+      Dashboard
+    </LinkButton>
+  ) : (
+    <SignInLink variant={variant} className={size} />
+  );
 }

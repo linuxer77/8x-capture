@@ -92,7 +92,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 - [x] Landing page where scrolling opens the glass X into a real recording, and visitors hide something themselves
 - [x] Prism light on the landing page only. Inside, everything is black, white and grey
-- [x] **Dashboard** in the landing page's bar leads into the app, where a sidebar replaces the bar
+- [x] **Sign in** (or **Dashboard** when signed in) in the landing page's bar leads into the app, where a sidebar replaces the bar
 - [x] Demo made with the app itself: `design/demo/make.mjs`
 - [x] README and the submission note
 - [ ] Online, and tested there
