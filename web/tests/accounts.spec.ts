@@ -127,7 +127,7 @@ test("very long names fit", async ({ page }) => {
   expect(box.x + box.width).toBeLessThanOrEqual(320);
 });
 
-test("the bar stays while the page scrolls, and offers what fits", async ({ page, isMobile }, info) => {
+test("the bar links to the page, and offers what fits", async ({ page, isMobile }, info) => {
   await page.goto("/");
   const bar = page.getByRole("banner");
   const shot = async (name: string) => {
@@ -149,15 +149,11 @@ test("the bar stays while the page scrolls, and offers what fits", async ({ page
     await expect(page.getByRole("menuitem", { name: "Recordings" })).toBeVisible();
     await shot("bar-guest-menu");
     await page.keyboard.press("Escape");
-    await page.evaluate(() => scrollTo({ top: 1500, behavior: "instant" }));
   } else {
     await bar.getByRole("link", { name: "Privacy" }).click();
     await expect(page.getByRole("heading", { name: "What leaves your computer" })).toBeInViewport();
-    const top = (await page.getByRole("heading", { name: "What leaves your computer" }).boundingBox())!.y;
-    expect(top).toBeGreaterThan(72);
+    await expect(bar).not.toBeInViewport();
   }
-  await expect(bar).toBeInViewport({ ratio: 1 });
-  await shot("bar-scrolled");
 
   // Signing up from a page comes back to it.
   await page.goto("/library");

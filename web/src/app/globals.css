@@ -72,13 +72,12 @@
 
 @layer base {
   html {
-    /* Room for the floating bar when something is scrolled to. */
-    scroll-padding-top: 5.5rem;
+    scroll-padding-top: 2rem;
     background: var(--color-canvas);
     scrollbar-color: var(--color-control-line) transparent;
   }
+  /* No background here: it would cover the prism light. */
   body {
-    background: var(--color-canvas);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -121,12 +120,78 @@
   background: rgb(16 16 18 / 0.88);
   backdrop-filter: blur(20px) saturate(1.4);
   box-shadow:
-    inset 0 0 0 1px var(--color-line-strong),
     inset 0 1px 0 rgb(255 255 255 / 0.1),
     0 12px 40px rgb(0 0 0 / 0.5);
   @media (prefers-reduced-transparency: reduce) {
     background: var(--color-surface);
     backdrop-filter: none;
+  }
+}
+
+/* The pictures are light on black, so screen adds only the light. */
+@utility prism-light {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+}
+
+/* The narrow end of the beam sits on the point it leaves from. */
+@utility prism-ray {
+  top: calc(var(--long) * -0.444);
+  left: calc(var(--long) * -0.12);
+  width: var(--long);
+  height: calc(var(--long) * 0.5625);
+  transform-origin: 12% 79%;
+}
+
+/* It slides a little as the page moves past, like light through a window. */
+@utility prism-drift {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: drift linear both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes drift {
+  from {
+    translate: -5% 7%;
+    rotate: -7deg;
+  }
+  to {
+    translate: 5% -7%;
+    rotate: 5deg;
+  }
+}
+
+/* A glass edge: a fine line that splits into colour at two corners. */
+@utility prism-rim {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      115deg,
+      #ff8cae 0%,
+      #ffb447 7%,
+      #fff 13%,
+      rgb(255 255 255 / 0.16) 26%,
+      rgb(255 255 255 / 0.16) 70%,
+      #7deaff 84%,
+      #9171ff 94%,
+      #fff 100%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
   }
 }
 

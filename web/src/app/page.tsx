@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Compare } from "@/components/landing/compare";
 import { Hero } from "@/components/landing/hero";
+import { PrismLight } from "@/components/prism-light";
 import { SiteHeader } from "@/components/site-header";
 import { StartRecording } from "@/components/start-recording";
 import { Unfinished } from "@/components/unfinished";
@@ -24,35 +25,48 @@ export default function Home() {
           <Words title="Point at the bug." rest="Mark the moment.">
             Draw on the picture while you record, and mark a bug, change or decision.
           </Words>
-          <Image
-            src="/demo/record.webp"
-            alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, the drawing tools, and a Bug bookmark that was just saved"
-            width={1200}
-            height={946}
-            unoptimized
-            className="w-full max-w-[600px] justify-self-center rounded-video ring-1 ring-line-strong"
-          />
+          <div className="relative w-full max-w-[600px] justify-self-center">
+            <PrismLight kind="pool" className="prism-drift -inset-x-[45%] -inset-y-[40%] opacity-70" />
+            <div className="prism-rim overflow-hidden rounded-video">
+              <Image
+                src="/demo/record.webp"
+                alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, the drawing tools, and a Bug bookmark that was just saved"
+                width={1200}
+                height={946}
+                unoptimized
+                className="w-full"
+              />
+            </div>
+          </div>
         </section>
 
         <section className={`${wide} ${gap}`}>
           <Words title="Keep the original." rest="Share a clean copy.">
             Trim and hide in your browser, before anything is sent.
           </Words>
-          <Compare />
+          <div className="relative">
+            <PrismLight kind="beam" className="prism-drift -inset-x-[14%] -top-[34%] h-[90%] opacity-60" />
+            <Compare />
+          </div>
         </section>
 
         <section className={`${wide} ${gap} grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20`}>
           <Words title="Send a link." rest="Get answers back.">
             Anyone can watch and comment without an account. Add a password or expiry.
           </Words>
-          <Image
-            src="/demo/phone.webp"
-            alt="The shared video on a phone, with the emails blurred and a comment from Sam at 00:15"
-            width={780}
-            height={2020}
-            unoptimized
-            className="w-full max-w-[340px] justify-self-center rounded-[36px] ring-1 ring-line-strong"
-          />
+          <div className="relative w-full max-w-[340px] justify-self-center">
+            <PrismLight kind="fan" className="prism-drift -inset-x-[130%] inset-y-[4%] opacity-70" />
+            <div className="prism-rim overflow-hidden rounded-[36px]">
+              <Image
+                src="/demo/phone.webp"
+                alt="The shared video on a phone, with the emails blurred and a comment from Sam at 00:15"
+                width={780}
+                height={2020}
+                unoptimized
+                className="w-full"
+              />
+            </div>
+          </div>
         </section>
 
         <section className={`${wide} ${gap} grid items-start gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
@@ -83,14 +97,20 @@ export default function Home() {
           />
         </section>
 
-        <section id="privacy" className={`${wide} ${gap}`}>
+        <section id="privacy" className={`${wide} ${gap} relative`}>
+          <PrismLight
+            kind="fan"
+            className="prism-drift -top-[45%] -right-[30%] h-[110%] w-[95%] -scale-x-100 opacity-40"
+          />
           <h2 className={heading}>What leaves your computer</h2>
           <dl className="mt-11 border-t border-line-strong">
             <Row term="Never">The original recording, and everything you trimmed or hid.</Row>
             <Row term="When you press Share">
               The finished copy, its title and your bookmarks. Stored in Mumbai until you delete the video.
             </Row>
-            <Row term="When you ask for a transcript">The sound of the shared copy goes to Groq, which writes it down.</Row>
+            <Row term="When you ask for a transcript">
+              The sound of the shared copy goes to Groq, which writes it down.
+            </Row>
             <Row term="When you ask for a plan">
               The transcript, title and bookmarks go to DeepSeek through OpenDesign. You see exactly what first.
             </Row>
@@ -101,13 +121,15 @@ export default function Home() {
           <h2 className={heading}>What to know first</h2>
           <div>
             <Question title="Is the hidden part really gone?" open>
-              Yes, the shared copy is made again without it. For passwords and keys, use the solid box instead of the blur.
+              Yes, the shared copy is made again without it. For passwords and keys, use the solid box instead of the
+              blur.
             </Question>
             <Question title="Will it find private details for me?">
               Yes, on your own computer: emails, keys, passwords and names. It can miss some, so check before you share.
             </Question>
             <Question title="What happens if my browser crashes?">
-              It’s saved every second. Open this site in the same browser to recover it, unless you cleared the browser’s data.
+              It’s saved every second. Open this site in the same browser to recover it, unless you cleared the
+              browser’s data.
             </Question>
             <Question title="Can the video be downloaded?">
               By you, always, even without an account. By viewers, only if you turn that on.
@@ -116,12 +138,14 @@ export default function Home() {
               30 minutes for each recording. Each month, transcripts for 60 minutes of video, and 10 plans.
             </Question>
             <Question title="Which browsers work?">
-              Record in Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab or the computer’s sound.
+              Record in Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab or the computer’s
+              sound.
             </Question>
           </div>
         </section>
 
-        <section className={`${wide} ${gap} text-center`}>
+        <section className={`${wide} ${gap} relative py-16 text-center`}>
+          <PrismLight kind="pool" className="prism-drift -inset-x-[12%] -inset-y-[70%] opacity-55" />
           <h2 className={`${heading} mx-auto`}>Your next bug report can be a link.</h2>
           <div className="mt-8">
             <StartRecording className="h-12 px-6 text-[1.0625rem] pointer-coarse:h-12" />

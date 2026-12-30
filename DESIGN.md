@@ -23,7 +23,7 @@ Where those two disagree, the brand README wins: the symbol is **two opposing tr
 
 ### The balance
 
-**80% black, 15% neutral, 5% spectrum.** If a screen looks colourful at arm's length, something is wrong.
+**Mostly black, crossed by prism light.** The landing page is where the light is strong. Inside the app it is faint, near the top, and never competes with a recording.
 
 ### Never
 
@@ -55,13 +55,15 @@ Taken from the logo, always in this order:
   #fff 0%, #7deaff 16%, #9171ff 32%, #fff 50%, #ffb447 72%, #ff8cae 86%, #fff 100%);
 ```
 
-**Allowed in exactly four places:**
+**Allowed in six places:**
 1. the logo
 2. glass artwork
 3. the played part of the video timeline
 4. export and upload progress
+5. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
+6. glass edges: the top bar, pictures on the landing page and recordings in the library have a fine line that turns to colour at two corners
 
-Never on text, buttons, borders or backgrounds.
+Never on text or buttons, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
 
 Text selection is white at 24%. The text cursor, checkboxes and scrollbars use the neutrals above, never browser blue.
 
@@ -183,7 +185,7 @@ One shared component for the player and the editor.
 
 ### Top bar
 
-- Floats 16px from the top (12 on phones) and stays while the page scrolls. Dark glass, nearly solid, so it reads over a white recording too.
+- Floats 16px from the top (12 on phones) and scrolls away with the page. Dark glass with a glass edge.
 - **Left:** the logo. **Centre:** the links, in the middle of the bar whatever is beside them. The landing page links to its own sections, the app to Record and Recordings.
 - **Right, signed out:** Sign in, Sign up. Neither is white, because the page has its own white button. Below 840px: Sign up and a menu.
 - **Right, signed in:** the person's initials. They open a menu with their name and email, Record, Recordings, Account and Sign out.
@@ -229,7 +231,7 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 - Dragging a mask or a trim handle follows the pointer exactly, with no easing.
 - Hover movement only on devices that can really hover.
 
-**The signature moment:** on the landing page, press play and the light at the centre of the glass X widens into a line, which opens into the real recording. 700ms, once.
+**The signature moment:** on the landing page, scrolling pulls the glass X apart. The real recording starts playing between the halves and grows until it fills the screen, then the page moves on. Scrolling back reverses it. With reduced motion it is simply open, and waits for Play.
 
 **Recording dot:** a slow 2-second pulse. It stays solid when paused.
 
@@ -256,7 +258,7 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 │              Keep the rest private.                       │
 │    Record in your browser. Blur what's private.           │
 │         The original never leaves your computer.          │
-│           [ Start recording ]   Watch the demo            │
+│                    [ Start recording ]                    │
 │      Chrome, Edge and Firefox. No account to record.      │
 │   ┌───────────────────────────────────────────────────┐   │
 │   │             glass X, then the real demo           │   │
@@ -404,7 +406,7 @@ Screenshots at 390, 768 and 1440 wide, looked at one by one:
 
 - [ ] the first screen makes it obvious what is recorded and where to start
 - [ ] one white button, and it is the right one
-- [ ] spectrum only in the four allowed places
+- [ ] spectrum only in the six allowed places
 - [ ] a very long title, and one with no spaces
 - [ ] empty, loading, failed and offline states
 - [ ] no sideways scrolling at 390, and nothing broken at 200% zoom

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Logo } from "@/components/logo";
+import { SplitLight } from "@/components/prism-light";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,7 +14,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           {children}
         </main>
       </div>
-      <div aria-hidden className="relative hidden overflow-hidden lg:block">
+      <div aria-hidden className="relative hidden overflow-hidden mask-l-from-70% mix-blend-lighten lg:block">
+        <SplitLight className="top-1/2 left-1/2 opacity-80 [--long:52vw]" />
         {/* Lighten drops the picture's black background into ours. */}
         <Image
           src="/glass-x.webp"

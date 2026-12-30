@@ -1,12 +1,15 @@
-.stage {
-  position: relative;
-  height: clamp(420px, 66vh, 700px);
+/* Scrolling through the track opens the recording. The stage stays on the screen meanwhile. */
+.track {
+  height: calc(100svh + 80vh);
   margin-top: -34px;
-  scroll-margin-top: -70px;
-  transition: height 700ms var(--ease-in-out);
 }
-.open {
-  height: calc(var(--tall, 600px) + 210px);
+.stage {
+  --first: clamp(420px, 66vh, 700px);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  /* The glass is drawn on our black. Lighten keeps only its light, here and over the rays. */
+  mix-blend-mode: lighten;
 }
 .glass {
   position: absolute;
@@ -14,8 +17,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  cursor: pointer;
-  mask-image: linear-gradient(#000 82%, transparent);
+  mask-image: linear-gradient(#000 90%, transparent);
+  mix-blend-mode: lighten;
 }
 canvas.glass {
   opacity: 0;
@@ -24,36 +27,58 @@ canvas.glass {
 canvas.glass[data-live] {
   opacity: 1;
 }
-.open .glass {
-  cursor: default;
+img.glass {
+  height: var(--first);
+  mask-image: linear-gradient(#000 82%, transparent);
+  transition: opacity var(--dur-base) ease;
 }
-.open img.glass {
+.stage:not([data-phase="closed"]) img.glass {
   opacity: 0;
 }
 
-.player {
-  --fit: calc((100vh - 210px) * 16 / 9);
+.rays {
   position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+}
+
+.player {
+  --fit: calc((100svh - 190px) * 16 / 9);
+  position: absolute;
+  inset: 0;
   z-index: 1;
-  top: 62px;
-  left: 50%;
-  width: min(100% - 2 * var(--side), max(560px, min(1080px, var(--fit))));
-  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(100% - 2 * var(--side), max(300px, min(1240px, var(--fit))));
+  margin: 0 auto;
+}
+.stage[data-phase="closed"] .player {
+  visibility: hidden;
 }
 .screen {
   position: relative;
-  width: min(100%, var(--fit));
-  margin: 0 auto;
   aspect-ratio: 16 / 9;
   background: #0b0b0c;
   clip-path: inset(var(--shut, 50%) 0 round clamp(10px, 1.6vw, 20px));
+}
+.stage:not([data-phase="open"]) .screen {
+  pointer-events: none;
+}
+.controls {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    visibility var(--dur-base);
+}
+.stage:not([data-phase="open"]) .controls {
+  visibility: hidden;
+  opacity: 0;
 }
 .view {
   display: block;
   width: 100%;
   height: 100%;
   cursor: crosshair;
-  touch-action: none;
   user-select: none;
 }
 
@@ -234,21 +259,24 @@ canvas.glass[data-live] {
 }
 
 @media (max-width: 760px) {
-  .stage {
-    height: 340px;
+  .track {
+    height: calc(min(100svh, 520px) + 70vh);
     margin-top: 0;
-    scroll-margin-top: -20px;
   }
-  .open {
-    height: calc(var(--tall, 220px) + 240px);
-  }
-  .player {
-    top: 24px;
+  .stage {
+    --first: 340px;
+    top: calc((100svh - min(100svh, 520px)) / 2);
+    height: min(100svh, 520px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .track {
+    height: auto;
+    margin-top: 24px;
+  }
   .stage {
-    transition: none;
+    position: relative;
+    top: 0;
   }
   .looking .pane {
     animation: none;

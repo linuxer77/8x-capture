@@ -279,7 +279,9 @@ Then build:
 - [x] Recordings on this computer and uploaded ones apart, each with its own next step
 - [x] Private recordings offer **Manage access** before the link
 - [x] Account page with details, this browser and every device
-- [x] A bar that floats and stays, with sign in, sign up and a profile menu
+- [x] The demo plays and grows as you scroll
+- [x] Prism light on the landing page and every page inside
+- [x] A bar that floats, with sign in, sign up and a profile menu
 - [x] Landing page headings and descriptions of two lines at most
 - [x] Tab icon for browsers that ask for `favicon.ico`
 

@@ -89,7 +89,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 ## M6: Launch
 
-- [x] Landing page with the glass X and a real recording where visitors hide something themselves
+- [x] Landing page where scrolling opens the glass X into a real recording, and visitors hide something themselves
+- [x] Prism light across the site
 - [x] Demo made with the app itself: `design/demo/make.mjs`
 - [x] README and the submission note
 - [ ] Online, and tested there

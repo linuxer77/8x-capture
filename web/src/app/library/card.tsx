@@ -18,7 +18,7 @@ export function Card({ href, title, durationMs, picture, details, children }: Ca
   return (
     <li className="flex min-w-0 flex-col">
       <Link href={href} className="group block rounded-panel">
-        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-panel bg-surface text-small text-text-2 ring-1 ring-line-strong group-hover:ring-control-line">
+        <div className="relative grid aspect-video place-items-center overflow-hidden rounded-panel bg-surface text-small text-text-2 prism-rim after:opacity-45 after:transition-opacity after:duration-(--dur-base) group-hover:after:opacity-100 group-focus-visible:after:opacity-100">
           {picture}
           <span className="absolute right-2 bottom-2 rounded-small bg-black/75 px-1.5 py-0.5 font-mono text-text">
             {clock(durationMs)}
