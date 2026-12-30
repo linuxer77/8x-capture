@@ -70,7 +70,7 @@ const until = async (expression, seconds = 30) => {
 const button = (name) => `[...document.querySelectorAll("button")].find((b) => b.checkVisibility() && b.textContent.trim() === "${name}")`;
 await until(`!!${button("Choose what to record")}`);
 if (mode === "mic") {
-  await app.run(`localStorage.setItem("camera", "any"); location.reload()`);
+  await app.run(`localStorage.setItem("camera", "any"); localStorage.setItem("share-when-done", "no"); location.reload()`);
   await wait(3000);
   await until(`!!document.querySelector("video")?.videoWidth`);
 }

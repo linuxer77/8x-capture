@@ -198,6 +198,7 @@ Sign in with GitHub, or with email and password.
 
 - **AC1** The edit page downloads the finished MP4, with every edit, without an account and without sending anything.
 - **AC2** "Save a file when I stop" does it after each recording. It's off at first, and the choice is remembered.
+- **AC2b** "Share when I stop" is on at first, and the choice is remembered. Stop then makes the shared copy, its link, the transcript and the handoff, and opens the video. Off, everything waits for the owner. A recording that crashed or ended with a problem never shares itself. Without an account it asks to sign in, and "Not now" goes to the editor.
 - **AC3** The edit page says that a recording is only in this browser until it's shared or downloaded.
 - **AC4** Viewers can download a shared video only when its owner allows it. This never opens a video they can't watch.
 

@@ -1834,7 +1834,10 @@ export interface operations {
     };
     start_transcript: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Make a plan as soon as the transcript is done. */
+                then_plan?: boolean;
+            };
             header?: never;
             path: {
                 id: string;

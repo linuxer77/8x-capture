@@ -75,7 +75,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 ## M5: After sharing
 
-- [x] Transcript, only when you ask. The sound comes from the shared copy, and our copy of it is deleted afterwards
+- [x] "Share when I stop", on at first: Stop makes the link, transcript and handoff by itself, then opens the video. Turn it off to edit first
+- [x] Transcript. The sound comes from the shared copy, and our copy of it is deleted afterwards
 - [x] Click a line to jump there. Correct a line. Captions in the player
 - [x] No speech in the video: it says so, and nothing is sent
 - [x] Handoff: a plan with steps, checks and open questions. Every step links to its moment. You see what will be sent first

@@ -105,14 +105,14 @@ export default function Home() {
           <h2 className={heading}>What leaves your computer</h2>
           <dl className="mt-11 border-t border-line-strong">
             <Row term="Never">The original recording, and everything you trimmed or hid.</Row>
-            <Row term="When you press Share">
-              The finished copy, its title and your bookmarks. Stored in Mumbai until you delete the video.
+            <Row term="When you share">
+              The finished copy, its title and your bookmarks, stored in Mumbai until you delete it. By default this starts when you stop recording.
             </Row>
-            <Row term="When you ask for a transcript">
+            <Row term="For the transcript">
               The sound of the shared copy goes to Deepgram, which writes it down and doesn’t keep it.
             </Row>
-            <Row term="When you ask for a plan">
-              The transcript, title and bookmarks go to DeepSeek through OpenDesign. You see exactly what first.
+            <Row term="For the handoff plan">
+              The transcript, title and bookmarks go to DeepSeek through OpenDesign. Turn off Share when I stop to choose each time.
             </Row>
           </dl>
         </section>

@@ -64,6 +64,9 @@ export async function startFirefox(profile: string, more: Record<string, unknown
     });
   await send("session.new", { capabilities: {} });
   await send("script.addPreloadScript", { functionDeclaration: drawnScreen });
+  // These tests edit first, then share.
+  const editFirst = `() => { try { localStorage.setItem("share-when-done", "no"); } catch {} }`;
+  await send("script.addPreloadScript", { functionDeclaration: editFirst });
 
   async function open(url: string) {
     const { context } = await send<{ context: string }>("browsingContext.create", { type: "tab" });

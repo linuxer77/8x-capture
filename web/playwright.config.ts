@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const baseURL = process.env.BASE_URL ?? "http://localhost:3000";
+
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -7,7 +9,9 @@ export default defineConfig({
   timeout: 30_000,
   forbidOnly: true,
   use: {
-    baseURL: process.env.BASE_URL ?? "http://localhost:3000",
+    baseURL,
+    // Most tests edit first, then share. The ones that don't clear this.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: "share-when-done", value: "no" }] }] },
     channel: "chrome",
     trace: "retain-on-failure",
   },

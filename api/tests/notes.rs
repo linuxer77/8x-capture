@@ -226,6 +226,41 @@ async fn a_restart_finishes_what_was_started(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_plan_can_follow_the_transcript_by_itself(db: PgPool) {
+    let (state, app, outside) = setup(&db).await;
+    let priya = person(&app, "priya").await;
+    let both = "/transcript/start?then_plan=true";
+
+    let video = ready_video(&app, &priya).await;
+    send_sound(&app, &priya, &video).await;
+    assert_eq!(start(&app, &priya, &video, both).await.status, 202);
+    outside.will_answer(200, heard());
+    assert!(jobs::run_next(&state).await.unwrap());
+    let between = notes(&app, &priya, &video).await.body;
+    assert_eq!((&between["transcript"], &between["plan"]), (&json!("ready"), &json!("working")));
+    outside.will_answer(200, answer(plan(json!(["s1"]))));
+    assert!(jobs::run_next(&state).await.unwrap());
+    assert_eq!(notes(&app, "", &video).await.body["plan"], "ready");
+
+    // Nobody speaks, so there's nothing to plan. With none left, the transcript is still kept.
+    let silence = json!({ "results": { "channels": [{ "alternatives": [{}] }] } });
+    for (said, status) in [(silence, "silent"), (heard(), "ready")] {
+        let video = ready_video(&app, &priya).await;
+        send_sound(&app, &priya, &video).await;
+        start(&app, &priya, &video, both).await;
+        outside.will_answer(200, said);
+        assert!(jobs::run_next(&state).await.unwrap());
+        assert!(!jobs::run_next(&state).await.unwrap());
+        let after = notes(&app, &priya, &video).await.body;
+        assert_eq!(after["transcript"], status);
+        assert!(after["plan"].is_null());
+        sqlx::query("UPDATE usage SET plans = 10").execute(&db).await.unwrap();
+    }
+    let used: i32 = sqlx::query_scalar("SELECT plans FROM usage").fetch_one(&db).await.unwrap();
+    assert_eq!(used, 10);
+}
+
+#[sqlx::test]
 async fn a_transcript_that_fails_is_not_counted(db: PgPool) {
     let (state, app, outside) = setup(&db).await;
     let priya = person(&app, "priya").await;

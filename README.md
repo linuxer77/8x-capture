@@ -13,6 +13,7 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 - **Edit** in the browser: trim, blur or black out, highlight, move the camera
 - **Find private details:** one button looks for emails, keys, passwords and names on your own computer and hides them, also while the page scrolls. You then show what's fine
 - **Keep a copy:** download the finished video without an account, or have it saved every time you press Stop
+- **Press Stop and it's shared:** the link, transcript and handoff make themselves. Turn that off to edit first
 - **Share** a link that anyone can watch without an account, with an optional password and expiry. You choose whether viewers can download it
 - **Hear back:** comments and reactions at a moment in the video
 - **Hand over:** a transcript, and a plan with steps that link to their moments, ready to paste into an issue or a coding agent

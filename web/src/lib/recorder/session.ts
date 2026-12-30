@@ -171,10 +171,11 @@ function closeControls() {
   open?.close();
 }
 
-type Inputs = { mic?: MediaStreamTrack; camera?: MediaStreamTrack; tabAudio: boolean; saveWhenDone: boolean };
+type Inputs = { mic?: MediaStreamTrack; camera?: MediaStreamTrack; tabAudio: boolean; whenDone: WhenDone };
+type WhenDone = { save: boolean; share: boolean };
 
 /** Takes over the tracks it's given and stops them when it ends. */
-async function start({ mic, camera, tabAudio, saveWhenDone }: Inputs) {
+async function start({ mic, camera, tabAudio, whenDone }: Inputs) {
   if (session.phase !== "idle") return;
   update({ phase: "choosing" });
   const release = () => {
@@ -204,7 +205,7 @@ async function start({ mic, camera, tabAudio, saveWhenDone }: Inputs) {
   }
 
   try {
-    await record(screen, saveWhenDone, mic, camera);
+    await record(screen, whenDone, mic, camera);
   } catch (error) {
     screen.getTracks().forEach((track) => track.stop());
     release();
@@ -230,7 +231,7 @@ function explainStart(error: unknown) {
 
 const surfaces: Record<string, Surface> = { browser: "tab", window: "window", monitor: "screen" };
 
-async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStreamTrack, camera?: MediaStreamTrack) {
+async function record(screen: MediaStream, whenDone: WhenDone, mic?: MediaStreamTrack, camera?: MediaStreamTrack) {
   const [picture] = screen.getVideoTracks();
   const surface = surfaces[picture.getSettings().displaySurface ?? ""] ?? "unknown";
   const format = codec();
@@ -247,7 +248,7 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
     hasCamera: !!camera,
     cameraDelayMs: 0,
     codec: format,
-    saveWhenDone,
+    saveWhenDone: whenDone.save,
   };
 
   // Chrome decides quietly. Firefox would put a question over what's being recorded.
@@ -452,6 +453,8 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
     void sound.context.close();
     recording.state = "stopped";
     recording.endedBy = ending;
+    // After a crash or a problem, they should see it before anyone else does.
+    recording.shareWhenDone = whenDone.share && ending !== "error" && ending !== "space";
     recording.durationMs = Math.round(counted);
     // If this fails the pieces are still there, and it opens as unfinished.
     await saveRecording(recording).catch(() => {});

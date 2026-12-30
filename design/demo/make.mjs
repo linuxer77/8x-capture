@@ -37,6 +37,7 @@ await page.addInitScript((sound) => {
   };
 }, `data:audio/wav;base64,${readFileSync(new URL("voice.wav", import.meta.url)).toString("base64")}`);
 await page.goto(`${SITE}/record`);
+await page.getByRole("switch", { name: /Share when I stop/ }).click();
 await page.getByRole("button", { name: "Turn on microphone" }).click();
 await expect.poll(() => page.evaluate(() => typeof window.speak)).toBe("function");
 const opening = context.waitForEvent("page");

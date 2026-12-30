@@ -2,17 +2,17 @@ use std::time::Duration;
 
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
-use utoipa::ToSchema;
+use sqlx::{Connection, PgConnection, PgPool};
+use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use super::{
     jobs::{self, Failure, Job},
-    owned, spend,
+    owned, plan, spend,
 };
 use crate::{
     AppState,
@@ -128,11 +128,20 @@ pub async fn prepare_transcript(
     Ok(Json(AudioLink { url }))
 }
 
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Next {
+    /// Make a plan as soon as the transcript is done.
+    #[serde(default)]
+    #[param(required = false)]
+    pub then_plan: bool,
+}
+
 /// The sound has arrived, so start.
 #[utoipa::path(
     post,
     path = "/v1/videos/{id}/transcript/start",
-    params(("id" = Uuid, Path)),
+    params(("id" = Uuid, Path), Next),
     responses(
         (status = 202),
         (status = 401, body = ErrorBody),
@@ -144,6 +153,7 @@ pub async fn start_transcript(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(id): Path<Uuid>,
+    Query(next): Query<Next>,
 ) -> Result<StatusCode, ApiError> {
     let video = owned(&state.db, id, user).await?;
     if state.storage.size(&video.audio_key()).await?.is_none() {
@@ -151,9 +161,11 @@ pub async fn start_transcript(
     }
     let mut change = state.db.begin().await?;
     let started = sqlx::query(
-        "UPDATE transcripts SET status = 'working' WHERE video_id = $1 AND status = 'sending'",
+        "UPDATE transcripts SET status = 'working', then_plan = $2
+         WHERE video_id = $1 AND status = 'sending'",
     )
     .bind(id)
+    .bind(next.then_plan)
     .execute(&mut *change)
     .await?;
     // Asking twice starts it once.
@@ -369,12 +381,23 @@ pub async fn work(state: &AppState, job: &Job) -> Result<(), Failure> {
         .execute(&mut *change)
         .await?;
     }
-    sqlx::query("UPDATE transcripts SET status = $2 WHERE video_id = $1")
-        .bind(video.id)
-        .bind(if lines.is_empty() { "silent" } else { "ready" })
-        .execute(&mut *change)
-        .await?;
+    let then_plan: bool = sqlx::query_scalar(
+        "UPDATE transcripts SET status = $2 WHERE video_id = $1 RETURNING then_plan",
+    )
+    .bind(video.id)
+    .bind(if lines.is_empty() { "silent" } else { "ready" })
+    .fetch_one(&mut *change)
+    .await?;
     discard_file(&mut change, &video.audio_key()).await?;
+    if then_plan && state.ai.planner.is_some() {
+        // In the same change, so nobody sees a moment without either. Without a
+        // plan to make, or any left this month, the transcript is still kept.
+        let mut inner = change.begin().await?;
+        match plan::begin(&mut inner, video.id, video.owner_id).await? {
+            plan::Begun::Yes => inner.commit().await?,
+            plan::Begun::Nothing | plan::Begun::Limit => inner.rollback().await?,
+        }
+    }
     change.commit().await?;
     Ok(())
 }

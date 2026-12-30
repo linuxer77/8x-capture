@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
+import { somethingToRecord } from "./tools/chrome";
 import { makeVideo } from "./tools/recordings";
-import { shareRecording } from "./tools/share";
+import { shareRecording, signUp } from "./tools/share";
 
 /**
  * Stands in for the outside services. `./check` starts the API with these
@@ -25,7 +26,12 @@ const plan = {
 test.skip(({ isMobile }) => isMobile, "Sharing starts on a computer.");
 test.describe.configure({ mode: "default" });
 test.setTimeout(60_000);
-test.use({ actionTimeout: 10_000 });
+test.use({
+  actionTimeout: 10_000,
+  launchOptions: {
+    args: ["--auto-select-tab-capture-source-by-title=Something to record", "--use-fake-device-for-media-stream"],
+  },
+});
 
 test.beforeAll(async ({}, info) => {
   if (info.project.name !== "desktop") return;
@@ -55,6 +61,48 @@ test.afterAll(() => server?.close());
 
 const video = (page: Page) => page.getByRole("region", { name: "Video" }).locator("video");
 const time = (page: Page) => video(page).evaluate((v: HTMLVideoElement) => v.currentTime);
+
+test("Stop is enough: the link, transcript and handoff make themselves", async ({ page }, info) => {
+  const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+  await page.context().grantPermissions(["microphone"]);
+  await somethingToRecord(await page.context().newPage());
+  await page.goto("/record");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByRole("switch", { name: /Share when I stop/ })).toBeChecked();
+  const record = async () => {
+    await page.getByRole("combobox", { name: "Microphone" }).click();
+    await page.getByRole("option", { name: /fake/i }).first().click();
+    await shot("before");
+    await page.getByRole("button", { name: "Choose what to record" }).click();
+    await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 15_000 });
+    await page.keyboard.press("b");
+    await expect(page.getByRole("timer")).toHaveText("00:04", { timeout: 15_000 });
+    await page.getByRole("button", { name: "Stop" }).click();
+  };
+
+  // Without an account nothing is sent, and "Not now" gives the editor back.
+  await record();
+  await expect(page.getByText("Sign in to share")).toBeVisible();
+  await shot("signed-out");
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Share", exact: true })).toBeVisible();
+  await expect(page.getByText("Sign in to share")).toHaveCount(0);
+
+  await signUp(page, "/record");
+  await expect(page).toHaveURL(/\/record$/);
+  const plans = asked.plan.length;
+  await record();
+  await expect(page).toHaveURL(/\/v\//, { timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: "Fix the total of an empty cart" })).toBeVisible({ timeout: 20_000 });
+  expect(asked.plan).toHaveLength(plans + 1);
+  await shot("done");
+  await page.getByRole("tab", { name: "Transcript" }).click();
+  await expect(page.getByRole("button", { name: /It should just say zero/ })).toBeVisible();
+  asked.sound.length = asked.plan.length = 0;
+});
 
 test("a walkthrough becomes a transcript, captions and a handoff", async ({ page, browser }, info) => {
   const shot = async (name: string, on = page) =>

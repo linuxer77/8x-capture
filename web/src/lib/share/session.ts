@@ -11,14 +11,18 @@ import {
   updateRecording,
 } from "@/lib/recorder/store";
 import { editsOf, fingerprint, keptBookmarks } from "@/lib/edits";
+import { transcribe } from "@/lib/notes/transcribe";
 import type { ExportMessage } from "./export.worker";
 
 /** One recording being turned into a shared video. */
 export type Sharing =
   | { phase: "preparing"; share: number; toSave?: boolean }
   | { phase: "uploading"; share: number; video: OwnVideo; offline: boolean }
+  /** The video is online. Its sound is on its way, for the transcript and the plan. */
+  | { phase: "sound"; share: number; video: OwnVideo }
   | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo; toSave?: boolean }
-  | { phase: "ready"; video: OwnVideo };
+  /** `open`: they asked for everything at once, so show them the result. */
+  | { phase: "ready"; video: OwnVideo; open?: boolean };
 
 /** What to offer next: sign in, try again, or nothing until something is deleted. */
 type Stop = "signed-out" | "retry" | "limit" | "busy";
@@ -69,7 +73,8 @@ export async function share(id: string, choice: { title: string; visibility: Vis
   try {
     await navigator.locks.request(`sharing:${id}`, { ifAvailable: true }, async (lock) => {
       if (!lock) throw new Stopped("busy", "This is already being shared in another tab.");
-      set(id, { phase: "ready", video: await run(id, choice, stop.signal) });
+      const open = (await getRecording(id))?.shareWhenDone;
+      set(id, { phase: "ready", video: await run(id, choice, stop.signal), open });
     });
   } catch (error) {
     if (stop.signal.aborted) set(id, undefined);
@@ -80,9 +85,9 @@ export async function share(id: string, choice: { title: string; visibility: Vis
   }
 }
 
-/** Makes the finished video, with every edit, and saves it as a file. Nothing is uploaded. */
+/** Makes the finished video, with every edit, and saves it as a file. Nothing is uploaded. False if it was cancelled. */
 export async function saveFile(id: string, title: string) {
-  if (active.has(id)) return;
+  if (active.has(id)) return false;
   const stop = new AbortController();
   active.set(id, stop);
   if (active.size === 1) window.addEventListener("beforeunload", warn);
@@ -121,14 +126,15 @@ export async function saveFile(id: string, title: string) {
     active.delete(id);
     if (active.size === 0) window.removeEventListener("beforeunload", warn);
   }
+  return !stop.signal.aborted;
 }
 
 /** Stops, takes back anything already uploaded, and leaves only the original. */
 export async function cancelSharing(id: string) {
   active.get(id)?.abort();
   set(id, undefined);
-  // Asking for a file on Stop was cancelled too.
-  const recording = await updateRecording(id, { saveWhenDone: undefined });
+  // What was asked for on Stop is cancelled too.
+  const recording = await updateRecording(id, { saveWhenDone: undefined, shareWhenDone: undefined });
   if (recording && !recording.shared?.ready) await discard(recording);
 }
 
@@ -222,12 +228,29 @@ async function run(
     }),
   );
   if (video.status !== "ready") video = await upload(id, video, file, exported, signal);
+  if (recording.shareWhenDone) await askForNotes(id, video, file);
   await updateRecording(id, {
     exported: undefined,
+    shareWhenDone: undefined,
     shared: { id: video.id, shareId: video.share_id, ready: true },
   });
   await removeShared(id);
   return video;
+}
+
+/**
+ * Sends the sound, and the server does the rest. The video is already online, so
+ * a problem here stops nothing: its page still offers to make them.
+ */
+async function askForNotes(id: string, video: OwnVideo, file: File) {
+  set(id, { phase: "sound", share: 0, video });
+  try {
+    const heard = await transcribe(video.id, file, (share) => set(id, { phase: "sound", share, video }), true);
+    // Without speech, bookmarks with notes can still make a plan.
+    if (!heard) await api.POST("/v1/videos/{id}/plan", { params: { path: { id: video.id } } });
+  } catch (error) {
+    console.error("The transcript couldn't be started:", error);
+  }
 }
 
 /** The video from an earlier attempt, unless it was deleted or belongs to someone else. */

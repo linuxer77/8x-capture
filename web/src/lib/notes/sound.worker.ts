@@ -1,6 +1,7 @@
 import {
   ALL_FORMATS,
   type AudioSample,
+  BlobSource,
   BufferTarget,
   Conversion,
   Input,
@@ -16,7 +17,7 @@ export type SoundMessage = { share: number } | { done: ArrayBuffer | null } | { 
 const QUIET = 0.003;
 const tell = (message: SoundMessage, move: Transferable[] = []) => postMessage(message, { transfer: move });
 
-onmessage = async ({ data }: MessageEvent<string>) => {
+onmessage = async ({ data }: MessageEvent<string | Blob>) => {
   try {
     const sound = await takeSound(data);
     tell({ done: sound }, sound ? [sound] : []);
@@ -26,8 +27,12 @@ onmessage = async ({ data }: MessageEvent<string>) => {
 };
 
 /** The sound of a shared video as a small file, or null if there's nothing to hear. */
-async function takeSound(url: string) {
-  using input = new Input({ source: new UrlSource(url, { getRetryDelay: (before) => (before < 3 ? 1 : null) }), formats: ALL_FORMATS });
+async function takeSound(video: string | Blob) {
+  const source =
+    typeof video === "string"
+      ? new UrlSource(video, { getRetryDelay: (before) => (before < 3 ? 1 : null) })
+      : new BlobSource(video);
+  using input = new Input({ source, formats: ALL_FORMATS });
   if (!(await input.getPrimaryAudioTrack())) return null;
   let loudest = 0;
   const target = new BufferTarget();

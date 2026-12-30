@@ -2,8 +2,8 @@
 
 import { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "@ui-sdk/react/progress";
 import { Download, ExternalLink } from "lucide-react";
-import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AllowDownloads } from "@/components/allow-downloads";
 import { Button } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
@@ -28,6 +28,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
   const [earlier, setEarlier] = useState<Sharing | "signed-out" | undefined>();
   const sharing = useSharing(id);
   const pathname = usePathname();
+  const router = useRouter();
   const { id: sharedId, ready: sharedReady } = recording.shared ?? {};
 
   // Picks up a video that was shared, or half uploaded, before this page opened.
@@ -67,15 +68,28 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
     setEarlier(undefined);
     void saveFile(id, name);
   };
-  const saveNow = useEffectEvent(() => void saveFile(id, name));
-  const { saveWhenDone } = recording;
+  const { saveWhenDone, shareWhenDone } = recording;
+  // What was asked for before recording. The file goes first, and both use the same finished copy.
+  const finish = useEffectEvent(async () => {
+    if (saveWhenDone && !(await saveFile(id, name))) return;
+    if (shareWhenDone) await share(id, { title: name, visibility });
+  });
   useEffect(() => {
-    if (saveWhenDone) saveNow();
-  }, [saveWhenDone]);
+    if (saveWhenDone || shareWhenDone) void finish();
+  }, [saveWhenDone, shareWhenDone]);
+
+  // Only for someone who watched it finish, not for one who comes back to edit it.
+  const watched = useRef(false);
+  const phase = sharing?.phase;
+  const openAt = sharing?.phase === "ready" && sharing.open ? sharing.video.share_id : undefined;
+  useEffect(() => {
+    if (phase === "preparing" || phase === "uploading" || phase === "sound") watched.current = true;
+    else if (openAt && watched.current) router.replace(`/v/${openAt}`);
+  }, [phase, openAt, router]);
 
   const known = sharedId ? earlier : undefined;
   const state = sharing ?? (known === "signed-out" ? undefined : known);
-  const running = state?.phase === "preparing" || state?.phase === "uploading";
+  const running = state?.phase === "preparing" || state?.phase === "uploading" || state?.phase === "sound";
   const video = state && "video" in state ? state.video : undefined;
   const start = () => {
     setEarlier(undefined);
@@ -135,7 +149,15 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
           <LinkButton href={withNext("/sign-in", pathname)}>Sign in</LinkButton>
         </Strip>
       )}
-      {state && <Status state={state} id={id} pathname={pathname} onStart={state.phase === "stopped" && state.toSave ? save : start} onVideo={(video) => setEarlier({ phase: "ready", video })} />}
+      {state && (
+        <Status
+          state={state}
+          id={id}
+          pathname={pathname}
+          onStart={state.phase === "stopped" && state.toSave ? save : start}
+          onVideo={(video) => setEarlier({ phase: "ready", video })}
+        />
+      )}
     </>
   );
 }
@@ -150,21 +172,25 @@ type StatusProps = {
 
 function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
   const [changed, setChanged] = useState<OwnVideo>();
+  const cancel = () => void cancelSharing(id).catch(() => {});
 
-  if (state.phase === "preparing" || state.phase === "uploading") {
+  if (state.phase === "preparing" || state.phase === "uploading" || state.phase === "sound") {
     const uploading = state.phase === "uploading";
+    const online = state.phase === "sound";
     return (
       <Strip>
         <Progress value={Math.floor(state.share * 100)} className="min-w-0 flex-1 basis-60">
           <div className="flex justify-between gap-4">
             <ProgressLabel>
-              {!uploading
-                ? state.toSave
-                  ? "Making your file. Keep this tab open."
-                  : "Preparing your video. Keep this tab open."
-                : state.offline
-                  ? "You’re offline. The upload carries on when you’re back."
-                  : "Uploading. Keep this tab open."}
+              {online
+                ? "Your link works. Sending the sound for the transcript. Keep this tab open."
+                : !uploading
+                  ? state.toSave
+                    ? "Making your file. Keep this tab open."
+                    : "Preparing your video. Keep this tab open."
+                  : state.offline
+                    ? "You’re offline. The upload carries on when you’re back."
+                    : "Uploading. Keep this tab open."}
             </ProgressLabel>
             <ProgressValue className="font-mono text-small tabular-nums" />
           </div>
@@ -172,8 +198,8 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
             <ProgressIndicator className="h-full rounded-full bg-text transition-[width] duration-(--dur-base)" />
           </ProgressTrack>
         </Progress>
-        {uploading && <CopyLink shareId={state.video.share_id} />}
-        <Button onClick={() => void cancelSharing(id).catch(() => {})}>Cancel</Button>
+        {(uploading || online) && <CopyLink shareId={state.video.share_id} />}
+        {!online && <Button onClick={cancel}>Cancel</Button>}
       </Strip>
     );
   }
@@ -197,6 +223,7 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
             {signedOut ? "You need an account to share. Your recording stays on this computer." : state.message}
           </p>
         </div>
+        <Button onClick={cancel}>{signedOut ? "Not now" : "Cancel"}</Button>
         {signedOut ? (
           <>
             <LinkButton href={withNext("/sign-up", pathname)}>Create account</LinkButton>

@@ -30,8 +30,8 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
  └───┬────┘            └────▲─────┘              └───┬────┘
      ▼                      │ signs links, checks, deletes
  ┌──────────────────────────┴──────┐
- │ Rust API + job worker (server)  │──► Deepgram (audio, only if asked)
- └───────────────┬─────────────────┘──► DeepSeek (text, only if asked)
+ │ Rust API + job worker (server)  │──► Deepgram (audio)
+ └───────────────┬─────────────────┘──► DeepSeek (text)
                  ▼
             PostgreSQL
 ```
@@ -246,7 +246,7 @@ finished video ─► mono audio (browser) ─► S3 ─► Deepgram ─► time
                                         DeepSeek ─► checked against segments ─► saved
 ```
 
-Nothing runs by itself. The owner presses a button, and sees what is sent.
+"Share when I stop" is on at first. The browser makes the shared copy as always, uploads it, then sends its sound. From there the server works alone: the transcript's last database change also starts the plan (`then_plan`), so closing the tab or a restart loses nothing. With the switch off, nothing runs by itself: the owner presses a button for each, and sees what is sent.
 
 ### Speech to text
 

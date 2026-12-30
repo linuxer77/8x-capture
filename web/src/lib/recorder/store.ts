@@ -19,6 +19,8 @@ export type LocalRecording = {
   title?: string;
   /** They asked for a file as soon as it's finished. */
   saveWhenDone?: boolean;
+  /** They asked for a link, a transcript and a plan as soon as it's finished. */
+  shareWhenDone?: boolean;
   /** What to change in the shared copy. The recording itself is never changed. */
   edits?: Partial<Edits>;
   /** The finished copy waiting to be uploaded. Gone once the video is shared. */

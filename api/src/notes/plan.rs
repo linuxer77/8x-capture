@@ -282,21 +282,48 @@ pub async fn start_plan(
     if state.ai.planner.is_none() {
         return Err(ApiError::NotFound);
     }
+    let mut change = state.db.begin().await?;
+    match begin(&mut change, id, user).await? {
+        Begun::Yes => change.commit().await?,
+        Begun::Nothing => {
+            return Err(ApiError::Invalid {
+                field: "plan",
+                code: "nothing_to_plan",
+                message: "A plan needs a transcript, or bookmarks with notes.",
+            });
+        }
+        Begun::Limit => {
+            return Err(ApiError::Invalid {
+                field: "plan",
+                code: "plan_limit",
+                message: "You've used this month's 10 plans.",
+            });
+        }
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
+pub enum Begun {
+    /// Or it already had.
+    Yes,
+    /// Nothing was said or noted.
+    Nothing,
+    /// This month's plans are used up.
+    Limit,
+}
+
+/// Starts a plan. Unless the answer is yes, the change must be dropped.
+pub async fn begin(change: &mut PgConnection, id: Uuid, owner: Uuid) -> Result<Begun, sqlx::Error> {
     let something: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM transcript_lines WHERE video_id = $1)
              OR EXISTS (SELECT FROM bookmarks WHERE video_id = $1 AND note <> '')",
     )
     .bind(id)
-    .fetch_one(&state.db)
+    .fetch_one(&mut *change)
     .await?;
     if !something {
-        return Err(ApiError::Invalid {
-            field: "plan",
-            code: "nothing_to_plan",
-            message: "A plan needs a transcript, or bookmarks with notes.",
-        });
+        return Ok(Begun::Nothing);
     }
-    let mut change = state.db.begin().await?;
     let started = sqlx::query(
         "INSERT INTO plans (video_id, status) VALUES ($1, 'working')
          ON CONFLICT (video_id) DO UPDATE SET status = 'working', body = NULL
@@ -306,18 +333,13 @@ pub async fn start_plan(
     .execute(&mut *change)
     .await?;
     if started.rows_affected() == 0 {
-        return Ok(StatusCode::ACCEPTED);
+        return Ok(Begun::Yes);
     }
-    if !spend(&mut change, user, 0, 1).await? {
-        return Err(ApiError::Invalid {
-            field: "plan",
-            code: "plan_limit",
-            message: "You've used this month's 10 plans.",
-        });
+    if !spend(&mut *change, owner, 0, 1).await? {
+        return Ok(Begun::Limit);
     }
-    jobs::add(&mut change, id, "plan").await?;
-    change.commit().await?;
-    Ok(StatusCode::ACCEPTED)
+    jobs::add(change, id, "plan").await?;
+    Ok(Begun::Yes)
 }
 
 /// Save a plan the owner has edited.

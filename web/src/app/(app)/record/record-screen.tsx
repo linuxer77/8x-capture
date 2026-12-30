@@ -15,6 +15,7 @@ import { DeviceRow } from "./device-row";
 
 const noChange = () => () => {};
 const SAVE_FILE = "save-file";
+const SHARE = "share-when-done";
 
 export function RecordScreen() {
   const session = useSyncExternalStore(recorder.subscribe, recorder.get, recorder.getServer);
@@ -47,6 +48,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
   const tabs = canRecordTabs();
   const [tabAudio, setTabAudio] = useState(true);
   const [saveWhenDone, setSaveWhenDone] = useState(() => localStorage.getItem(SAVE_FILE) === "yes");
+  const [shareWhenDone, setShareWhenDone] = useState(() => localStorage.getItem(SHARE) !== "no");
   const [minutes, setMinutes] = useState<number>();
   const { analyser, silent } = useMicCheck(mic.track);
 
@@ -81,10 +83,28 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
         )}
         <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
           <span>
+            <span className="block text-small">Share when I stop</span>
+            <span className="mt-0.5 block text-small font-normal text-text-2">
+              {shareWhenDone
+                ? "Makes a link anyone can open, a transcript by Deepgram and a handoff by DeepSeek. Turn off to edit first."
+                : "You edit first, then share it yourself."}
+            </span>
+          </span>
+          <Toggle
+            checked={shareWhenDone}
+            onChange={(on) => {
+              setShareWhenDone(on);
+              localStorage.setItem(SHARE, on ? "yes" : "no");
+            }}
+          />
+        </label>
+        <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
+          <span>
             <span className="block text-small">Save a file when I stop</span>
             <span className="mt-0.5 block text-small font-normal text-text-2">
-              An MP4 goes to your downloads. Without it, the recording is only in this browser until you download or
-              share it.
+              {shareWhenDone
+                ? "An MP4 goes to your downloads."
+                : "An MP4 goes to your downloads. Without it, the recording is only in this browser until you download or share it."}
             </span>
           </span>
           <Toggle
@@ -108,7 +128,12 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
         aria-disabled={choosing || full}
         onClick={() => {
           if (choosing || full) return;
-          void recorder.start({ mic: mic.track?.clone(), camera: camera.track?.clone(), tabAudio: tabs && tabAudio, saveWhenDone });
+          void recorder.start({
+            mic: mic.track?.clone(),
+            camera: camera.track?.clone(),
+            tabAudio: tabs && tabAudio,
+            whenDone: { save: saveWhenDone, share: shareWhenDone },
+          });
         }}
       >
         {choosing ? "Choosing…" : "Choose what to record"}
