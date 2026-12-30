@@ -91,6 +91,8 @@ WebM is safest for saving. H.264 inside it means we can turn it into MP4 later w
 
 **Drawings** made while recording are stored as timed edits, like bookmarks, and painted by the same code in the editor and in the exported copy. A website can't draw over other apps, so people draw on the live picture, in the floating window or in our page.
 
+**Hiding while recording** stores an ordinary mask that starts when the box is started. It has no end until it's cleared or the recording stops, so a crash can't uncover it. The recording itself isn't changed, because browsers slow down pages in the background and a wrong box couldn't be undone.
+
 **Sound.** The tab and the mic are mixed into one track. That track exists even with neither, because without it a screen where nothing moves loses its last second. Tab sound has the browser's phone-call processing turned off: by default Chrome records a tab in mono with noise removal.
 
 **Background tabs.** Timers there can stall, so the 30-minute limit, the free-space check and the clock follow the arriving data, not a timer.

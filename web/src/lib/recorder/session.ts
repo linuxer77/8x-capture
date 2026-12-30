@@ -1,4 +1,4 @@
-import type { Bookmark, BookmarkLabel, Drawing, DrawingTool } from "@/lib/edits";
+import { type Bookmark, type BookmarkLabel, type Drawing, type DrawingTool, type Mask, SMALLEST } from "@/lib/edits";
 import {
   holdRecording,
   minutesOfSpace,
@@ -41,6 +41,7 @@ let active:
       resume(): void;
       mark(label: BookmarkLabel): void;
       pen: Pen;
+      cover: Cover;
       stop(by: LocalRecording["endedBy"]): void;
     }
   | undefined;
@@ -54,6 +55,19 @@ type Pen = {
   /** Takes the last one out of the video altogether. */
   undo(): void;
   /** Ends them all at this moment. */
+  clear(): void;
+};
+
+/** Hides part of the shared copy, from the moment a box is started until it's cleared. */
+type Cover = {
+  /** What's hidden now. */
+  shown(): Mask[];
+  begin(x: number, y: number): void;
+  move(x: number, y: number): void;
+  lift(): void;
+  /** Takes the last one away altogether, as if it had never been hidden. */
+  undo(): void;
+  /** Shows everything again from this moment. What was hidden until now stays hidden. */
   clear(): void;
 };
 
@@ -78,6 +92,7 @@ export const recorder = {
   resume: () => active?.resume(),
   mark: (label: BookmarkLabel) => active?.mark(label),
   pen: () => active?.pen,
+  cover: () => active?.cover,
   stop: () => active?.stop("person"),
   reset: () => update(idle),
 };
@@ -114,7 +129,7 @@ type PictureInPicture = {
 };
 
 /** The small window's size, without and with the picture to draw on. Chrome allows nothing lower than 52. */
-export const CONTROLS = { small: [332, 52], drawing: [800, 502] } as const;
+export const CONTROLS = { small: [366, 52], drawing: [800, 502] } as const;
 
 async function openControls() {
   const api = (window as { documentPictureInPicture?: PictureInPicture }).documentPictureInPicture;
@@ -267,6 +282,8 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
   const bookmarks: Bookmark[] = [];
   let drawings: Drawing[] = [];
   let drawing: Drawing | undefined;
+  let masks: Mask[] = [];
+  let covering: { mask: Mask; x: number; y: number } | undefined;
   let markedAt = -Infinity;
 
   const elapsed = () => counted + (resumedAt === undefined ? 0 : performance.now() - resumedAt);
@@ -274,7 +291,7 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
   const seconds = () => Math.round(elapsed()) / 1000;
   // Saved together with the next second of video.
   const keepEdits = () => {
-    recording.edits = { bookmarks: [...bookmarks], drawings: [...drawings] };
+    recording.edits = { bookmarks: [...bookmarks], drawings: [...drawings], masks: [...masks] };
     if (session.phase === "recording" || session.phase === "paused") show(session.phase);
   };
   const pen: Pen = {
@@ -303,6 +320,47 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
     clear() {
       const end = seconds();
       drawings = drawings.map((other) => ({ ...other, end: other.end ?? end }));
+      keepEdits();
+    },
+  };
+  const cover: Cover = {
+    shown: () => masks.filter(({ end }) => end === Infinity),
+    begin(x, y) {
+      const place = { x, y, width: 0, height: 0 };
+      const mask: Mask = { id: crypto.randomUUID(), kind: "blur", ...place, start: seconds(), end: Infinity };
+      covering = { mask, x, y };
+      masks.push(mask);
+    },
+    move(x, y) {
+      if (!covering) return;
+      const from = covering;
+      Object.assign(from.mask, {
+        x: Math.min(x, from.x),
+        y: Math.min(y, from.y),
+        width: Math.abs(x - from.x),
+        height: Math.abs(y - from.y),
+      });
+    },
+    lift() {
+      if (!covering) return;
+      const { mask } = covering;
+      covering = undefined;
+      // A click hides nothing. A thin box still hides a line of text, so it's made thick enough to keep.
+      if (Math.max(mask.width, mask.height) < SMALLEST) masks.pop();
+      mask.width = Math.max(mask.width, SMALLEST);
+      mask.height = Math.max(mask.height, SMALLEST);
+      mask.x = Math.min(mask.x, 1 - mask.width);
+      mask.y = Math.min(mask.y, 1 - mask.height);
+      keepEdits();
+    },
+    undo() {
+      const last = cover.shown().at(-1);
+      masks = masks.filter((other) => other !== last);
+      keepEdits();
+    },
+    clear() {
+      const end = seconds();
+      masks = masks.map((other) => (other.end === Infinity ? { ...other, end } : other));
       keepEdits();
     },
   };
@@ -428,6 +486,7 @@ async function record(screen: MediaStream, saveWhenDone: boolean, mic?: MediaStr
       setTimeout(() => session.phase === "paused" && show("paused"), MARKED_MS + 50);
     },
     pen,
+    cover,
     stop,
   };
 

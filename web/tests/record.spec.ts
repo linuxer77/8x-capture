@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { somethingToRecord } from "./tools/chrome";
-import { frameColours, inspect } from "./tools/recordings";
+import { frameColours, inspect, readFrames } from "./tools/recordings";
 import { signUp } from "./tools/share";
 
 test.use({
@@ -44,12 +44,12 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
   await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
   await expect(page).toHaveTitle(/● Recording 00:0/);
   await expect(controls.locator("video")).toHaveCount(0);
-  await controls.setViewportSize({ width: 332, height: 52 });
+  await controls.setViewportSize({ width: 366, height: 52 });
   // Everything is in it, on one line.
   for (const button of await controls.getByRole("button").all()) {
     const box = (await button.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(332);
+    expect(box.x + box.width).toBeLessThanOrEqual(366);
     expect(box.y + box.height).toBeLessThanOrEqual(52);
   }
   await info.attach("page", { body: await page.screenshot(), contentType: "image/png" });
@@ -164,6 +164,66 @@ test("what's drawn while recording is in the shared video, until it's cleared", 
   expect(frames.at(-1)!.time - red.at(-1)!).toBeGreaterThan(1);
 });
 
+test("what's hidden while recording can't be seen in the shared video", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const { source } = await open(page);
+  await source.evaluate(() =>
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<p style="position:fixed;top:110px;left:40px;margin:0;font:700 90px sans-serif">SECRET 4417</p>',
+    ),
+  );
+  await signUp(page, "/record");
+  const floating = page.context().waitForEvent("page");
+  await choose(page).click();
+  const controls = await floating;
+  await controls.setViewportSize({ width: 800, height: 502 });
+  await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
+
+  await controls.getByRole("button", { name: "Hide" }).click();
+  const box = (await controls.getByRole("img", { name: /Drag over what to hide/ }).boundingBox())!;
+  const drag = async (toX: number, toY: number) => {
+    await controls.mouse.move(box.x + 1, box.y + 1);
+    await controls.mouse.down();
+    await controls.mouse.move(box.x + toX * box.width, box.y + toY * box.height, { steps: 8 });
+    await controls.mouse.up();
+  };
+  // A click hides nothing, and undo takes one away altogether.
+  await controls.mouse.click(box.x + 200, box.y + 300);
+  await expect(controls.locator("[data-hidden]")).toHaveCount(0);
+  await drag(0.3, 0.9);
+  await controls.getByRole("button", { name: "Undo hiding" }).click();
+  await expect(controls.locator("[data-hidden]")).toHaveCount(0);
+  await drag(0.8, 0.4);
+  await expect(controls.locator("[data-hidden]")).toHaveCount(1);
+  await info.attach("hiding", { body: await controls.screenshot(), contentType: "image/png" });
+
+  // It stays hidden after the tool is closed, and the bar says so.
+  await controls.getByRole("button", { name: "Close, and keep it hidden" }).click();
+  await controls.setViewportSize({ width: 366, height: 52 });
+  await expect(controls.getByRole("button", { name: "Hide, 1 hidden now" })).toHaveAttribute("aria-pressed", "true");
+  await info.attach("hidden-mini", { body: await controls.screenshot(), contentType: "image/png" });
+  await page.waitForTimeout(3000);
+  await controls.getByRole("button", { name: "Stop" }).click();
+  // It's an ordinary hidden area in the editor, so it can still be changed.
+  await expect(page.getByText("Hide 1", { exact: true })).toBeVisible();
+  await info.attach("hidden-editor", { body: await page.screenshot(), contentType: "image/png" });
+
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
+  const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
+  const { url } = await (await page.request.get(`/api/v1/share/${path.slice(3)}`)).json();
+  const { texts } = readFrames(await (await page.request.get(url)).body(), 4);
+  const readable = texts.map((text) => /SECRET|4417/.test(text));
+  console.log("readable in every fourth frame:", readable.map((yes) => (yes ? "x" : "-")).join(""));
+  expect(readable[0]).toBe(true);
+  // From the moment it was hidden to the very end.
+  const from = readable.indexOf(false);
+  expect(from).toBeGreaterThan(0);
+  expect(readable.length - from).toBeGreaterThan(8);
+  expect(readable.slice(from)).not.toContain(true);
+});
+
 test("closing what's being recorded keeps the recording", async ({ page }) => {
   const { source } = await open(page);
   await choose(page).click();
@@ -268,9 +328,9 @@ test("a silent microphone is pointed out before and during recording", async ({ 
   await choose(page).click();
   const controls = await floating;
   await expect(page.getByText("No sound from mic").first()).toBeVisible({ timeout: 12_000 });
-  await controls.setViewportSize({ width: 332, height: 52 });
+  await controls.setViewportSize({ width: 366, height: 52 });
   const stop = (await controls.getByRole("button", { name: "Stop" }).boundingBox())!;
-  expect(stop.x + stop.width).toBeLessThanOrEqual(332);
+  expect(stop.x + stop.width).toBeLessThanOrEqual(366);
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(video(page)).toBeVisible();
 });

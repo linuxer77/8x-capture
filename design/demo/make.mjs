@@ -42,7 +42,7 @@ await expect.poll(() => page.evaluate(() => typeof window.speak)).toBe("function
 const opening = context.waitForEvent("page");
 await page.getByRole("button", { name: "Choose what to record" }).click();
 const controls = await opening;
-await controls.setViewportSize({ width: 332, height: 52 });
+await controls.setViewportSize({ width: 366, height: 52 });
 await controls.getByRole("button", { name: "Pause" }).waitFor();
 await Promise.all([harbor.evaluate(() => window.start()), page.evaluate(() => window.speak())]);
 await harbor.waitForTimeout(14_100);

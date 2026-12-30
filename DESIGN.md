@@ -145,13 +145,14 @@ Heights: 32 small, 40 normal, 48 landing. On touch screens everything can be tap
 
 ```
 ┌────────────────────────────────────────┐
-│ ● 02:14 │ ⏸  ●  ◆  ■  ✎ │ (■)          │
+│ ● 02:14 │ ⏸  ●  ◆  ■  ✎  ⊘ │ (■)       │
 └────────────────────────────────────────┘
 ```
 
-- One line, 332 by 52, icons only, each with its name on hover. The white circle stops.
+- One line, 366 by 52, icons only, each with its name on hover. The white circle stops.
 - The same bar sits at the bottom of our own page, on dark glass. In Chrome and Edge it is also a window above other apps. In Firefox that window only opens when asked for.
 - ✎ adds the tools to the same line, and the live picture above it: ✎ ↗ ▭, three colours, undo, clear and close. Closing clears the drawings and shrinks the window again.
+- ⊘ hides: drag over the live picture. Closing keeps it hidden, and the button stays white while anything is.
 - A website can't make a window see-through or remove its title bar.
 - Red, yellow and blue are ink, chosen to stand out on any page. They aren't used anywhere else in the interface.
 

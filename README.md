@@ -8,6 +8,7 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 ## What it does
 
 - **Record** a tab, window or screen with your microphone and camera, up to 30 minutes. Saved on your computer every second, and recovered after a crash
+- **Hide while recording.** Drag over something private, and the shared copy covers it from that moment
 - **Draw and mark** while recording. A one-line bar has a pen, arrows, boxes, and buttons for a bug, change or decision. In Chrome and Edge it also floats above other apps. Drawings can be removed afterwards
 - **Edit** in the browser: trim, blur or black out, highlight, move the camera
 - **Find private details:** one button looks for emails, keys, passwords and names on your own computer and hides them, also while the page scrolls. You then show what's fine

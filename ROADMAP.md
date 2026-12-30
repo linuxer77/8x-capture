@@ -314,8 +314,14 @@ Covers P1-5 and the rest of P1-6.
 - [ ] View counts without storing addresses
 - [ ] Search inside transcripts that opens at the right moment
 
+### Hide while recording, by hand
+Covers the first part of P2-4.
+- [x] Hide in the recording controls: drag over the live picture, undo, and show everything again
+- [x] **Done when** text that was hidden while recording can't be read in the shared file from that moment to the end
+- [ ] Tried on a real recording by a person
+
 ### Live masks
-Covers P2-4. Starts with an experiment. If it finds private details by itself, that has to happen on the user's computer: our server would need the screen before anything is hidden.
+Covers the rest of P2-4. Starts with an experiment. If it finds private details by itself, that has to happen on the user's computer: our server would need the screen before anything is hidden.
 - [ ] **Done when** 10 minutes of masked recording in a background tab drops under 2% of frames, and the hidden area is not in the local file either
 - [ ] If the experiment fails, stop here and write down why
 

@@ -3,6 +3,7 @@
 import {
   Check,
   Eraser,
+  EyeOff,
   MicOff,
   MoveUpRight,
   Pause,
@@ -14,7 +15,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Level } from "@/components/level";
@@ -62,7 +63,9 @@ const tools = [
   { tool: "pen", name: "Pen", Icon: Pencil },
   { tool: "arrow", name: "Arrow", Icon: MoveUpRight },
   { tool: "box", name: "Box", Icon: RectangleHorizontal },
+  { tool: "hide", name: "Hide", Icon: EyeOff },
 ] as const;
+type Tool = DrawingTool | "hide";
 const colors = { Red: "#ff3b30", Yellow: "#ffd60a", Blue: "#2f7bff" };
 const icon = { "aria-hidden": true, size: 16, strokeWidth: 1.75 };
 
@@ -94,10 +97,13 @@ type ControlsProps = {
 };
 
 function Controls({ live, target, keys = true }: ControlsProps) {
-  const [tool, setTool] = useState<DrawingTool>();
+  const [tool, setTool] = useState<Tool>();
   const [color, setColor] = useState(colors.Red);
   const pen = recorder.pen();
-  const drawn = !!pen?.shown().length;
+  const cover = recorder.cover();
+  const hidden = cover?.shown().length ?? 0;
+  const hiding = tool === "hide";
+  const last = hiding ? !hidden : !pen?.shown().length;
   const onPage = target === window;
   const saving = live.phase === "saving";
   const paused = live.phase === "paused";
@@ -112,8 +118,9 @@ function Controls({ live, target, keys = true }: ControlsProps) {
     return () => target.document.removeEventListener("keydown", listener);
   }, [target, keys]);
 
-  function choose(next?: DrawingTool) {
+  function choose(next?: Tool) {
     // Without the picture you can't see what you drew, so it doesn't stay behind.
+    // What's hidden does: that's what it's for.
     if (!next) pen?.clear();
     setTool(next);
     if (onPage || (next && tool)) return;
@@ -176,28 +183,53 @@ function Controls({ live, target, keys = true }: ControlsProps) {
             ))}
             <Divider />
             {Object.entries(colors).map(([name, value]) => (
-              <DockButton key={name} name={name} pressed={color === value} ring onClick={() => setColor(value)}>
+              <DockButton
+                key={name}
+                name={name}
+                pressed={!hiding && color === value}
+                ring
+                disabled={hiding}
+                onClick={() => setColor(value)}
+              >
                 <span
-                  className={`size-3.5 rounded-full ring-offset-2 ring-offset-canvas ${color === value ? "ring-2 ring-text" : ""}`}
+                  className={`size-3.5 rounded-full ring-offset-2 ring-offset-canvas ${!hiding && color === value ? "ring-2 ring-text" : ""}`}
                   style={{ background: value }}
                 />
               </DockButton>
             ))}
             <Divider />
-            <DockButton name="Undo drawing" disabled={!drawn} onClick={() => pen?.undo()}>
+            <DockButton
+              name={hiding ? "Undo hiding" : "Undo drawing"}
+              disabled={last}
+              onClick={() => (hiding ? cover : pen)?.undo()}
+            >
               <Undo2 {...icon} />
             </DockButton>
-            <DockButton name="Clear drawings" disabled={!drawn} onClick={() => pen?.clear()}>
+            <DockButton
+              name={hiding ? "Show everything again" : "Clear drawings"}
+              disabled={last}
+              onClick={() => (hiding ? cover : pen)?.clear()}
+            >
               <Eraser {...icon} />
             </DockButton>
-            <DockButton name="Finish drawing" onClick={() => choose()}>
+            <DockButton name={hiding ? "Close, and keep it hidden" : "Finish drawing"} onClick={() => choose()}>
               <X {...icon} />
             </DockButton>
           </>
         ) : (
-          <DockButton name="Draw" disabled={saving} onClick={() => choose("pen")}>
-            <Pencil {...icon} />
-          </DockButton>
+          <>
+            <DockButton name="Draw" disabled={saving} onClick={() => choose("pen")}>
+              <Pencil {...icon} />
+            </DockButton>
+            <DockButton
+              name={hidden ? `Hide, ${hidden} hidden now` : "Hide"}
+              pressed={!!hidden}
+              disabled={saving}
+              onClick={() => choose("hide")}
+            >
+              <EyeOff {...icon} />
+            </DockButton>
+          </>
         )}
         {onPage && !tool && !recorder.getControls() && "documentPictureInPicture" in window && (
           <DockButton
@@ -288,7 +320,8 @@ function DockButton({ name, hint, pressed, ring, disabled, onClick, children }: 
 }
 
 /** The live picture, to draw on. Websites can't draw over other apps, so it happens here. */
-function DrawingSurface({ live, tool, color }: { live: Live; tool: DrawingTool; color: string }) {
+function DrawingSurface({ live, tool, color }: { live: Live; tool: Tool; color: string }) {
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ratio, setRatio] = useState(() => {
@@ -328,26 +361,45 @@ function DrawingSurface({ live, tool, color }: { live: Live; tool: DrawingTool; 
           }
           className="size-full"
         />
+        {recorder
+          .cover()
+          ?.shown()
+          .map(({ id, x, y, width, height }) => (
+            <span
+              key={id}
+              data-hidden
+              className={`absolute bg-black/25 backdrop-blur-lg ${tool === "hide" ? "shadow-[0_0_0_2px_#fff,0_0_0_3px_#050505]" : ""}`}
+              style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%` }}
+            />
+          ))}
         <canvas
           ref={canvas}
           width={1280}
           height={Math.round(1280 / ratio)}
           role="img"
-          aria-label="What’s being recorded. Draw on it"
+          aria-label={`What’s being recorded. ${tool === "hide" ? "Drag over what to hide" : "Draw on it"}`}
           className="absolute inset-0 size-full cursor-crosshair touch-none"
           onPointerDown={(event) => {
             if (event.button || live.phase === "saving") return;
             event.currentTarget.setPointerCapture(event.pointerId);
-            recorder.pen()?.begin(tool, color, ...place(event));
-            draw();
+            if (tool === "hide") recorder.cover()?.begin(...place(event));
+            else recorder.pen()?.begin(tool, color, ...place(event));
+            refresh();
           }}
           onPointerMove={(event) => {
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            if (tool === "hide") {
+              recorder.cover()?.move(...place(event));
+              return refresh();
+            }
             const all = event.nativeEvent.getCoalescedEvents?.() ?? [];
             for (const each of all.length ? all : [event]) recorder.pen()?.move(...place(each));
             draw();
           }}
-          onLostPointerCapture={() => recorder.pen()?.lift()}
+          onLostPointerCapture={() => {
+            recorder.pen()?.lift();
+            recorder.cover()?.lift();
+          }}
         />
       </div>
     </div>

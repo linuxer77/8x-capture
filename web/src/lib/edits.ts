@@ -51,14 +51,16 @@ export const SMALLEST = 0.02;
 export const CAMERA_SIZES = { small: 0.12, medium: 0.16, large: 0.24 };
 
 export function editsOf({ edits, durationMs, hasCamera }: LocalRecording): Edits {
+  const duration = durationMs / 1000;
   return {
     start: 0,
-    end: durationMs / 1000,
-    masks: [],
+    end: duration,
     bookmarks: [],
     drawings: [],
     camera: { shown: hasCamera, x: 0, y: 1, size: CAMERA_SIZES.medium },
     ...edits,
+    // Made while recording, and still on when it stopped.
+    masks: (edits?.masks ?? []).map((mask) => (mask.end === Infinity ? { ...mask, end: duration } : mask)),
   };
 }
 

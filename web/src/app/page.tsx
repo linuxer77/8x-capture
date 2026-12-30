@@ -124,6 +124,10 @@ export default function Home() {
               Yes, the shared copy is made again without it. For passwords and keys, use the solid box instead of the
               blur.
             </Question>
+            <Question title="Can I hide something while I’m recording?">
+              Yes. Pick Hide in the recording controls and drag over it. It’s covered in the shared copy from that
+              moment on. Pause first if it shouldn’t be seen at all.
+            </Question>
             <Question title="Will it find private details for me?">
               Yes, on your own computer: emails, keys, passwords and names. It can miss some, so check before you share.
             </Question>

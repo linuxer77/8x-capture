@@ -17,7 +17,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here, with the real Groq and DeepSeek. Needs your try |
 | M6 | Launch | Landing page, demo, submission | Landing page, demo, README and note are done. Going online is next |
 
-**Later, after submission:** AI summary, view counts, search, masks while recording.
+**Later, after submission:** AI summary, view counts, search, automatic hiding while recording.
 
 ## Done
 
@@ -35,6 +35,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] Record a window and a whole screen (built, needs a person to choose one)
 - [x] A one-line bar with the controls, at the bottom of the page. In Chrome it's also a small window above other apps. Firefox opens no window unless you ask
 - [x] Draw while recording: pen, arrow and box in three colours, undo and clear. Drawings are in the shared video, and each can be removed in the editor
+- [x] Hide while recording: drag over something private and it's blurred in the shared copy from then on. It stays in place when the page scrolls, and can be changed in the editor
 - [x] Save to this computer every second
 - [x] "Save a file when I stop", for people who don't want to depend on the browser's storage
 - [x] Recover a recording after the browser is killed: 10 of 10 in Chrome, and in Firefox

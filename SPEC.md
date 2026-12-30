@@ -335,7 +335,15 @@ Turns a walkthrough into: goal, ordered steps, acceptance checks, and open quest
 
 ### P2-4. Live masks while recording
 
-Draw a box before or during recording, and that area is never written to disk. Needs live processing that keeps working in a background tab, so it starts with an experiment.
+**Built, by hand:** pick Hide in the recording controls and drag over the live picture.
+
+- **AC1** The area is blurred in the shared copy from the moment the box was started until **Show everything again**, or until the end.
+- **AC2** It stays hidden after the tool is closed, and the controls show that something is hidden.
+- **AC3** In the editor it's an ordinary hidden area: it can be moved, made longer, turned into a solid box or removed.
+
+**Honest limits:** the box stays where it was drawn and doesn't follow a page that scrolls. What was visible before it was drawn stays visible, unless the recording was paused first or the area is made longer in the editor. The original on the owner's computer isn't covered.
+
+**Later:** an area that is never written to disk, and hiding that finds things by itself. Both need live processing that keeps working in a background tab, so they start with an experiment.
 
 ### P2-5. Find private details
 
