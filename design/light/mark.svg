@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" role="img" aria-label="8x Capture">
+<defs><linearGradient id="light" x2="100%" y2="25%"><stop stop-color="#fff"/><stop offset=".16" stop-color="#7deaff"/><stop offset=".32" stop-color="#9171ff"/><stop offset=".5" stop-color="#fff"/><stop offset=".72" stop-color="#ffb447"/><stop offset=".86" stop-color="#ff8cae"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+<path fill="#fff" d="M1 3H11L47 37H37Z"/>
+<path fill="url(#light)" d="M1 37H11L47 3H37Z"/>
+<path fill="#fff" opacity=".62" d="M1 3V37L4 34V6ZM47 3V37L44 34V6Z"/>
+</svg>
