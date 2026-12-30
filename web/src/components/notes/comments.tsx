@@ -154,7 +154,7 @@ export function Comments({ shareId, videoId, signedIn, data, second, onSeek, onC
               <div className="min-w-0 flex-1">
                 <p className="text-small text-text-2">
                   <span className="wrap-anywhere text-text">{comment.author ?? "A guest"}</span>
-                  {comment.by_owner && ", owner"} · <LocalTime at={comment.created_at} />
+                  {comment.by_owner && ", owner"}, <LocalTime at={comment.created_at} />
                 </p>
                 <p className={`mt-1 whitespace-pre-line wrap-anywhere ${comment.kind === "reaction" ? "text-lg" : ""}`}>
                   {comment.body}

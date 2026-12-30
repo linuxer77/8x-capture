@@ -219,7 +219,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask something about a video. The question, transcript and bookmarks go to DeepSeek, through OpenDesign. */
+        /** Ask something about a video. The question, transcript, bookmarks and text on screen go to DeepSeek, through OpenDesign. */
         post: operations["ask_video"];
         delete?: never;
         options?: never;
@@ -305,6 +305,23 @@ export interface paths {
         };
         /** The preview image, for anyone allowed to watch the video. */
         get: operations["poster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/share/{share_id}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The text on screen, for anyone allowed to watch the video. */
+        get: operations["read_screen"];
         put?: never;
         post?: never;
         delete?: never;
@@ -444,10 +461,28 @@ export interface paths {
         get?: never;
         /** Save a plan the owner has edited. */
         put: operations["save_plan"];
-        /** Ask for a plan. The transcript and bookmarks are sent to DeepSeek, through OpenDesign. */
+        /** Ask for a plan. The transcript, bookmarks and text on screen are sent to DeepSeek, through OpenDesign. */
         post: operations["start_plan"];
         /** Remove a video's plan. */
         delete: operations["remove_plan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/videos/{id}/screen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save what the owner's browser read on screen. It replaces what was there. */
+        put: operations["save_screen"];
+        post?: never;
+        /** Remove the text that was read on screen. */
+        delete: operations["remove_screen"];
         options?: never;
         head?: never;
         patch?: never;
@@ -824,6 +859,11 @@ export interface components {
             offers?: components["schemas"]["Offers"] | null;
             plan?: components["schemas"]["PlanStatus"] | null;
             plan_body?: components["schemas"]["Plan"] | null;
+            /**
+             * Format: int64
+             * @description How many lines of text were read on screen. Missing if nobody looked.
+             */
+            screen_lines?: number | null;
             transcript?: components["schemas"]["TranscriptStatus"] | null;
         };
         /** @description What the owner can still ask for. */
@@ -883,6 +923,27 @@ export interface components {
             /** @description What was asked before, oldest first. We don't keep it. */
             before?: components["schemas"]["Exchange"][];
             question: string;
+        };
+        Screen: {
+            lines: components["schemas"]["ScreenLine"][];
+        };
+        /** @description `x`, `y`, `w` and `h` are shares of the picture, from its top left corner. */
+        ScreenLine: {
+            /** Format: int32 */
+            end_ms: number;
+            /** Format: float */
+            h: number;
+            /** Format: int32 */
+            start_ms: number;
+            text: string;
+            /** Format: float */
+            w: number;
+            /** @description Where each word starts, from the left of the picture. */
+            words: number[];
+            /** Format: float */
+            x: number;
+            /** Format: float */
+            y: number;
         };
         SharedVideo: {
             bookmarks: components["schemas"]["Bookmark"][];
@@ -1757,6 +1818,43 @@ export interface operations {
             };
         };
     };
+    read_screen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenLine"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     unlock: {
         parameters: {
             query?: never;
@@ -2208,6 +2306,88 @@ export interface operations {
         };
     };
     remove_plan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_screen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Screen"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_screen: {
         parameters: {
             query?: never;
             header?: never;

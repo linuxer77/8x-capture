@@ -2,16 +2,19 @@
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { Captions, Maximize, MessageSquare, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
-import type { Bookmark, Comment } from "@/lib/api";
+import { ScreenText } from "@/components/screen-text";
+import type { Bookmark, Comment, ScreenLine } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { pageKey } from "@/lib/keys";
 
 export type PlayerHandle = {
   /** Goes to a moment, in seconds. */
   seek: (to: number) => void;
+  /** Goes there and stops, to look at it. */
+  show: (at: number) => void;
 };
 
 type PlayerProps = {
@@ -20,6 +23,10 @@ type PlayerProps = {
   comments?: Comment[];
   /** What's said, as WebVTT. */
   captions?: string;
+  /** The text on screen, which can be selected while the video is paused. */
+  screen?: ScreenLine[];
+  /** Text on screen with this in it is outlined. */
+  marked?: string;
   /** Hears the position, in seconds. */
   onTime?: (time: number) => void;
   src: string;
@@ -43,6 +50,8 @@ export function Player({
   bookmarks = [],
   comments = [],
   captions,
+  screen,
+  marked,
   onTime,
   src: firstSrc,
   refresh,
@@ -114,7 +123,23 @@ export function Player({
     setTime(next);
   }
 
-  useImperativeHandle(ref, () => ({ seek }));
+  function show(at: number) {
+    video.current?.pause();
+    resume.current.play = false;
+    seek(at);
+  }
+
+  useImperativeHandle(ref, () => ({ seek, show }));
+
+  const paused = !playing && (started || time > 0);
+  const ms = Math.round(time * 1000);
+  const texts = useMemo(
+    () =>
+      paused && screen
+        ? screen.filter(({ start_ms, end_ms }) => start_ms <= ms && (ms < end_ms || end_ms >= durationMs - 100))
+        : [],
+    [paused, screen, ms, durationMs],
+  );
 
   function changeVolume(next: number) {
     setVolume(next);
@@ -237,7 +262,8 @@ export function Player({
             />
           )}
         </video>
-        {!started && (
+        {ratio && texts.length > 0 && <ScreenText lines={texts} ratio={ratio} marked={marked} onToggle={toggle} />}
+        {!started && !texts.length && (
           <span
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-black/60 ring-1 ring-white/20 backdrop-blur-md"

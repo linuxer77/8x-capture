@@ -2,9 +2,11 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/button";
+import { Button, type variants } from "@/components/button";
 
-export function CopyText({ text, children }: { text: string | (() => string); children: string }) {
+type CopyTextProps = { text: string | (() => string); variant?: keyof typeof variants; children: string };
+
+export function CopyText({ text, variant, children }: CopyTextProps) {
   const [result, setResult] = useState<"yes" | "no">();
 
   useEffect(() => {
@@ -20,9 +22,13 @@ export function CopyText({ text, children }: { text: string | (() => string); ch
 
   const Icon = result === "yes" ? Check : Copy;
   return (
-    <Button onClick={() => void copy()} aria-live="polite">
+    <Button variant={variant} onClick={() => void copy()} aria-live="polite">
       <Icon aria-hidden size={16} strokeWidth={1.5} />
-      {result === "yes" ? "Copied" : result === "no" ? "Couldn’t copy" : children}
+      {/* The button keeps its width, so what's beside it doesn't jump. */}
+      <span className="grid text-left *:[grid-area:1/1]">
+        <span className={result ? "invisible" : undefined}>{children}</span>
+        {result && <span>{result === "yes" ? "Copied" : "Couldn’t copy"}</span>}
+      </span>
     </Button>
   );
 }

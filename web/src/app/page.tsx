@@ -40,9 +40,35 @@ export default function Home() {
           </div>
         </section>
 
+        <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20`}>
+          <div className="relative w-full lg:order-first max-lg:order-last">
+            <PrismLight kind="fan" className="prism-drift -inset-x-[40%] -inset-y-[30%] opacity-60" />
+            <div className="prism-rim overflow-hidden rounded-video">
+              <Image
+                src="/demo/screen.webp"
+                alt="A paused video of a checkout page. A search for TypeError found one match at 00:03, outlined in the picture, where it can be selected and copied"
+                width={1560}
+                height={1472}
+                unoptimized
+                className="w-full"
+              />
+            </div>
+          </div>
+          <div>
+            <Words title="Say nothing." rest="It reads the screen.">
+              Search for any text that was shown, and copy it right off the picture.
+            </Words>
+            <dl className="mt-8 border-t border-line-strong">
+              <Point term="Find the error">Type TypeError and land on the second it appeared.</Point>
+              <Point term="Skip the talking">A silent recording still becomes a handoff.</Point>
+              <Point term="Keep secrets out">Only the finished copy is read, so hidden text isn’t in it.</Point>
+            </dl>
+          </div>
+        </section>
+
         <section className={`${wide} ${gap}`}>
           <Words title="Keep the original." rest="Share a clean copy.">
-            Trim and hide in your browser, before anything is sent.
+            Hide things as you record, or turn off “Share when I stop” and edit first.
           </Words>
           <div className="relative">
             <PrismLight kind="beam" className="prism-drift -inset-x-[14%] -top-[34%] h-[90%] opacity-60" />
@@ -59,9 +85,9 @@ export default function Home() {
             <div className="prism-rim overflow-hidden rounded-[36px]">
               <Image
                 src="/demo/phone.webp"
-                alt="The shared video on a phone, with the emails blurred and a comment from Sam at 00:15"
+                alt="The shared video on a phone, with the emails blurred, the key covered and a comment from Sam at 00:15"
                 width={780}
-                height={2020}
+                height={1840}
                 unoptimized
                 className="w-full"
               />
@@ -84,38 +110,25 @@ export default function Home() {
           </picture>
         </section>
 
-        <section className={`${wide} ${gap}`}>
-          <video
-            controls
-            muted
-            playsInline
-            preload="none"
-            poster="/demo/film.webp"
-            src="/demo/film.mp4"
-            aria-label="A silent 14-second film. Two pieces of glass meet, and the light between them opens into a recording. An email column and an API key are covered, then the light closes."
-            className="aspect-video w-full rounded-[clamp(10px,2vw,28px)] bg-canvas"
-          />
-        </section>
-
         <section id="privacy" className={`${wide} ${gap} relative`}>
           <PrismLight
             kind="fan"
-            className="prism-drift -top-[45%] -right-[30%] h-[110%] w-[95%] -scale-x-100 opacity-40"
+            className="prism-drift -top-[45%] -right-[30%] h-[110%] w-[95%] -scale-x-100 opacity-20"
           />
           <h2 className={heading}>What leaves your computer</h2>
           <dl className="mt-11 border-t border-line-strong">
             <Row term="Never">The original recording, and everything you trimmed or hid.</Row>
             <Row term="When you share">
-              The finished copy, its title and your bookmarks, stored in Mumbai until you delete it. By default this starts when you stop recording.
+              The finished copy, its title, bookmarks and the text on screen, stored in Mumbai until it expires or you delete it. By default, sent when you stop.
             </Row>
             <Row term="For the transcript">
               The sound of the shared copy goes to Deepgram, which writes it down and doesn’t keep it.
             </Row>
             <Row term="For the handoff plan">
-              The transcript, title and bookmarks go to DeepSeek through OpenDesign. Turn off Share when I stop to choose each time.
+              The title, transcript, bookmarks and text on screen go to DeepSeek through OpenDesign. Never the video.
             </Row>
-            <Row term="When someone asks about it">
-              Their question goes to DeepSeek the same way, with the transcript and bookmarks. We don’t keep the answer.
+            <Row term="For Ask AI">
+              The question goes to DeepSeek the same way, with the same text. We don’t keep the answer.
             </Row>
           </dl>
         </section>
@@ -142,7 +155,7 @@ export default function Home() {
               By you, always, even without an account. By viewers, only if you turn that on.
             </Question>
             <Question title="What are the limits?">
-              30 minutes for each recording. Each month, transcripts for 60 minutes of video, and 10 plans.
+              30 minutes for each recording, and 25 shared videos or 2 GB in total. Each month, transcripts for 60 minutes of video, and 10 plans.
             </Question>
             <Question title="Which browsers work?">
               Record in Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab or the computer’s
@@ -159,11 +172,13 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className="mt-24 flex items-center justify-between gap-6 border-t border-line px-(--side) py-6 text-small font-normal text-text-2 sm:mt-40">
-        <Image src="/logo.svg" alt="8x Capture" width={144} height={31} unoptimized />
-        <Link href="/status" className="text-link flex min-h-11 items-center">
-          See what’s running
-        </Link>
+      <footer className="mt-24 border-t border-line text-small font-normal text-text-2 sm:mt-40">
+        <div className={`${wide} flex items-center justify-between gap-6 py-6`}>
+          <Image src="/logo.svg" alt="8x Capture" width={144} height={31} unoptimized />
+          <Link href="/status" className="text-link flex min-h-11 items-center">
+            See what’s running
+          </Link>
+        </div>
       </footer>
     </div>
   );
@@ -178,6 +193,15 @@ function Words({ title, rest, children }: { title: string; rest: string; childre
         {title} <span className="block text-text-2">{rest}</span>
       </h2>
       <p className="mt-6 max-w-[52ch] text-[1.1875rem] leading-[1.875rem] text-text-2">{children}</p>
+    </div>
+  );
+}
+
+function Point({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="border-b border-line py-4">
+      <dt className="font-medium">{term}</dt>
+      <dd className="mt-1 text-text-2">{children}</dd>
     </div>
   );
 }

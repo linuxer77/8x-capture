@@ -12,14 +12,15 @@ import {
 } from "@/lib/recorder/store";
 import { editsOf, fingerprint, keptBookmarks } from "@/lib/edits";
 import { transcribe } from "@/lib/notes/transcribe";
+import { canRead, readScreen } from "@/lib/screen/read";
 import type { ExportMessage } from "./export.worker";
 
 /** One recording being turned into a shared video. */
 export type Sharing =
   | { phase: "preparing"; share: number; toSave?: boolean }
   | { phase: "uploading"; share: number; video: OwnVideo; offline: boolean }
-  /** The video is online. Its sound is on its way, for the transcript and the plan. */
-  | { phase: "sound"; share: number; video: OwnVideo }
+  /** The video is online. Its screen and sound are being read, for the transcript and the plan. */
+  | { phase: "notes"; share: number; video: OwnVideo }
   | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo; toSave?: boolean }
   /** `open`: they asked for everything at once, so show them the result. */
   | { phase: "ready"; video: OwnVideo; open?: boolean };
@@ -238,15 +239,25 @@ async function run(
   return video;
 }
 
+/** The transcript waits for the screen, but not longer than this. */
+const LONGEST_READ_MS = 5 * 60_000;
+
 /**
- * Sends the sound, and the server does the rest. The video is already online, so
+ * Reads the screen and sends the sound, and the server does the rest. The video is already online, so
  * a problem here stops nothing: its page still offers to make them.
  */
 async function askForNotes(id: string, video: OwnVideo, file: File) {
-  set(id, { phase: "sound", share: 0, video });
+  const tell = (share: number) => set(id, { phase: "notes", share, video });
+  tell(0);
   try {
-    const heard = await transcribe(video.id, file, (share) => set(id, { phase: "sound", share, video }), true);
-    // Without speech, bookmarks with notes can still make a plan.
+    // First, so that the plan is made from what was shown too.
+    if (canRead()) await readScreen(video.id, file, video.duration_ms, (share) => tell(share * 0.9), LONGEST_READ_MS);
+  } catch (error) {
+    console.error("The screen couldn't be read:", error);
+  }
+  try {
+    const heard = await transcribe(video.id, file, (share) => tell(0.9 + share * 0.1), true);
+    // Without speech, the text on screen or bookmarks with notes can still make a plan.
     if (!heard) await api.POST("/v1/videos/{id}/plan", { params: { path: { id: video.id } } });
   } catch (error) {
     console.error("The transcript couldn't be started:", error);

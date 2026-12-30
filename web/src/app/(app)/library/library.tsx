@@ -44,10 +44,13 @@ export function Library({ shared }: { shared: Shared }) {
           className="-mb-6 max-w-full mask-b-from-60% mask-b-to-78% mix-blend-lighten grayscale"
         />
         <h2 className="text-title-2">Your recordings will appear here</h2>
-        <p className="mt-3 text-text-2">They stay in this browser, on this computer, until you share them.</p>
+        <p className="mt-3 max-w-[62ch] text-text-2">
+          They stay in this browser, on this computer, until you share them.
+          {shared.state === "signed-out" && " Sign in to see the ones you’ve shared."}
+        </p>
         {shared.state === "signed-out" && (
           <LinkButton href="/sign-in?next=/library" className="mt-6">
-            Sign in to see shared videos
+            Sign in
           </LinkButton>
         )}
       </div>

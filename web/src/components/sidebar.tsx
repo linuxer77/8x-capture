@@ -19,7 +19,7 @@ export function Sidebar() {
         <Image src="/mark.svg" alt="" width={24} height={24} unoptimized className="lg:hidden" />
         <Image src="/logo.svg" alt="" width={144} height={31} priority unoptimized className="max-lg:hidden" />
       </Link>
-      <div className="flex gap-1 max-sm:flex-2 sm:flex-col">
+      <div className="flex gap-1 max-sm:flex-3 sm:flex-col">
         <Suspense fallback={<PageLinks />}>
           <PageLinksOn />
         </Suspense>

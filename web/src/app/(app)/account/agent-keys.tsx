@@ -45,7 +45,7 @@ export function AgentKeys({ keys }: { keys: AgentKey[] }) {
   return (
     <>
       <p className="max-w-[62ch] text-text-2">
-        Claude Code, Cursor and other MCP clients can read the handoffs, transcripts and comments of every video you
+        Claude Code, Cursor and other MCP clients can read the handoffs, transcripts, text on screen and comments of every video you
         can watch. They can’t change anything.
       </p>
       {keys.length > 0 && (
@@ -67,7 +67,8 @@ export function AgentKeys({ keys }: { keys: AgentKey[] }) {
       <form onSubmit={(event) => void create(event)} className="mt-6 max-w-md">
         <TextField
           name="name"
-          label="Name, such as Claude Code on my laptop"
+          label="Key name"
+          hint="For example, Claude Code on my laptop"
           autoComplete="off"
           maxLength={60}
           invalidMessage="Enter a name."
@@ -75,7 +76,7 @@ export function AgentKeys({ keys }: { keys: AgentKey[] }) {
           onEdit={() => setProblem(undefined)}
         />
         <Button type="submit" className="mt-4" aria-disabled={busy}>
-          Create key
+          {busy ? "Creating…" : "Create key"}
         </Button>
       </form>
     </>

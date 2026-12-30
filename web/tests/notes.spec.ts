@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { somethingToRecord } from "./tools/chrome";
-import { makeVideo } from "./tools/recordings";
+import { makeSilentBug, makeVideo } from "./tools/recordings";
 import { shareRecording, signUp } from "./tools/share";
 
 /**
@@ -196,6 +196,78 @@ test("a video without speech sends nothing", async ({ page }) => {
   expect(asked.sound).toHaveLength(before);
 });
 
+test("a silent video can be read: found, selected and asked about", async ({ page, browser }, info) => {
+  const shot = async (name: string, on = page) =>
+    info.attach(name, { body: await on.screenshot({ fullPage: true }), contentType: "image/png" });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const { file, error } = await makeSilentBug(await page.context().newPage());
+  await page.bringToFront();
+  const path = await shareRecording(page, file, 8);
+  await page.getByRole("tab", { name: "On screen" }).click();
+  const began = Date.now();
+  await page.getByRole("button", { name: "Read the screen" }).click();
+  await expect(page.getByRole("button", { name: /TypeError/ })).toBeVisible({ timeout: 40_000 });
+  info.annotations.push({ type: "read in ms", description: `${Date.now() - began}` });
+  await shot("read");
+
+  // Anyone with the link finds it, and lands where it appeared.
+  const guest = await (await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] })).newPage();
+  await guest.goto(new URL(path, page.url()).href);
+  await guest.getByRole("textbox", { name: "Find in this video" }).fill("typeerror");
+  await expect(guest.getByRole("list", { name: "Matches" }).getByRole("listitem")).toHaveCount(1);
+  await guest.keyboard.press("Enter");
+  await expect.poll(() => time(guest)).toBeCloseTo(3, 0);
+  const line = guest.locator(".screen-text[data-marked]");
+  // It's right about words. Brackets and quotes are sometimes misread.
+  const sure = "TypeError: Cannot read properties of undefined";
+  await expect(line).toContainText(sure);
+
+  // Its place is right over the letters in the picture.
+  const picture = (await video(guest).boundingBox())!;
+  const box = (await line.boundingBox())!;
+  const scale = picture.width / error.wide;
+  expect(Math.abs(box.x - picture.x - error.x * scale)).toBeLessThan(6);
+  expect(Math.abs(box.width - error.width * scale)).toBeLessThan(10);
+  await shot("found", guest);
+
+  // Two clicks select one word, a drag selects the line, and the video stays paused.
+  await line.locator("span").nth(3).dblclick();
+  expect((await guest.evaluate(() => getSelection()!.toString())).trim()).toBe("properties");
+  await line.click({ clickCount: 3 });
+  await guest.keyboard.press("ControlOrMeta+c");
+  expect(await guest.evaluate(() => navigator.clipboard.readText())).toContain(sure);
+  expect(await video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await shot("selected", guest);
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await shot("phone", guest);
+
+  // The first click clears the selection, the next one plays, as anywhere on the picture.
+  await line.click();
+  await guest.waitForTimeout(400);
+  expect(await video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await line.click();
+  await expect.poll(() => video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  await guest.context().close();
+
+  // The plan's dialog shows it, and the question brings it along.
+  await page.getByRole("tab", { name: "Handoff" }).click();
+  await page.getByRole("button", { name: "Create a plan" }).click();
+  await expect(page.getByRole("region", { name: "What will be sent" })).toContainText(sure);
+  await shot("sending");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("tab", { name: "Ask AI" }).click();
+  await page.getByRole("textbox", { name: "Your question" }).fill("What broke?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The total of an empty cart.")).toBeVisible();
+  expect(asked.questions.pop()).toContain("TypeError: Cannot read");
+
+  await page.getByRole("tab", { name: "On screen" }).click();
+  await page.getByRole("button", { name: "Remove text on screen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("button", { name: "Read the screen" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Find in this video" })).toHaveCount(0);
+});
+
 test("a team watches a private video, asks about it, and lets an agent read it", async ({ page, browser }, info) => {
   const shot = async (name: string, on = page) =>
     info.attach(name, { body: await on.screenshot({ fullPage: true }), contentType: "image/png" });
@@ -204,7 +276,9 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   const path = await shareRecording(page, makeVideo(12, 1), 12);
   await page.getByRole("tab", { name: "Ask AI" }).click();
   await shot("ask-first");
-  await page.getByRole("button", { name: "Go to transcript" }).click();
+  await page.getByRole("button", { name: "Go to On screen" }).click();
+  await expect(page.getByRole("button", { name: "Read the screen" })).toBeVisible();
+  await page.getByRole("tab", { name: "Transcript" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByRole("button", { name: /It should just say zero/ })).toBeVisible({ timeout: 20_000 });
 
@@ -215,11 +289,11 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await page.getByRole("button", { name: "Download .md" }).click();
   expect((await saving).suggestedFilename()).toMatch(/transcript\.md$/);
 
-  await page.getByRole("tab", { name: "Ask" }).click();
+  await page.getByRole("tab", { name: "Ask AI" }).click();
   await page.getByRole("textbox", { name: "Your question" }).fill("What’s wrong?");
   await page.keyboard.press("Enter");
   await expect(page.getByText("The total of an empty cart.")).toBeVisible();
-  await page.getByRole("tabpanel", { name: "Ask" }).getByRole("button", { name: "Go to 00:04" }).click();
+  await page.getByRole("tabpanel", { name: "Ask AI" }).getByRole("button", { name: "Go to 00:04" }).click();
   await expect.poll(() => time(page)).toBeCloseTo(4, 1);
   expect(asked.questions[0]).toContain("What’s wrong?");
   await shot("ask");
@@ -259,7 +333,7 @@ test("a team watches a private video, asks about it, and lets an agent read it",
 
   // A key an agent can use, until it's removed.
   await page.goto("/account");
-  await page.getByRole("textbox", { name: /^Name, such as/ }).fill("Laptop");
+  await page.getByRole("textbox", { name: "Key name" }).fill("Laptop");
   await page.getByRole("button", { name: "Create key" }).click();
   await page.getByRole("button", { name: "Copy key only" }).click();
   await expect.poll(copied).toMatch(/^cap_/);

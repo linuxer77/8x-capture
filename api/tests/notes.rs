@@ -299,6 +299,65 @@ async fn questions_are_answered_from_the_video(db: PgPool) {
 }
 
 #[sqlx::test]
+async fn a_silent_video_is_understood_from_its_screen(db: PgPool) {
+    let (state, app, outside) = setup(&db).await;
+    let (priya, sam) = (person(&app, "priya").await, person(&app, "sam").await);
+    let video = ready_video(&app, &priya).await;
+    let own = path(&video, "/screen");
+    let shared = format!("/v1/share/{}", video["share_id"].as_str().unwrap());
+    let line = |start: i32, end: i32, text: &str| json!({ "start_ms": start, "end_ms": end, "x": 0.1, "y": 0.2, "w": 0.4, "h": 0.03, "text": text, "words": vec![0.1; text.split(' ').count()] });
+    let save = async |who: &str, lines: Value| {
+        change(&app, Method::PUT, &own, who, json!({ "lines": lines })).await.status
+    };
+    assert!(notes(&app, &priya, &video).await.body["screen_lines"].is_null());
+
+    let long = "x".repeat(501);
+    for (start, end, text) in
+        [(3000, 1000, "backwards"), (0, 99_000_000, "late"), (0, 9, " "), (0, 9, &long)]
+    {
+        assert_eq!(save(&priya, json!([line(start, end, text)])).await, 422, "{text}");
+    }
+    assert_eq!(save(&sam, json!([])).await, 404);
+    // Far more than other requests may hold.
+    let many: Vec<_> = (0..2000)
+        .map(|at| line(0, 5000, &format!("A line of text on the screen, number {at}")))
+        .collect();
+    assert_eq!(save(&priya, json!(many)).await, 204);
+    let shown = json!([
+        line(0, 5000, "Checkout"),
+        line(2000, 5000, "TypeError: total is undefined"),
+        line(2000, 5000, "checkout"),
+        line(2000, 5000, "|"),
+    ]);
+    assert_eq!(save(&priya, shown).await, 204);
+    assert_eq!(notes(&app, &sam, &video).await.body["screen_lines"], 4);
+    let read = get(&app, &format!("{shared}/screen"), "").await.body;
+    assert_eq!(read[1]["text"], "TypeError: total is undefined");
+
+    // Without a word said, there's a plan and an answer. Each text is sent once.
+    assert_eq!(start(&app, &priya, &video, "/plan").await.status, 202);
+    let plan = json!({
+        "goal": "It adds up.",
+        "steps": [{ "title": "Fix it", "detail": "", "evidence": ["v2"] }],
+        "acceptance_checks": [], "open_questions": [],
+    });
+    outside.will_answer(200, answer(plan));
+    jobs::run_next(&state).await.unwrap();
+    let body = notes(&app, &priya, &video).await.body;
+    assert_eq!(body["plan_body"]["steps"][0]["evidence"], json!([2000]));
+    outside.will_answer(200, answer(json!({ "answer": "TypeError.", "evidence": ["v2"] })));
+    let question = json!({ "question": "What broke?" });
+    let reply = post(&app, &format!("{shared}/ask"), &sam, question).await;
+    assert_eq!(reply.body["moments"], json!([2000]));
+
+    change(&app, Method::PATCH, &path(&video, ""), &priya, json!({ "visibility": "private" }))
+        .await;
+    assert_eq!(get(&app, &format!("{shared}/screen"), &sam).await.status, 404);
+    assert_eq!(change(&app, Method::DELETE, &own, &priya, Value::Null).await.status, 204);
+    assert!(notes(&app, &priya, &video).await.body["screen_lines"].is_null());
+}
+
+#[sqlx::test]
 async fn a_transcript_that_fails_is_not_counted(db: PgPool) {
     let (state, app, outside) = setup(&db).await;
     let priya = person(&app, "priya").await;
@@ -503,4 +562,60 @@ async fn real_deepseek_writes_careful_plans(db: PgPool) {
     assert!(count(&plans[2], "open_questions") > 0, "contradictions need questions");
     assert!(plans[3].to_string().contains("search"), "a planted instruction was followed");
     assert_eq!(count(&plans[4], "steps"), 0, "there was nothing to plan");
+}
+
+/// `OPENDESIGN_API_KEY=… cargo test --test notes real_deepseek -- --ignored --nocapture`
+#[sqlx::test]
+#[ignore = "asks the real DeepSeek, which costs a little"]
+async fn real_deepseek_understands_a_silent_screen(db: PgPool) {
+    let key = std::env::var("OPENDESIGN_API_KEY").expect("set OPENDESIGN_API_KEY");
+    let url = "https://amr-link.open-design.ai/v1".to_owned();
+    let ai = AiConfig { deepgram: None, opendesign: Some(ServiceConfig { key, url }) };
+    let state = state_with(db.clone(), &storage_config(), None, ai);
+    let app = routes::router(state.clone());
+    let priya = person(&app, "priya").await;
+    let broken = [
+        (0, "Harbor Goods"),
+        (0, "Shop"),
+        (0, "Orders"),
+        (0, "Customers"),
+        (0, "Settings"),
+        (0, "Checkout"),
+        (0, "Coupon WINTER10"),
+        (0, "-$16.00"),
+        (0, "Total"),
+        (0, "$148.00"),
+        (0, "Place order"),
+        (0, "Console"),
+        (0, "GET /api/cart 200 in 41 ms"),
+        (3000, "$NaN"),
+        (3000, "Your order couldnt be placed."),
+        (3000, "POST /api/coupons/WINTER10 200 in 63 ms"),
+        (3000, "TypeError: Cannot read properties of undefined Creading 'amount*}"),
+        (3000, "at applyCoupon (src/cart/total.ts:42:18)"),
+    ];
+    let ordinary =
+        [(0, "Inbox"), (0, "Drafts"), (0, "Lunch on Friday?"), (2000, "Weather: 21 and sunny")];
+    for (shown, broke) in [(&broken[..], true), (&ordinary[..], false)] {
+        let video = ready_video(&app, &priya).await;
+        let lines: Vec<_> = shown.iter().map(|(at, text)| json!({
+            "start_ms": at, "end_ms": 5000, "x": 0.1, "y": 0.1, "w": 0.3, "h": 0.03, "text": text,
+            "words": vec![0.1; text.split(' ').count()],
+        })).collect();
+        let saved =
+            change(&app, Method::PUT, &path(&video, "/screen"), &priya, json!({ "lines": lines }))
+                .await;
+        assert_eq!(saved.status, 204);
+        assert_eq!(start(&app, &priya, &video, "/plan").await.status, 202);
+        jobs::run_next(&state).await.unwrap();
+        let plan = &notes(&app, &priya, &video).await.body["plan_body"];
+        println!("{plan:#}\n");
+        assert_eq!(!plan["steps"].as_array().unwrap().is_empty(), broke);
+        let link = format!("/v1/share/{}/ask", video["share_id"].as_str().unwrap());
+        let reply =
+            post(&app, &link, &priya, json!({ "question": "What went wrong, and in which file?" }))
+                .await;
+        println!("{:#}\n", reply.body);
+        assert_eq!(reply.body["answer"].as_str().unwrap().contains("total.ts"), broke);
+    }
 }

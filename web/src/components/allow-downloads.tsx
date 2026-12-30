@@ -22,10 +22,10 @@ export function AllowDownloads({ video, onChanged }: AllowDownloadsProps) {
   }
 
   return (
-    <div className="max-sm:order-last">
+    <div>
       <label className="flex min-h-10 cursor-pointer items-center gap-3 pointer-coarse:min-h-11">
         <Toggle checked={wanted ?? video.downloads_on} onChange={(on) => void change(on)} />
-        Let viewers download it
+        Allow downloads
       </label>
       {failed && (
         <p role="alert" className="text-small text-danger">

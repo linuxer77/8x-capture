@@ -1,10 +1,12 @@
 # What I built, and why
 
-Loom is good at "watch this". Developers often need a bit more: show the bug without showing the customer list behind it, and end up with something a person or a coding agent can work from. So 8x Capture is a screen recorder built around two things.
+Loom is good at "watch this". Developers often need a bit more: show the bug without showing the customer list behind it, and end up with something a person or a coding agent can work from. So 8x Capture is a screen recorder built around three things.
 
 **Privacy you can check.** Loom uploads the original as you record. Here the recording stays on your computer. You trim and hide things in the browser, and only the finished copy is uploaded. Hidden parts are replaced in every frame, so there is nothing underneath to recover. That costs something: sharing isn't instant, because your computer has to prepare the video first. I think that's the right trade when a customer's email or an API key is on the screen.
 
 **A recording that turns into work.** While you record, you can draw on the picture and mark a bug, change or decision. Afterwards you can ask for a transcript and a plan. Each step links to the moment it came from, and what you didn't say is listed as a question instead of being guessed. It copies as Markdown.
+
+**A video you can read.** Most tools understand a recording from what was said. Developers often say nothing, and the error is right there on the screen. So the text in the picture is read too. Search for `TypeError` and you land on the second it appeared, pause and you can copy it off the picture, and a silent recording still becomes a plan that names the file and line. It's read in the owner's browser from the finished copy, so hidden text isn't in it and the video never goes to an AI. Words come out well. Brackets and quotes are sometimes misread, and the page says so.
 
 ## What I put the effort into
 
@@ -17,7 +19,7 @@ Loom is good at "watch this". Developers often need a bit more: show the bug wit
 
 ## What I left out
 
-- **Teams, folders, view counts and a desktop app.** Loom has them, but they don't make a single recording better.
+- **Folders, view counts and a desktop app.** They're useful, but they don't make a single recording better.
 
 ## How it's built
 

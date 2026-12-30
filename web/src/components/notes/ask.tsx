@@ -42,7 +42,7 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
   if (!signedIn) {
     return (
       <div className="max-w-[60ch]">
-        <p className="text-text-2">Sign in to ask what was said or decided in this video.</p>
+        <p className="text-text-2">Sign in to ask what was said, shown or decided in this video.</p>
         <LinkButton href={withNext("/sign-in", pathname)} className="mt-4">
           Sign in
         </LinkButton>
@@ -56,7 +56,7 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
         {before.map(({ question, answer, moments }, index) => (
           <div key={index}>
             <p className="font-medium wrap-anywhere">{question}</p>
-            <p className="mt-1.5 whitespace-pre-line text-text-2 wrap-anywhere">{answer}</p>
+            <p className="mt-1.5 whitespace-pre-line wrap-anywhere">{answer}</p>
             {moments.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {moments.map((ms) => (
@@ -91,7 +91,7 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
             Ask
           </Button>
           <p className="min-w-0 flex-1 basis-60 text-small font-normal text-text-2">
-            Your question and the transcript go to DeepSeek. We don’t keep the answers.
+            Your question goes to DeepSeek with what was said and shown, never the video. We don’t keep the answers.
           </p>
         </div>
         {problem && (

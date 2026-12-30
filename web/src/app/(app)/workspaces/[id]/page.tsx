@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LinkButton } from "@/components/link-button";
 import { LoadingMark } from "@/components/loading-mark";
+import { withNext } from "@/lib/next-path";
 import { getWorkspace } from "@/lib/server-api";
 import { WorkspaceView } from "./workspace-view";
 
@@ -19,8 +20,19 @@ export default function WorkspacePage({ params }: PageProps<"/workspaces/[id]">)
 }
 
 async function Content({ params }: Pick<PageProps<"/workspaces/[id]">, "params">) {
-  const workspace = await getWorkspace((await params).id);
+  const { id } = await params;
+  const workspace = await getWorkspace(id);
   if (!workspace) notFound();
-  if (workspace === "signed-out") return <LinkButton href="/sign-in?next=/workspaces">Sign in</LinkButton>;
+  if (workspace === "signed-out") {
+    return (
+      <>
+        <h1 className="page-title">Sign in to see this workspace</h1>
+        <p className="mt-3 mb-6 text-text-2">Only its members can open it.</p>
+        <LinkButton variant="primary" href={withNext("/sign-in", `/workspaces/${id}`)}>
+          Sign in
+        </LinkButton>
+      </>
+    );
+  }
   return <WorkspaceView workspace={workspace} />;
 }

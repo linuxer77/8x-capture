@@ -45,7 +45,7 @@ test("a recording is saved with its edits, without an account or an upload", asy
 
 test("viewers can download only when the owner allows it", async ({ page, browser, isMobile }, info) => {
   const path = await shareRecording(page, makeVideo(3, 1), 3);
-  const allow = page.getByRole("switch", { name: "Let viewers download it" });
+  const allow = page.getByRole("switch", { name: "Allow downloads" });
   await expect(allow).not.toBeChecked();
 
   const viewer = await browser.newContext(isMobile ? { viewport: { width: 390, height: 844 } } : {});

@@ -17,6 +17,10 @@ import { NO_CONNECTION } from "@/lib/api";
 type ConfirmProps = {
   /** The button that opens it, and the one that does it. */
   action: string;
+  /** Instead of `action`, while it's being done. */
+  doing?: string;
+  /** Secondary when nothing is lost for good. */
+  variant?: "danger" | "secondary";
   /** For screen readers, when `action` alone isn't clear. */
   label?: string;
   title: string;
@@ -25,7 +29,7 @@ type ConfirmProps = {
   onConfirm: () => Promise<string | undefined>;
 };
 
-export function Confirm({ action, label, title, children, onConfirm }: ConfirmProps) {
+export function Confirm({ action, doing = "Removing…", variant = "danger", label, title, children, onConfirm }: ConfirmProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -47,7 +51,7 @@ export function Confirm({ action, label, title, children, onConfirm }: ConfirmPr
         setProblem(undefined);
       }}
     >
-      <AlertDialogTrigger render={<Button aria-label={label} />}>{action}</AlertDialogTrigger>
+      <AlertDialogTrigger render={<Button variant={variant} aria-label={label} />}>{action}</AlertDialogTrigger>
       <AlertDialogBackdrop className={backdrop} />
       <AlertDialogContent className={panel}>
         <AlertDialogTitle className="text-title-3 wrap-anywhere">{title}</AlertDialogTitle>
@@ -59,8 +63,12 @@ export function Confirm({ action, label, title, children, onConfirm }: ConfirmPr
         )}
         <div className="mt-6 flex justify-end gap-3">
           <AlertDialogClose render={<Button />}>Cancel</AlertDialogClose>
-          <Button variant="danger" aria-disabled={busy} onClick={() => void confirm()}>
-            {action}
+          <Button
+            variant={variant === "danger" ? "danger" : "primary"}
+            aria-disabled={busy}
+            onClick={() => void confirm()}
+          >
+            {busy ? doing : action}
           </Button>
         </div>
       </AlertDialogContent>

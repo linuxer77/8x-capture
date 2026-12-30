@@ -107,6 +107,27 @@
   }
 }
 
+/* A saved login keeps our colours. Outside the layers, so that it wins. */
+input:autofill {
+  -webkit-text-fill-color: var(--color-text);
+  transition:
+    background-color 0s 999999s,
+    box-shadow var(--dur-fast);
+}
+
+/* Text laid over a paused picture. The picture can be light or dark, so grey shows on both. */
+.screen-text::selection,
+.screen-text *::selection {
+  color: transparent;
+  background: rgb(128 128 128 / 0.55);
+}
+.screen-text[data-marked] {
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 5px rgb(0 0 0 / 0.6);
+}
+
 /* The title of a page inside the app: the landing page's voice, at a working size. */
 @utility page-title {
   font-size: clamp(1.75rem, 3vw, 2.5rem);

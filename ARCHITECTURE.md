@@ -188,6 +188,7 @@ api/src/
 | `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
 | `comments` | time, text or one emoji, author or guest name; for guests, a hash of the cookie that lets them delete it |
+| `screens`, `screen_lines` | text on screen: start, end, place, text, and where each word starts |
 | `transcripts`, `transcript_lines` | state; start, end and text of each line |
 | `plans` | structured result, model, tokens used |
 | `jobs` | work that is waiting or being done |
@@ -215,6 +216,7 @@ GET/POST /v1/share/:shareId/comments            DELETE /v1/share/:shareId/commen
 POST   /v1/share/:shareId/unlock
 GET    /v1/share/:shareId/notes                (transcript and plan)
 POST   /v1/videos/:id/transcript               POST /v1/videos/:id/transcript/start
+GET    /v1/share/:shareId/screen               PUT, DELETE /v1/videos/:id/screen
 PATCH  /v1/videos/:id/transcript/:line         DELETE /v1/videos/:id/transcript
 POST | PUT | DELETE /v1/videos/:id/plan
 GET    /healthz | /readyz
@@ -246,7 +248,7 @@ finished video ─► mono audio (browser) ─► S3 ─► Deepgram ─► time
                                         DeepSeek ─► checked against segments ─► saved
 ```
 
-"Share when I stop" is on at first. The browser makes the shared copy as always, uploads it, then sends its sound. From there the server works alone: the transcript's last database change also starts the plan (`then_plan`), so closing the tab or a restart loses nothing. With the switch off, nothing runs by itself: the owner presses a button for each, and sees what is sent.
+"Share when I stop" is on at first. The browser makes the shared copy as always, uploads it, then reads its screen and sends its sound. From there the server works alone: the transcript's last database change also starts the plan (`then_plan`), so closing the tab or a restart loses nothing. With the switch off, nothing runs by itself: the owner presses a button for each, and sees what is sent.
 
 ### Speech to text
 
@@ -261,7 +263,8 @@ The browser takes the sound from the shared copy, so nothing that was trimmed of
 **DeepSeek V4.1 Flash** (`deepseek-v4.1-flash-1214`), through OpenDesign's OpenAI-compatible API. List price: $0.15 per million tokens in and $0.60 out.
 
 - **Structured output:** the reply must match a JSON schema made from a Rust type.
-- **Citations cannot be invented:** each transcript line and bookmark gets an id. The model cites ids, and our server turns them into times. A plan with an unknown id is rejected and asked for once more.
+- **Text on screen** is read by Flinch, the same model as Find private details, in a worker: a look every half second (at most 600), and only when the picture changed. The AI gets each text once, at most 24,000 letters. An ordinary screen must not become a step, and a test with the real model checks that.
+- **Citations cannot be invented:** each transcript line, bookmark and group of text on screen gets an id. The model cites ids, and our server turns them into times. A plan with an unknown id is rejected and asked for once more.
 - **Vague points** have their own field, `open_questions`, and the prompt prefers it to guessing.
 - **Planted instructions:** the transcript is passed as marked data. The model has no tools and can only return the plan, which is shown as text.
 - **Refusals and failures** are shown as such, and don't count towards the monthly limit.
@@ -342,7 +345,7 @@ Storage adds up every month, which is another argument for expiring videos. S3 a
 | Script in titles or comments | Shown as text only; strict content security policy |
 | Fake or huge uploads | Signed size and type, quota before upload, real check afterwards |
 | Leaked keys | Storage, Deepgram and OpenDesign keys only on the backend |
-| Private text in logs | Never log titles, transcripts, comments or signed links |
+| Private text in logs | Never log titles, transcripts, text on screen, comments or signed links |
 
 ## 9. Testing
 

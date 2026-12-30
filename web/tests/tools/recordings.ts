@@ -22,6 +22,50 @@ export function makeVideo(seconds: number, megabits: number, size = "1280x720", 
   }
 }
 
+/** Eight seconds without a sound: a checkout that fails after three, with the error in its console. */
+export async function makeSilentBug(page: Page, size = { width: 1440, height: 810 }) {
+  const folder = mkdtempSync(join(tmpdir(), "capture-bug-"));
+  try {
+    await page.setViewportSize(size);
+    await page.setContent(BUG);
+    await page.screenshot({ path: join(folder, "a.png") });
+    await page.evaluate(() => document.body.classList.add("failed"));
+    await page.screenshot({ path: join(folder, "b.png") });
+    const line = page.locator("#error");
+    const { x, width } = (await line.boundingBox())!;
+    const error = { x, width, wide: size.width };
+    await page.close();
+    const still = (name: string, seconds: number) => ["-loop", "1", "-framerate", "30", "-t", `${seconds}`, "-i", join(folder, name)];
+    const file = join(folder, "bug.mp4");
+    execFileSync("ffmpeg", [
+      ...["-v", "error", ...still("a.png", 3), ...still("b.png", 5), "-f", "lavfi", "-t", "8", "-i", "anullsrc=r=48000"],
+      ...["-filter_complex", "[0][1]concat=n=2:v=1,format=yuv420p[v]", "-map", "[v]", "-map", "2:a"],
+      ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-g", "60", "-bf", "0", "-c:a", "libopus", file],
+    ]);
+    return { file: readFileSync(file), error };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+const BUG = `<!doctype html><style>
+  * { box-sizing: border-box; margin: 0 }
+  body { background: #0e0f12; color: #ededf0; font: 500 17px Arial, sans-serif; height: 100vh; display: grid; grid-template-rows: 64px 1fr 236px }
+  header { display: flex; align-items: center; gap: 34px; padding: 0 44px; border-bottom: 1px solid #26272c; color: #9a9aa3 }
+  header b { color: #fff; font-size: 20px } header i { font-style: normal; color: #fff }
+  main { display: grid; grid-template-columns: 1fr 430px; gap: 70px; padding: 40px 44px }
+  h1 { font-size: 30px; margin-bottom: 22px } .row { display: flex; justify-content: space-between; padding: 17px 0; border-bottom: 1px solid #26272c }
+  .row span:last-child { color: #c9c9d1 } aside { background: #17181c; border-radius: 14px; padding: 26px; align-self: start }
+  button { width: 100%; height: 52px; margin-top: 22px; border: 0; border-radius: 10px; background: #fff; color: #000; font: 600 17px Arial }
+  .bad { display: none; color: #ff8b85; margin-top: 16px } .failed .bad { display: block } .failed .total { color: #ff8b85 !important }
+  .total::after { content: "$148.00" } .failed .total::after { content: "$NaN" }
+  footer { background: #131417; border-top: 1px solid #2c2d33; padding: 16px 44px; font: 16px "DejaVu Sans Mono", monospace; line-height: 32px; color: #a9a9b2 }
+  footer h2 { font: 600 15px Arial; color: #fff; margin-bottom: 6px } #lines { display: none } .failed #lines { display: block } #error { color: #ff8b85; white-space: pre }
+</style><header><b>Harbor Goods</b><i>Shop</i><span>Orders</span><span>Customers</span><span>Settings</span></header>
+<main><section><h1>Checkout</h1><div class=row><span>Canvas tote bag</span><span>$48.00</span></div><div class=row><span>Enamel mug, set of two</span><span>$36.00</span></div><div class=row><span>Wool blanket</span><span>$80.00</span></div><div class=row><span>Coupon WINTER10</span><span>-$16.00</span></div></section>
+<aside><div class=row><span>Shipping</span><span>Free</span></div><div class=row><span>Total</span><span class=total></span></div><button>Place order</button><p class=bad>Your order couldn't be placed.</p></aside></main>
+<footer><h2>Console</h2><div>GET /api/cart 200 in 41 ms</div><div id=lines><div>POST /api/coupons/WINTER10 200 in 63 ms</div><div><span id=error>TypeError: Cannot read properties of undefined</span></div><div>at applyCoupon (src/cart/total.ts:42:18)</div></div></footer>`;
+
 /** A screen with fake secrets on it, and a red flash and a high beep in the parts to cut off. */
 export function makeSecretVideo(text: string) {
   const folder = mkdtempSync(join(tmpdir(), "capture-secret-"));

@@ -91,7 +91,8 @@ White text on solid red was tested at 4.3:1, below the 4.5 minimum. So there are
 |---|---|---|---|---|
 | `display` | clamp(44px, 6vw, 80px) / 1.0 | 600 | -0.04em | landing headline |
 | `title-1` | clamp(32px, 4vw, 52px) / 1.05 | 600 | -0.03em | landing sections |
-| `title-2` | 24 / 30 | 600 | -0.02em | page titles |
+| `page-title` | clamp(28px, 3vw, 40px) / 1.1 | 600 | -0.03em | page titles inside the app |
+| `title-2` | 24 / 30 | 600 | -0.02em | section titles, sign-in and message pages |
 | `title-3` | 17 / 24 | 600 | -0.01em | panels, dialogs |
 | `body-lg` | 19 / 30 | 400 | 0 | landing text |
 | `body` | 15 / 22 | 400 | 0 | the default |
@@ -193,8 +194,8 @@ One shared component for the player and the editor.
 ### Sidebar
 
 - On every page inside, from the left edge, always in view. It replaces the top bar.
-- **Top:** the logo, Record, Recordings. **Bottom:** the person's name, which opens their account, and Sign out. Guests see Sign in and Sign up.
-- 224 wide with names. Below 1024 it's 64 wide with icons only. On a phone it's a bar along the bottom with three places.
+- **Top:** the logo and the pages. **Bottom:** the person's name, which opens their account, and Sign out. Guests see Sign in and Sign up.
+- 224 wide with names. Below 1024 it's 64 wide with icons only. On a phone it's a bar along the bottom with four places.
 - Signing in from a page comes back to it. Sign-in pages have no sidebar.
 
 ### Video row or card

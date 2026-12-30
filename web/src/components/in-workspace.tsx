@@ -79,7 +79,7 @@ export function InWorkspace({ video, onClose, onChanged }: InWorkspaceProps) {
             </LinkButton>
           ) : (
             <Button variant="primary" aria-disabled={busy || !all} onClick={() => all && void save()}>
-              Save
+              {busy ? "Saving…" : "Save"}
             </Button>
           )}
         </div>

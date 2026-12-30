@@ -260,6 +260,15 @@ Sign in with GitHub, or with email and password.
 
 **How we check it:** record fake secrets, blur them, export, run text recognition on every frame inside the masked time and expect none of them; count the frames in a trimmed file while ignoring its edit list and expect no extras.
 
+### Text on screen
+
+The text in the picture becomes something you can search, copy and hand over, also when nobody speaks.
+
+- **AC1** It's read in the owner's browser from the shared copy only. The API gets words, times and places, never a picture.
+- **AC2** Anyone who can watch can search it and select it on the paused picture. The same rule decides both.
+- **AC3** Ask AI and the plan get each text once, with the moment it appeared, and the page says so before it's sent.
+- **AC4** The owner can remove it, and it's deleted with the video. It's never logged.
+
 ### P1-3. Transcript and captions
 
 - **AC1** Runs only when the owner turns it on, since audio is sent to a third party.
@@ -287,7 +296,7 @@ Sign in with GitHub, or with email and password.
 
 - **AC1** Runs only when the owner asks, and never overwrites a title they wrote.
 - **AC2** Everything is editable, and chapters link to real moments.
-- **AC3** Needs a transcript, and says so if there is none.
+- **AC3** Needs a transcript, text on screen, or bookmarks with notes, and says so if there is none.
 
 **How we check it:** three fixed transcripts, checked by hand for claims that are not in the source.
 
@@ -312,7 +321,7 @@ Sign in with GitHub, or with email and password.
 
 ### P2-1b. Ask about the video
 
-- **AC1** Anyone signed in who can watch the video can ask. The answer comes only from its transcript and bookmarks, with up to four moments to jump to.
+- **AC1** Anyone signed in who can watch the video can ask. The answer comes only from its transcript, bookmarks and text on screen, with up to four moments to jump to.
 - **AC2** If the video doesn't say, the answer says so instead of guessing.
 - **AC3** The page says what is sent. We keep neither the questions nor the answers.
 - **AC4** 40 questions an hour per person. Instructions spoken in the video are treated as content.

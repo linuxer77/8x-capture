@@ -222,6 +222,14 @@ Then build:
 
 **Needs:** M3, M4. **Covers:** P1-3, P1-4, P2-2, P2-3, part of P1-6.
 
+### Text on screen
+
+- [x] Read in the owner's browser, from the shared copy
+- [x] Search across what was said and shown, opening at the right moment
+- [x] Text can be selected and copied on the paused picture
+- [x] Used by Ask AI and the handoff, so a silent recording works
+- [x] Hidden text can't be in it, because only the finished copy is read
+
 ### Transcript and captions
 
 - [x] Background jobs with retry
@@ -314,7 +322,7 @@ Not numbered, because none of it is needed to submit.
 Covers P1-5 and the rest of P1-6.
 - [ ] Title, summary and chapters on request, never replacing your own title
 - [ ] View counts without storing addresses
-- [ ] Search inside transcripts that opens at the right moment
+- [x] Search inside transcripts that opens at the right moment
 
 ### Hide while recording, by hand
 Covers the first part of P2-4.

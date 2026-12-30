@@ -6,6 +6,7 @@ export type SharedVideo = components["schemas"]["SharedVideo"];
 export type Bookmark = components["schemas"]["Bookmark"];
 export type Notes = components["schemas"]["Notes"];
 export type Line = components["schemas"]["Line"];
+export type ScreenLine = components["schemas"]["ScreenLine"];
 export type Comment = components["schemas"]["Comment"];
 export type Comments = components["schemas"]["Comments"];
 export type Plan = components["schemas"]["Plan"];

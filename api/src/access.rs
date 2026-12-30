@@ -128,6 +128,7 @@ pub struct FoundVideo {
     pub owner_name: String,
     pub workspace: Option<String>,
     pub has_transcript: bool,
+    pub has_screen: bool,
     pub has_plan: bool,
 }
 
@@ -141,13 +142,15 @@ pub async fn videos_for(
         "SELECT v.share_id, v.title, v.duration_ms, v.created_at, u.name AS owner_name,
              w.name AS workspace,
              EXISTS (SELECT FROM transcripts WHERE video_id = v.id AND status = 'ready') AS has_transcript,
+             EXISTS (SELECT FROM screen_lines WHERE video_id = v.id) AS has_screen,
              EXISTS (SELECT FROM plans WHERE video_id = v.id AND status = 'ready') AS has_plan
          FROM videos v JOIN users u ON u.id = v.owner_id LEFT JOIN workspaces w ON w.id = v.workspace_id
          WHERE v.status = 'ready' AND (v.expires_at IS NULL OR v.expires_at > now())
              AND (v.owner_id = $1 OR v.workspace_id IN
                   (SELECT workspace_id FROM workspace_members WHERE user_id = $1))
              AND ($2::text IS NULL OR strpos(lower(v.title), lower($2)) > 0 OR EXISTS
-                  (SELECT FROM transcript_lines WHERE video_id = v.id AND strpos(lower(text), lower($2)) > 0))
+                  (SELECT FROM transcript_lines WHERE video_id = v.id AND strpos(lower(text), lower($2)) > 0) OR EXISTS
+                  (SELECT FROM screen_lines WHERE video_id = v.id AND strpos(lower(text), lower($2)) > 0))
          ORDER BY v.id DESC LIMIT 50",
     )
     .bind(user)

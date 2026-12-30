@@ -27,7 +27,13 @@ const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 async function Content() {
   const all = await getWorkspaces();
-  if (!all) return <LinkButton href="/sign-in?next=/workspaces">Sign in</LinkButton>;
+  if (!all) {
+    return (
+      <LinkButton variant="primary" href="/sign-in?next=/workspaces">
+        Sign in to see workspaces
+      </LinkButton>
+    );
+  }
   return (
     <>
       {all.length > 0 && (

@@ -228,7 +228,7 @@ export function Tracks({ edits, duration, time, names, selected, locked, onSelec
             </SliderTrack>
           </SliderControl>
         </Slider>
-        <div className="relative grid gap-2" inert={locked}>
+        <div className="relative grid gap-2 inert:opacity-60" inert={locked}>
           <div className="relative h-8 rounded-small bg-raised/60 pointer-coarse:h-11">
             <Bar
               name="Trim"

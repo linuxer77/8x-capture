@@ -63,7 +63,7 @@ export function DeviceRow({ label, device, live, warning }: DeviceRowProps) {
         <div className="flex min-h-10 items-center justify-between gap-4">
           <span>
             <span className="text-small">{label}</span>
-            <span className="ml-3 text-text-2">{state === "blocked" ? "Blocked" : "Off"}</span>
+            <span className="ml-3 text-small font-normal text-text-2">{state === "blocked" ? "Blocked" : "Off"}</span>
           </span>
           {(state === "unasked" || state === "asking") && (
             <Button onClick={() => void turnOn()} aria-disabled={state === "asking"}>

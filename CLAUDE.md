@@ -23,7 +23,7 @@ The repository is public: check the logs for keys before every commit (`./check`
 2. Video never passes through our API.
 3. Any trim or mask re-encodes the video. Copying frames leaves removed footage inside the file.
 4. Only one place in the API decides who can watch.
-5. Never log titles, transcripts, comments or signed links.
+5. Never log titles, transcripts, text on screen, comments or signed links.
 
 ## Design
 

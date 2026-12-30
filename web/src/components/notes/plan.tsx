@@ -13,9 +13,11 @@ import { Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Button } from "@/components/button";
-import { api, type Bookmark, type Notes, type Plan as PlanBody } from "@/lib/api";
+import { Confirm } from "@/components/confirm";
+import { api, type Bookmark, type Notes, type Plan as PlanBody, type ScreenLine } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { toMarkdown } from "@/lib/notes/text";
+import { told } from "@/lib/screen/text";
 import { MarkdownButtons } from "./markdown-buttons";
 import { Moment } from "./moment";
 import { area } from "./transcript";
@@ -27,6 +29,8 @@ type PlanProps = {
   title: string;
   notes: Notes;
   bookmarks: Bookmark[];
+  /** The text on screen. */
+  screen: ScreenLine[];
   onSeek: (ms: number) => void;
   onChanged: () => Promise<void>;
 };
@@ -51,7 +55,7 @@ export function Plan(props: PlanProps) {
   if (status === "working") {
     return <p role="status">DeepSeek is writing the plan. You can leave this page.</p>;
   }
-  const enough = notes.lines.length > 0 || bookmarks.some(({ note }) => note);
+  const enough = notes.lines.length > 0 || !!notes.screen_lines || bookmarks.some(({ note }) => note);
   return (
     <div className="max-w-[60ch]">
       <p className="text-text-2">
@@ -64,7 +68,7 @@ export function Plan(props: PlanProps) {
       {enough ? (
         <div className="mt-4">{ask(status ? "Try again" : "Create a plan")}</div>
       ) : (
-        <p className="mt-3">It needs a transcript, or bookmarks with notes. Make a transcript first.</p>
+        <p className="mt-3">It needs a transcript, the text on screen, or bookmarks with notes. Make one of them first.</p>
       )}
       {problem && (
         <p role="alert" className="mt-3 text-danger">
@@ -76,9 +80,17 @@ export function Plan(props: PlanProps) {
 }
 
 /** Shows exactly what will be sent, before anything is. */
-function Ask({ title, notes, bookmarks, label, onSend }: PlanProps & { label: string; onSend: () => void }) {
+function Ask({ title, notes, bookmarks, screen, label, onSend }: PlanProps & { label: string; onSend: () => void }) {
   const moments = [
     ...notes.lines.map(({ start_ms, text }) => ({ at: start_ms, what: text as ReactNode })),
+    ...told(screen).map(({ at, text }) => ({
+      at,
+      what: (
+        <span className="whitespace-pre-line text-text-2">
+          <span className="text-text">On screen:</span> {text}
+        </span>
+      ),
+    })),
     ...bookmarks.map(({ at_ms, label, note }) => ({
       at: at_ms,
       what: (
@@ -130,7 +142,6 @@ function Ask({ title, notes, bookmarks, label, onSend }: PlanProps & { label: st
 function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
   const { videoId, shareId, title, plan, again, onSeek, onChanged } = props;
   const [editing, setEditing] = useState(false);
-  const [problem, setProblem] = useState<string>();
 
   if (editing && videoId) {
     return (
@@ -147,11 +158,8 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
 
   async function remove() {
     if (!videoId) return;
-    setProblem(undefined);
-    await api
-      .DELETE("/v1/videos/{id}/plan", { params: { path: { id: videoId } } })
-      .then(({ error }) => error && setProblem(error.message))
-      .catch(() => setProblem("The plan couldn’t be removed. Try again."));
+    const { error } = await api.DELETE("/v1/videos/{id}/plan", { params: { path: { id: videoId } } });
+    if (error) return error.message;
     await onChanged();
   }
 
@@ -189,16 +197,13 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
           <>
             <Button onClick={() => setEditing(true)}>Edit</Button>
             {again}
-            <Button onClick={() => void remove()}>Remove</Button>
+            <Confirm action="Remove" label="Remove plan" title="Remove the plan?" onConfirm={remove}>
+              Your changes to it are lost too.
+            </Confirm>
           </>
         )}
       </div>
-      {problem && (
-        <p role="alert" className="mt-3 text-danger">
-          {problem}
-        </p>
-      )}
-      <p className="mt-4 text-small font-normal text-text-2">Written by AI from what was said. Check it before you build.</p>
+      <p className="mt-4 text-small font-normal text-text-2">Written by AI from what was said and shown. Check it before you build.</p>
     </article>
   );
 }

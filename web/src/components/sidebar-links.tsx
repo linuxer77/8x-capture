@@ -69,9 +69,9 @@ export function AccountLinks({ name }: { name?: string }) {
         aria-label={`Account, ${name}`}
         title={name}
         aria-current={path === "/account" ? "page" : undefined}
-        className={`${line} lg:px-2!`}
+        className={line}
       >
-        <span className="max-sm:-my-[7px] max-sm:scale-75">
+        <span className="-m-[7px] scale-75 sm:scale-[0.875]">
           <Initials name={name} />
         </span>
         <span className={label}>

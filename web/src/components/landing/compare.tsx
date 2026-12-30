@@ -14,7 +14,7 @@ export function Compare() {
         <Image src="/demo/before.webp" alt="A customer list with everyone’s email and an API key" {...size} />
         <Image
           src="/demo/after.webp"
-          alt="The same list with the emails and the key blurred"
+          alt="The same list with the emails blurred and the key covered"
           {...size}
           className={`${size.className} ${styles.after}`}
         />

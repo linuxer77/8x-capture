@@ -49,13 +49,14 @@ function letters() {
   ];
 }
 
-export async function loadFlinch() {
+/** Without `judging` it only reads, and doesn't load the network that says what's private. */
+export async function loadFlinch(judging = true) {
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = {
     wasm: new URL("onnxruntime-web/ort-wasm-simd-threaded.wasm", import.meta.url).href,
   };
   const [finder, reader, judge] = await Promise.all(
-    ["det_v9", "ocr_v8_b32", "layout_v12b"].map((name) => ort.InferenceSession.create(`/flinch/${name}.onnx`)),
+    ["det_v9", "ocr_v8_b32", ...(judging ? ["layout_v12b"] : [])].map((name) => ort.InferenceSession.create(`/flinch/${name}.onnx`)),
   );
   const pen = (width: number, height: number) => {
     const paper = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true, alpha: false })!;
@@ -121,7 +122,8 @@ export async function loadFlinch() {
       const found = stitch(pieces.slice(next, (next += length)), box[3]);
       return { box, text: found.map(({ letter }) => letter).join(""), at: found.map(({ at }) => at), spans: [] };
     });
-    await decide(read, width, height);
+    if (judging) await decide(read, width, height);
+    else for (const line of read) line.text = inLatin(line.text);
     return { lines: read.filter(({ text }) => text.trim()), codes };
 
     /** A piece of a line, 32 pixels high and grey, as the reader expects it. */
@@ -179,7 +181,7 @@ export async function loadFlinch() {
     });
     const [whole, single] = [out.box_logits.data as Float32Array, out.char_logits.data as Float32Array];
     lines.forEach((line, row) => {
-      line.text = line.text.replace(/\S*[A-Za-z0-9]\S*/g, (word) => word.replace(/[^ -~]/g, (letter) => LATIN.get(letter) ?? letter));
+      line.text = inLatin(line.text);
       const spans = spansIn(line.text);
       if (whole[row] >= PRIVATE) {
         const length = Math.min(line.text.length, LONGEST);
@@ -198,6 +200,9 @@ export async function loadFlinch() {
     }
   }
 }
+
+const inLatin = (text: string) =>
+  text.replace(/\S*[A-Za-z0-9]\S*/g, (word) => word.replace(/[^ -~]/g, (letter) => LATIN.get(letter) ?? letter));
 
 /** The value a label is for: the closest one to its right in the same row, or else right below it. */
 function valueOf({ box: [x, y, w, h] }: Line, lines: Line[]) {

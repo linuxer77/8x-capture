@@ -7,6 +7,7 @@ import { Confirm } from "@/components/confirm";
 import { CopyLink } from "@/components/copy-link";
 import { CopyText } from "@/components/copy-text";
 import { Initials } from "@/components/initials";
+import { LinkButton } from "@/components/link-button";
 import { LocalTime } from "@/components/local-time";
 import { api, type Workspace } from "@/lib/api";
 import { Card, grid } from "../../library/card";
@@ -42,15 +43,22 @@ export function WorkspaceView({ workspace }: { workspace: Workspace }) {
     <>
       <div className="mb-10 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="page-title min-w-0 wrap-anywhere">{name}</h1>
-        {invite && <CopyText text={() => `${location.origin}/join/${invite}`}>Copy invite link</CopyText>}
+        {invite && (
+          <CopyText variant="primary" text={() => `${location.origin}/join/${invite}`}>
+            Copy invite link
+          </CopyText>
+        )}
       </div>
 
       {videos.length === 0 ? (
         <div className="max-w-[60ch] rounded-panel bg-surface p-5 ring-1 ring-line-strong">
           <h2 className="text-title-3">No videos here yet</h2>
           <p className="mt-2 text-text-2">
-            Open the ••• menu of a video you uploaded and choose “Add to workspace”.
+            Open the menu of an uploaded video in Recordings and choose “Add to workspace”.
           </p>
+          <LinkButton href="/library" className="mt-4">
+            Go to recordings
+          </LinkButton>
         </div>
       ) : (
         <ul className={grid}>
@@ -119,16 +127,16 @@ export function WorkspaceView({ workspace }: { workspace: Workspace }) {
         <div className="mt-6 flex flex-wrap gap-3">
           {you?.owner ? (
             <>
-              <Confirm action="New invite link" title="Make a new invite link?" onConfirm={renew}>
+              <Confirm action="New invite link" doing="Making it…" variant="secondary" title="Make a new invite link?" onConfirm={renew}>
                 The old link stops working. People who already joined stay.
               </Confirm>
-              <Confirm action="Delete workspace" title={`Delete ${name}?`} onConfirm={removeAll}>
+              <Confirm action="Delete workspace" doing="Deleting…" title={`Delete ${name}?`} onConfirm={removeAll}>
                 Members lose access to its videos. The videos stay with the people who made them.
               </Confirm>
             </>
           ) : (
             you && (
-              <Confirm action="Leave workspace" title={`Leave ${name}?`} onConfirm={() => remove(you.id, true)}>
+              <Confirm action="Leave workspace" doing="Leaving…" title={`Leave ${name}?`} onConfirm={() => remove(you.id, true)}>
                 You lose access to its videos, and yours leave with you.
               </Confirm>
             )

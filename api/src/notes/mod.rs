@@ -4,6 +4,7 @@
 mod ask;
 pub mod jobs;
 mod plan;
+mod screen;
 mod transcript;
 
 use axum::{
@@ -26,6 +27,7 @@ use crate::{
     videos::bookmarks_of,
 };
 use plan::{Plan, PlanStatus};
+use screen::ScreenLine;
 use transcript::{Line, TranscriptStatus};
 
 /// The outside services. Without a key, its feature isn't offered.
@@ -50,6 +52,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(transcript::start_transcript))
         .routes(routes!(transcript::correct_transcript))
         .routes(routes!(ask::ask_video))
+        .merge(screen::router())
         .routes(routes!(plan::start_plan, plan::save_plan, plan::remove_plan))
 }
 
@@ -57,6 +60,9 @@ pub fn router() -> OpenApiRouter<AppState> {
 pub struct Notes {
     pub transcript: Option<TranscriptStatus>,
     pub lines: Vec<Line>,
+    /// How many lines of text were read on screen. Missing if nobody looked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub screen_lines: Option<i64>,
     pub plan: Option<PlanStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plan_body: Option<Plan>,
@@ -97,11 +103,15 @@ pub async fn read_notes(
     }
     let lines = transcript::lines(&state.db, video.id).await?;
     let marked = bookmarks_of(&state.db, video.id).await?;
-    let known = !lines.is_empty() || marked.iter().any(|mark| !mark.note.is_empty());
+    let screen_lines = screen::count(&state.db, video.id).await?;
+    let known = !lines.is_empty()
+        || screen_lines.is_some_and(|count| count > 0)
+        || marked.iter().any(|mark| !mark.note.is_empty());
     let notes = Notes {
         transcript,
         can_ask: known && state.ai.planner.is_some(),
         lines,
+        screen_lines,
         plan,
         plan_body,
         offers: own.then(|| Offers {
@@ -119,6 +129,10 @@ pub async fn plan_of(db: &PgPool, video: Uuid) -> Result<Option<Plan>, sqlx::Err
 
 pub async fn lines_of(db: &PgPool, video: Uuid) -> Result<Vec<Line>, sqlx::Error> {
     transcript::lines(db, video).await
+}
+
+pub async fn screen_of(db: &PgPool, video: Uuid) -> Result<Vec<ScreenLine>, sqlx::Error> {
+    screen::lines(db, video).await
 }
 
 async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<crate::videos::Video, ApiError> {

@@ -11,6 +11,7 @@ import { LocalTime, useLocal } from "@/components/local-time";
 import { Notes } from "@/components/notes";
 import { useComments } from "@/components/notes/use-comments";
 import { useNotes } from "@/components/notes/use-notes";
+import { useScreen } from "@/components/notes/use-screen";
 import { OwnVisibility } from "@/components/own-visibility";
 import { Player, type PlayerHandle } from "@/components/player";
 import { VideoActions } from "@/components/video-actions";
@@ -29,6 +30,8 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   const { notes, load } = useNotes(shareId);
   const lines = notes?.lines;
   const captions = useMemo(() => (lines?.length ? toCaptions(lines) : undefined), [lines]);
+  const screen = useScreen(shareId, notes?.screen_lines ? `${notes.screen_lines}` : undefined);
+  const [query, setQuery] = useState("");
   const { comments, load: loadComments } = useComments(shareId);
   /** The line being said right now. */
   const [line, setLine] = useState<number>();
@@ -47,6 +50,11 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
     window.scrollTo({ top: 0 });
   }
 
+  function show(ms: number) {
+    player.current?.show(ms / 1000);
+    window.scrollTo({ top: 0 });
+  }
+
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => router.refresh(), 5000);
@@ -59,7 +67,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   }
 
   // As large as fits with the title still in view.
-  const width = `max(480px, calc((100dvh - 230px) * ${video.width / video.height}))`;
+  const width = `max(480px, calc((100dvh - 225px) * ${video.width / video.height}))`;
   return (
     <div className="mx-auto" style={{ maxWidth: width }}>
       {url ? (
@@ -68,6 +76,8 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           bookmarks={video.bookmarks}
           comments={comments?.comments}
           captions={captions}
+          screen={screen}
+          marked={query}
           onTime={follow}
           src={url}
           savable={video.downloads_on || !!own}
@@ -122,6 +132,10 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           video={video}
           notes={notes}
           current={line}
+          screen={screen}
+          query={query}
+          onQuery={setQuery}
+          onShow={show}
           discussion={comments && { signedIn, data: comments, second, onChanged: loadComments }}
           getUrl={refresh}
           onSeek={seek}
@@ -139,12 +153,14 @@ function OwnerControls({ video }: { video: OwnVideo }) {
       <OwnVisibility video={video} onChanged={() => router.refresh()} />
       <Expiry video={video} onChanged={() => router.refresh()} />
       <AllowDownloads video={video} onChanged={() => router.refresh()} />
-      <CopyLink shareId={video.share_id} />
-      <VideoActions
-        video={video}
-        onRenamed={() => router.refresh()}
-        onDeleted={() => router.push("/library")}
-      />
+      <div className="flex gap-3 max-sm:order-first max-sm:w-full max-sm:[&>button:first-child]:flex-1">
+        <CopyLink shareId={video.share_id} />
+        <VideoActions
+          video={video}
+          onRenamed={() => router.refresh()}
+          onDeleted={() => router.push("/library")}
+        />
+      </div>
     </div>
   );
 }

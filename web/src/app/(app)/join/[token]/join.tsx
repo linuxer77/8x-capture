@@ -27,7 +27,7 @@ export function Join({ token, workspace }: { token: string; workspace: string })
   return (
     <>
       <Button variant="primary" className="mt-6" aria-disabled={busy} onClick={() => void join()}>
-        Join workspace
+        {busy ? "Joining…" : "Join workspace"}
       </Button>
       {problem && (
         <p role="alert" className="mt-3 text-danger">

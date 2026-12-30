@@ -83,13 +83,13 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
   const phase = sharing?.phase;
   const openAt = sharing?.phase === "ready" && sharing.open ? sharing.video.share_id : undefined;
   useEffect(() => {
-    if (phase === "preparing" || phase === "uploading" || phase === "sound") watched.current = true;
+    if (phase === "preparing" || phase === "uploading" || phase === "notes") watched.current = true;
     else if (openAt && watched.current) router.replace(`/v/${openAt}`);
   }, [phase, openAt, router]);
 
   const known = sharedId ? earlier : undefined;
   const state = sharing ?? (known === "signed-out" ? undefined : known);
-  const running = state?.phase === "preparing" || state?.phase === "uploading" || state?.phase === "sound";
+  const running = state?.phase === "preparing" || state?.phase === "uploading" || state?.phase === "notes";
   const video = state && "video" in state ? state.video : undefined;
   const start = () => {
     setEarlier(undefined);
@@ -115,7 +115,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
             {fileSize(recording.size)}.{" "}
             {state?.phase === "ready"
               ? "The original is still only on this computer."
-              : "Only in this browser until you share or download it. Once shared, you can add a transcript and ask AI about it."}
+              : "Only in this browser until you share or download it. Once shared, it can be searched, and you can ask AI about it."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -174,16 +174,16 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
   const [changed, setChanged] = useState<OwnVideo>();
   const cancel = () => void cancelSharing(id).catch(() => {});
 
-  if (state.phase === "preparing" || state.phase === "uploading" || state.phase === "sound") {
+  if (state.phase === "preparing" || state.phase === "uploading" || state.phase === "notes") {
     const uploading = state.phase === "uploading";
-    const online = state.phase === "sound";
+    const online = state.phase === "notes";
     return (
       <Strip>
         <Progress value={Math.floor(state.share * 100)} className="min-w-0 flex-1 basis-60">
           <div className="flex justify-between gap-4">
             <ProgressLabel>
               {online
-                ? "Your link works. Sending the sound for the transcript. Keep this tab open."
+                ? "Your link works. Reading the screen and the sound. Keep this tab open."
                 : !uploading
                   ? state.toSave
                     ? "Making your file. Keep this tab open."
@@ -253,9 +253,6 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
       <p className="min-w-0 flex-1 basis-40 font-medium" role="status">
         Your video is ready
       </p>
-      <OwnVisibility video={video} onChanged={change} />
-      <Expiry video={video} onChanged={change} />
-      <AllowDownloads video={video} onChanged={change} />
       <LinkButton href={`/api/v1/videos/${video.id}/download`} prefetch={false}>
         <Download aria-hidden size={16} strokeWidth={1.5} />
         Download
@@ -265,6 +262,11 @@ function Status({ state, id, pathname, onStart, onVideo }: StatusProps) {
         Open
       </LinkButton>
       <CopyLink shareId={video.share_id} variant="primary" />
+      <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-3">
+        <OwnVisibility video={video} onChanged={change} />
+        <Expiry video={video} onChanged={change} />
+        <AllowDownloads video={video} onChanged={change} />
+      </div>
     </Strip>
   );
 }

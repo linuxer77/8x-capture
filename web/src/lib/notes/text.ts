@@ -1,5 +1,6 @@
 import type { Bookmark, Line, Plan } from "@/lib/api";
 import { clock } from "@/lib/format";
+import type { Shown } from "@/lib/screen/text";
 
 /** Captions in the format browsers read. */
 export function toCaptions(lines: Line[]) {
@@ -23,6 +24,13 @@ export function transcriptMarkdown(title: string, lines: Line[], bookmarks: Book
     ...bookmarks.map(({ at_ms, label, note }) => ({ ms: at_ms, text: `**${names[label]}${note && `: ${note}`}**` })),
   ].sort((a, b) => a.ms - b.ms);
   return `# ${title}\n\nVideo: ${link}\n\n${moments.map(({ ms, text }) => `- ${at(ms, link)} ${text}`).join("\n")}\n`;
+}
+
+/** What was on screen, by when it appeared. */
+export function screenMarkdown(title: string, moments: Shown[], link: string) {
+  // Longer than any fence that was on screen itself.
+  const parts = moments.map(({ at: ms, texts }) => `${at(ms, link)}\n\n\`\`\`\`\n${texts.join("\n")}\n\`\`\`\``);
+  return `# ${title}\n\nVideo: ${link}\n\nText on screen:\n\n${parts.join("\n\n")}\n`;
 }
 
 /** The plan for an issue or a coding agent. `link` is where the video is. */

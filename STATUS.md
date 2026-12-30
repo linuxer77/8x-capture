@@ -100,6 +100,16 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] README and the submission note
 - [ ] Online, and tested there
 
+## Read the screen
+
+- [x] Reads the text in the shared copy, in the owner's browser. By itself with "Share when I stop", or with a button in the new "On screen" tab
+- [x] Search what was said and shown, jump there, and see it outlined in the picture
+- [x] Pause and select text right on the picture. Checked: the selection sits on the letters, also for a single word
+- [x] Ask AI and the handoff get it too. With the real DeepSeek, a silent recording of a failed checkout became a plan naming `src/cart/total.ts:42:18`, and an ordinary screen became no steps
+- [x] An 8-second recording took about 7 seconds here
+- [ ] Brackets and quotes in small code are sometimes misread
+- [ ] Tried on a long, busy recording, in Firefox, and on the live site
+
 ## Find private details
 
 - [x] A button in the editor that hides emails, keys, passwords, names, card and phone numbers. It runs on your computer, in Chrome and Firefox

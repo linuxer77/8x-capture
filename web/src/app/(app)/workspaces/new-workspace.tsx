@@ -39,7 +39,7 @@ export function NewWorkspace({ first }: { first: boolean }) {
           onEdit={() => setProblem(undefined)}
         />
         <Button type="submit" variant="primary" className="mt-4" aria-disabled={busy}>
-          Create workspace
+          {busy ? "Creating…" : "Create workspace"}
         </Button>
       </form>
     </section>

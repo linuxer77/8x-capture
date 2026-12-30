@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { Confirm } from "@/components/confirm";
 import { api, type Bookmark, type Line, type Notes } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { transcriptMarkdown } from "@/lib/notes/text";
@@ -49,11 +50,8 @@ export function Transcript({ videoId, shareId, title, bookmarks, notes, current,
 
   async function remove() {
     if (!videoId) return;
-    setProblem(undefined);
-    await api
-      .DELETE("/v1/videos/{id}/transcript", { params: { path: { id: videoId } } })
-      .then(({ error }) => error && setProblem(error.message))
-      .catch(() => setProblem("The transcript couldn’t be removed. Try again."));
+    const { error } = await api.DELETE("/v1/videos/{id}/transcript", { params: { path: { id: videoId } } });
+    if (error) return error.message;
     await onChanged();
   }
 
@@ -72,7 +70,11 @@ export function Transcript({ videoId, shareId, title, bookmarks, notes, current,
             name={`${title} transcript`}
             write={() => transcriptMarkdown(title, lines, bookmarks, `${location.origin}/v/${shareId}`)}
           />
-          {videoId && <Button onClick={() => void remove()}>Remove transcript</Button>}
+          {videoId && (
+            <Confirm action="Remove transcript" title="Remove the transcript?" onConfirm={remove}>
+              The captions and your corrections go with it.
+            </Confirm>
+          )}
         </div>
         {trouble}
       </>

@@ -143,7 +143,7 @@ async fn an_agent_reads_only_what_its_owner_can_watch(db: PgPool) {
         (&json!(7), &json!("2025-06-18"))
     );
     let tools = ask(&app, &key, "tools/list", json!({})).await.body;
-    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 5);
     assert_eq!(ask(&app, &key, "nonsense", json!({})).await.body["error"]["code"], -32601);
 
     let share_id = video["share_id"].as_str().unwrap();
@@ -167,12 +167,24 @@ async fn an_agent_reads_only_what_its_owner_can_watch(db: PgPool) {
         plan.contains("1. **Fix it**\n   Seen at [00:03]") && plan.contains("- [ ] It says 0."),
         "{plan}"
     );
+    let line = json!({ "start_ms": 2000, "end_ms": 4000, "x": 0.1, "y": 0.1, "w": 0.5, "h": 0.03, "text": "TypeError in cart.ts", "words": [0.1, 0.2, 0.3] });
+    let screen = json!({ "lines": [line] });
+    let own = format!("/v1/videos/{}/screen", id(&video));
+    assert!(tool(&app, &key, "get_screen_text", given.clone()).await.1, "nobody looked yet");
+    let (all, _) = tool(&app, &key, "list_videos", json!({})).await;
+    assert!(all.contains("transcript, handoff"));
+    assert_eq!(set(&app, Method::PUT, &own, &eve, screen.clone()).await, 404);
+    assert_eq!(set(&app, Method::PUT, &own, &priya, screen).await, 204);
+    let (shown, _) = tool(&app, &key, "get_screen_text", given.clone()).await;
+    assert!(shown.contains(&format!("[00:02]({link}?t=2):\nTypeError in cart.ts")), "{shown}");
+    let (found, _) = tool(&app, &key, "list_videos", json!({ "search": "typeerror" })).await;
+    assert!(found.contains("transcript, text on screen, handoff"), "{found}");
     let about = json!({ "at_ms": 3000, "kind": "text", "body": "Same here." });
     post(&app, &format!("{}/comments", share(&video)), &priya, about).await;
     assert!(tool(&app, &key, "get_comments", given).await.0.contains("priya: Same here."));
 
     let (all, _) = tool(&app, &key, "list_videos", json!({})).await;
-    assert!(all.contains(share_id) && all.contains("transcript and handoff"));
+    assert!(all.contains(share_id));
     let other = others["share_id"].as_str().unwrap();
     assert!(!all.contains(other));
     assert!(
@@ -182,7 +194,7 @@ async fn an_agent_reads_only_what_its_owner_can_watch(db: PgPool) {
         tool(&app, &key, "list_videos", json!({ "search": "100%" })).await.0,
         "No videos found."
     );
-    for name in ["get_transcript", "get_handoff", "get_comments"] {
+    for name in ["get_screen_text", "get_transcript", "get_handoff", "get_comments"] {
         let (text, failed) = tool(&app, &key, name, json!({ "video": other })).await;
         assert!(failed && text.contains("no such video"), "{text}");
     }

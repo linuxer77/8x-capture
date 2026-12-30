@@ -60,9 +60,9 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
   return (
     <div className="mx-auto w-full max-w-[440px]">
       <Unfinished />
-      <h1 className="text-title-2">New recording</h1>
+      <h1 className="page-title">New recording</h1>
       {camera.track && <CameraPreview track={camera.track} />}
-      <div className="mt-4 divide-y divide-line border-y border-line">
+      <div className="mt-6 divide-y divide-line border-y border-line">
         <DeviceRow
           label="Microphone"
           device={mic}
@@ -86,7 +86,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
             <span className="block text-small">Share when I stop</span>
             <span className="mt-0.5 block text-small font-normal text-text-2">
               {shareWhenDone
-                ? "Makes a link anyone can open, a transcript by Deepgram and a handoff by DeepSeek. Turn off to edit first."
+                ? "Makes a link anyone can open, then Deepgram and DeepSeek write up what you say and show. Needs an account. Turn off to edit first."
                 : "You edit first, then share it yourself."}
             </span>
           </span>
