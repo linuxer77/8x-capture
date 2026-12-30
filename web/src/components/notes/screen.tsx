@@ -1,37 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
-import { api, type Notes, type ScreenLine } from "@/lib/api";
-import { clock } from "@/lib/format";
+import { api } from "@/lib/api";
 import { Told } from "@/lib/notes/transcribe";
-import { screenMarkdown } from "@/lib/notes/text";
 import { canRead, readScreen } from "@/lib/screen/read";
-import { appeared } from "@/lib/screen/text";
-import { MarkdownButtons } from "./markdown-buttons";
 
 type ScreenProps = {
-  /** Only for the owner. */
-  videoId?: string;
-  shareId: string;
-  title: string;
+  videoId: string;
   durationMs: number;
-  notes: Notes;
-  lines: ScreenLine[];
+  /** How many lines were read, or nothing if it wasn't tried. */
+  lines?: number | null;
   getUrl: () => Promise<string | undefined>;
-  onSeek: (ms: number) => void;
   onChanged: () => Promise<void>;
 };
 
-/** Everything that could be read on screen, by when it appeared. */
-export function Screen({ videoId, shareId, title, durationMs, notes, lines, getUrl, onSeek, onChanged }: ScreenProps) {
+/** For the owner: whether the text on screen was read, for search and AI. */
+export function Screen({ videoId, durationMs, lines, getUrl, onChanged }: ScreenProps) {
   const [progress, setProgress] = useState<number>();
   const [problem, setProblem] = useState<string>();
-  const moments = useMemo(() => appeared(lines), [lines]);
 
   async function start() {
-    if (!videoId) return;
     if (!canRead()) return setProblem("This browser can’t read the video. Open this page in Chrome, Edge or Firefox on a computer.");
     setProblem(undefined);
     setProgress(0);
@@ -53,63 +43,37 @@ export function Screen({ videoId, shareId, title, durationMs, notes, lines, getU
   }
 
   async function remove() {
-    if (!videoId) return;
     const { error } = await api.DELETE("/v1/videos/{id}/screen", { params: { path: { id: videoId } } });
     if (error) return error.message;
     await onChanged();
   }
 
-  if (progress !== undefined) {
-    return <p role="status">Reading the screen… {Math.round(progress * 100)}%. Keep this page open.</p>;
-  }
-  if (notes.screen_lines) {
-    return (
-      <>
-        <p className="mb-4 text-text-2">Pause the video and select any text right on the picture. Check brackets and quotes in code: they can be misread.</p>
-        <ol className="-mx-3 max-h-[420px] overflow-y-auto overscroll-contain">
-          {moments.map(({ at, texts }) => (
-            <li key={at}>
-              <button
-                type="button"
-                onClick={() => onSeek(at)}
-                className="flex min-h-10 w-full items-baseline gap-4 rounded-control px-3 py-2 text-left hover:bg-surface"
-              >
-                <span className="font-mono text-small text-text-2 tabular-nums">{clock(at)}</span>
-                <span className="line-clamp-4 min-w-0 wrap-anywhere">
-                  {texts.map((text, index) => (
-                    <span key={index}>
-                      <span className="mr-3">{text}</span>{" "}
-                    </span>
-                  ))}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <MarkdownButtons
-            name={`${title} on screen`}
-            write={() => screenMarkdown(title, moments, `${location.origin}/v/${shareId}`)}
-          />
-          {videoId && (
-            <Confirm action="Remove" label="Remove text on screen" title="Remove the text on screen?" onConfirm={remove}>
-              It can’t be searched or selected any more, and AI won’t get it. You can read the screen again later.
-            </Confirm>
-          )}
-        </div>
-      </>
-    );
-  }
-  if (notes.screen_lines === 0) return <p>No text was found on screen in this video.</p>;
+  const wasRead = typeof lines === "number";
   return (
-    <div className="max-w-[60ch]">
-      <p className="text-text-2">
-        Read the text in the picture, so it can be selected, searched and used by Ask AI and the handoff. It’s read on your
-        computer from the shared copy, so what you hid stays hidden.
-      </p>
-      <Button className="mt-4" onClick={() => void start()}>
-        Read the screen
-      </Button>
+    <div className={wasRead ? "mt-2" : "mt-8"}>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 text-small text-text-2">
+        {progress !== undefined ? (
+          <p role="status">Reading the screen… {Math.round(progress * 100)}%. Keep this page open.</p>
+        ) : (
+          <>
+            <p className="max-w-[72ch]">
+              {!wasRead
+                ? "Read the text on screen, so search, Ask AI and the handoff can use it. It’s read on your computer, from the shared copy."
+                : lines
+                  ? "Search, Ask AI and the handoff use the text on screen."
+                  : "No readable text was found on screen."}
+            </p>
+            <div className="flex gap-3">
+              <Button onClick={() => void start()}>{wasRead ? "Read again" : "Read the screen"}</Button>
+              {!!lines && (
+                <Confirm action="Remove" label="Remove text on screen" title="Remove the text on screen?" onConfirm={remove}>
+                  Search and AI won’t get it any more. You can read the screen again later.
+                </Confirm>
+              )}
+            </div>
+          </>
+        )}
+      </div>
       {problem && (
         <p role="alert" className="mt-3 text-danger">
           {problem}

@@ -180,6 +180,7 @@ One shared component for the player and the editor.
 
 ### Editor masks
 
+- **Copy text:** the picture goes dark except for its text, which gets a thin white outline. A bar at the bottom says what to do and what was copied. On a phone the bar is under the picture.
 - **Hide:** the real blur or box in the preview, with a thin white outline while selected.
 - **Highlight:** everything outside is dimmed by 60%.
 - Handles look 10px and respond at 24px. Arrow keys move by 1px, or 10px with Shift.

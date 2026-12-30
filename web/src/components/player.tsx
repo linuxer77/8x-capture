@@ -1,14 +1,15 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { Captions, Maximize, MessageSquare, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Captions, Maximize, MessageSquare, Minimize, Pause, Play, ScanText, Volume2, VolumeX } from "lucide-react";
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
-import { ScreenText } from "@/components/screen-text";
+import { CopyFromPicture, FoundText, type Looked } from "@/components/screen-text";
 import type { Bookmark, Comment, ScreenLine } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { pageKey } from "@/lib/keys";
+import { lookAt, prepareToLook } from "@/lib/screen/look";
 
 export type PlayerHandle = {
   /** Goes to a moment, in seconds. */
@@ -23,9 +24,9 @@ type PlayerProps = {
   comments?: Comment[];
   /** What's said, as WebVTT. */
   captions?: string;
-  /** The text on screen, which can be selected while the video is paused. */
+  /** The text on screen, as far as it was read before. */
   screen?: ScreenLine[];
-  /** Text on screen with this in it is outlined. */
+  /** Text on screen with this in it is outlined while the video is paused. */
   marked?: string;
   /** Hears the position, in seconds. */
   onTime?: (time: number) => void;
@@ -81,6 +82,9 @@ export function Player({
   const words = useRef<HTMLTrackElement>(null);
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** While text is copied from the picture. */
+  const [looked, setLooked] = useState<Looked>();
+  const look = useRef(0);
   const silent = muted || volume === 0;
 
   useEffect(() => {
@@ -131,14 +135,40 @@ export function Player({
 
   useImperativeHandle(ref, () => ({ seek, show }));
 
+  /** The picture changes, so the text found in it is no longer there. */
+  function stopLooking() {
+    look.current++;
+    setLooked(undefined);
+  }
+
+  async function startLooking() {
+    const main = video.current;
+    if (!main) return;
+    if (looked && !looked.failed) return stopLooking();
+    main.pause();
+    // A step this small shows the video itself, instead of its preview image.
+    if (!main.currentTime) main.currentTime = 0.001;
+    const mine = ++look.current;
+    setLooked({});
+    const found = await lookAt(main).then(
+      (lines): Looked => ({ lines }),
+      (): Looked => ({ failed: true }),
+    );
+    if (mine === look.current) setLooked(found);
+  }
+
   const paused = !playing && (started || time > 0);
   const ms = Math.round(time * 1000);
-  const texts = useMemo(
+  const wanted = marked?.trim().toLowerCase();
+  const found = useMemo(
     () =>
-      paused && screen
-        ? screen.filter(({ start_ms, end_ms }) => start_ms <= ms && (ms < end_ms || end_ms >= durationMs - 100))
+      paused && screen && wanted
+        ? screen.filter(
+            ({ text, start_ms, end_ms }) =>
+              text.toLowerCase().includes(wanted) && start_ms <= ms && (ms < end_ms || end_ms >= durationMs - 100),
+          )
         : [],
-    [paused, screen, ms, durationMs],
+    [paused, screen, wanted, ms, durationMs],
   );
 
   function changeVolume(next: number) {
@@ -198,6 +228,8 @@ export function Player({
     else if (key === "arrowdown") changeVolume(Math.max(0, volume - 0.1));
     else if (key === "f") toggleFull();
     else if (key === "m") toggleSound();
+    else if (key === "t" && ratio) void startLooking();
+    else if (key === "escape" && looked) stopLooking();
     else if (key === "c" && captions) setCaptioned(!captioned);
     else return;
     event.preventDefault();
@@ -229,13 +261,17 @@ export function Player({
         <video
           ref={video}
           src={src}
+          // So that the page may look at the picture, to copy text from it.
+          crossOrigin="anonymous"
           poster={poster}
           playsInline
           preload="auto"
           onClick={toggle}
           onContextMenu={(event) => !savable && event.preventDefault()}
           onLoadedMetadata={begin}
+          onSeeking={(event) => event.currentTarget.currentTime > 0.01 && stopLooking()}
           onPlay={() => {
+            stopLooking();
             setStarted(true);
             setPlaying(true);
           }}
@@ -262,8 +298,9 @@ export function Player({
             />
           )}
         </video>
-        {ratio && texts.length > 0 && <ScreenText lines={texts} ratio={ratio} marked={marked} onToggle={toggle} />}
-        {!started && !texts.length && (
+        {ratio && !looked && found.length > 0 && <FoundText lines={found} ratio={ratio} />}
+        {ratio && looked && <CopyFromPicture looked={looked} ratio={ratio} full={full} onClose={stopLooking} />}
+        {!started && !looked && !found.length && (
           <span
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-black/60 ring-1 ring-white/20 backdrop-blur-md"
@@ -353,6 +390,19 @@ export function Player({
             </SliderTrack>
           </SliderControl>
         </Slider>
+        {ratio && (
+          <button
+            type="button"
+            aria-pressed={Boolean(looked)}
+            onPointerEnter={prepareToLook}
+            onClick={() => void startLooking()}
+            title="Copy text from the picture"
+            className={`press flex h-11 shrink-0 items-center gap-2 rounded-control px-3 text-small font-medium whitespace-nowrap hover:bg-raised ${looked ? "bg-raised" : ""}`}
+          >
+            <ScanText aria-hidden size={20} strokeWidth={1.5} />
+            <span className="max-sm:sr-only">Copy text</span>
+          </button>
+        )}
         {captions && (
           <IconButton
             label={captioned ? "Turn captions off" : "Turn captions on"}

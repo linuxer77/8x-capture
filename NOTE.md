@@ -6,7 +6,7 @@ Loom is good at "watch this". Developers often need a bit more: show the bug wit
 
 **A recording that turns into work.** While you record, you can draw on the picture and mark a bug, change or decision. Afterwards you can ask for a transcript and a plan. Each step links to the moment it came from, and what you didn't say is listed as a question instead of being guessed. It copies as Markdown.
 
-**A video you can read.** Most tools understand a recording from what was said. Developers often say nothing, and the error is right there on the screen. So the text in the picture is read too. Search for `TypeError` and you land on the second it appeared, pause and you can copy it off the picture, and a silent recording still becomes a plan that names the file and line. It's read in the owner's browser from the finished copy, so hidden text isn't in it and the video never goes to an AI. Words come out well. Brackets and quotes are sometimes misread, and the page says so.
+**A video you can read.** Most tools understand a recording from what was said. Developers often say nothing, and the error is right there on the screen. So the text in the picture is read too. Press Copy text and the text in the picture lights up, ready to tap. Search for `TypeError` and you land on the second it appeared. And a silent recording still becomes a plan that names the file and line. It's read in the owner's browser from the finished copy, so hidden text isn't in it and the video never goes to an AI. Words come out well. Brackets and quotes are sometimes misread, and the page says so.
 
 ## What I put the effort into
 

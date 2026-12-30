@@ -116,16 +116,55 @@ input:autofill {
 }
 
 /* Text laid over a paused picture. The picture can be light or dark, so grey shows on both. */
+.screen-text {
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28);
+  transition: box-shadow var(--dur-fast);
+}
 .screen-text::selection,
 .screen-text *::selection {
   color: transparent;
   background: rgb(128 128 128 / 0.55);
 }
-.screen-text[data-marked] {
+.screen-text:focus-visible,
+.screen-text[data-copied],
+.text-found {
   border-radius: 3px;
+  outline: none;
   box-shadow:
     0 0 0 2px #fff,
     0 0 0 5px rgb(0 0 0 / 0.6);
+}
+@media (hover: hover) and (pointer: fine) {
+  .screen-text:not([data-copied]):hover {
+    box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85);
+  }
+}
+/* The picture goes dark, and a soft light passes over it while it's read. */
+.text-lit {
+  animation: lit var(--dur-panel) ease-out;
+}
+.looking {
+  background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.16) 46%, rgb(255 255 255 / 0.5) 50%, transparent 50.4%) 0 0 / 100% 200% no-repeat;
+  animation: looking 1.6s linear infinite;
+}
+@keyframes lit {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes looking {
+  from {
+    background-position: 0 100%;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .looking {
+    display: none;
+  }
 }
 
 /* The title of a page inside the app: the landing page's voice, at a working size. */

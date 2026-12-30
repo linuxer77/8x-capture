@@ -1,6 +1,7 @@
 import { ALL_FORMATS, BlobSource, Input, UrlSource, VideoSampleSink } from "mediabunny";
 import type { ScreenLine } from "@/lib/api";
-import { type Line, loadFlinch } from "../find/flinch";
+import { loadFlinch } from "../find/flinch";
+import { place } from "./place";
 
 export type ReadMessage = { share: number } | { done: ScreenLine[] } | { failed: string };
 
@@ -8,7 +9,6 @@ export type ReadMessage = { share: number } | { done: ScreenLine[] } | { failed:
 const STEP = 0.5;
 const MOST_LOOKS = 600;
 const MOST_LINES = 4000;
-const LONGEST_LINE = 500;
 const [SMALL_WIDE, SMALL_HIGH] = [320, 180];
 /** Smaller differences are noise from the video's compression. */
 const SAME = 12;
@@ -16,7 +16,6 @@ const SAME = 12;
 const NEAR = 0.006;
 
 const tell = (message: ReadMessage) => postMessage(message);
-const round = (share: number) => Math.round(Math.min(1, Math.max(0, share)) * 10_000) / 10_000;
 
 onmessage = async ({ data }: MessageEvent<string | Blob>) => {
   try {
@@ -73,40 +72,6 @@ async function readScreen(video: string | Blob) {
   const end = Math.floor((index < times.length ? times[index - 1] : duration) * 1000);
   for (const line of showing) line.end_ms = end;
   return all.filter((line) => line.end_ms >= line.start_ms).slice(0, MOST_LINES);
-}
-
-function place(line: Line, ms: number, width: number, height: number): ScreenLine[] {
-  const [, y, , h] = line.box;
-  const { text, at } = withoutSpecks(line);
-  if (!/[\p{L}\p{N}]/u.test(text)) return [];
-  // `at` is the middle of each letter.
-  const half = 0.2 * h;
-  const words = [...text.slice(0, LONGEST_LINE).matchAll(/\S+/g)];
-  const last = words.at(-1)!;
-  const starts = words.map((word) => round((at[word.index] - half) / width));
-  const until = (at[last.index + last[0].length - 1] + half) / width;
-  return [
-    {
-      start_ms: ms,
-      end_ms: ms,
-      x: starts[0],
-      y: round(y / height),
-      w: round(until - starts[0]),
-      h: round(h / height),
-      text: words.map(([word]) => word).join(" "),
-      words: starts,
-    },
-  ];
-}
-
-/** A speck beside a line is sometimes read as a dot. It's further away than letters are from each other. */
-function withoutSpecks({ text, at }: Line) {
-  const gaps = at.slice(1).map((x, index) => x - at[index]);
-  const usual = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
-  const isSpeck = (mark: string, gap: number) => /[^\p{L}\p{N}\s]/u.test(mark) && gap > 1.6 * usual;
-  const from = gaps.length && isSpeck(text[0], gaps[0]) ? 1 : 0;
-  const to = text.length - (gaps.length > 1 && isSpeck(text.at(-1)!, gaps.at(-1)!) ? 1 : 0);
-  return { text: text.slice(from, to), at: at.slice(from, to) };
 }
 
 const isSame = (a: ScreenLine, b: ScreenLine) =>

@@ -46,9 +46,9 @@ export default function Home() {
             <div className="prism-rim overflow-hidden rounded-video">
               <Image
                 src="/demo/screen.webp"
-                alt="A paused video of a checkout page. A search for TypeError found one match at 00:03, outlined in the picture, where it can be selected and copied"
+                alt="A paused video of a checkout page with its text lit up. The TypeError line is outlined, and a bar says it was copied"
                 width={1560}
-                height={1472}
+                height={1078}
                 unoptimized
                 className="w-full"
               />
@@ -56,7 +56,7 @@ export default function Home() {
           </div>
           <div>
             <Words title="Say nothing." rest="It reads the screen.">
-              Search for any text that was shown, and copy it right off the picture.
+              Pause, tap the text in the picture, and it’s copied. Or search for it.
             </Words>
             <dl className="mt-8 border-t border-line-strong">
               <Point term="Find the error">Type TypeError and land on the second it appeared.</Point>

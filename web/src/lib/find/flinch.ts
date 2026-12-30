@@ -23,11 +23,11 @@ const LATIN = new Map([..."АВЕКМНОРСТУХІаеорсухі"].map((let
 
 /** x, y, width and height in pixels. */
 export type Box = [x: number, y: number, width: number, height: number];
-/** One line of text on the screen. `at` is where each letter is, in pixels. */
-export type Line = { box: Box; text: string; at: number[]; spans: Span[] };
+/** One line of text on the screen. `at` is where each letter is, in pixels, and `sure` how sure the reader is of it. */
+export type Line = { box: Box; text: string; at: number[]; sure: number[]; spans: Span[] };
 export type Reading = { lines: Line[]; codes: Box[] };
 
-type Letter = { letter: string; at: number };
+type Letter = { letter: string; at: number; sure: number };
 type Piece = { box: Box; pixels: Float32Array; letters: Letter[] };
 
 function logit(share: number) {
@@ -120,7 +120,7 @@ export async function loadFlinch(judging = true) {
     let next = 0;
     const read = used.map(({ box, pieces: { length } }): Line => {
       const found = stitch(pieces.slice(next, (next += length)), box[3]);
-      return { box, text: found.map(({ letter }) => letter).join(""), at: found.map(({ at }) => at), spans: [] };
+      return { box, text: found.map(({ letter }) => letter).join(""), at: found.map(({ at }) => at), sure: found.map(({ sure }) => sure), spans: [] };
     });
     if (judging) await decide(read, width, height);
     else for (const line of read) line.text = inLatin(line.text);
@@ -157,7 +157,7 @@ export async function loadFlinch(judging = true) {
         // 0 is "no letter", and the same one twice in a row is one letter.
         if (best && best !== last) {
           const x = piece.box[0] + ((step + 0.5) * (LINE_WIDE / STEPS)) * piece.box[2];
-          piece.letters.push({ letter: LETTERS[best - 1], at: x });
+          piece.letters.push({ letter: LETTERS[best - 1], at: x, sure: chance(scores, from, best) });
         }
         last = best;
       }
@@ -314,6 +314,13 @@ function isSame({ box: a, pixels: old }: Piece, { box: b, pixels }: Piece) {
   let apart = 0;
   for (let at = 0; at < pixels.length; at++) apart += Math.abs(pixels[at] - old[at]);
   return apart / pixels.length < 0.012;
+}
+
+/** How likely the best letter is, from 0 to 1. */
+function chance(scores: Float32Array, from: number, best: number) {
+  let all = 0;
+  for (let i = 0; i < CLASSES; i++) all += Math.exp(scores[from + i] - scores[from + best]);
+  return 1 / all;
 }
 
 /** Each overlap is cut in the middle, where both pieces saw the letters whole. */

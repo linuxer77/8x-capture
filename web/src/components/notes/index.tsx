@@ -31,7 +31,7 @@ type NotesProps = {
   onChanged: () => Promise<void>;
 };
 
-const labels = { plan: "Handoff", transcript: "Transcript", screen: "On screen", ask: "Ask AI", bookmarks: "Bookmarks", comments: "Comments" };
+const labels = { plan: "Handoff", transcript: "Transcript", ask: "Ask AI", bookmarks: "Bookmarks", comments: "Comments" };
 type Tab = keyof typeof labels;
 
 /** Everything written about a video. Only what there is, or what the owner can make, is shown. */
@@ -56,7 +56,6 @@ export function Notes({
   const there: Record<Tab, boolean> = {
     plan: Boolean(notes.plan || offers?.plan),
     transcript: Boolean(notes.transcript || offers?.transcript),
-    screen: Boolean(notes.screen_lines || videoId),
     // The owner sees it before there's anything to answer from, so that they know it exists.
     ask: notes.can_ask || Boolean(videoId && offers?.plan),
     bookmarks: video.bookmarks.length > 0,
@@ -72,6 +71,9 @@ export function Notes({
     <>
       {(notes.lines.length > 0 || screen.length > 0) && (
         <Find query={query} onQuery={onQuery} said={notes.lines} shown={screen} onShow={onShow} />
+      )}
+      {videoId && (
+        <Screen videoId={videoId} durationMs={video.duration_ms} lines={notes.screen_lines} getUrl={getUrl} onChanged={onChanged} />
       )}
       <Tabs value={tab} onValueChange={(next) => next && setChosen(next)} className="mt-10">
         <TabsList aria-label="About this video" className="relative flex gap-4 overflow-x-auto overflow-y-hidden border-b border-line max-sm:mask-r-from-90% max-sm:pr-8 sm:gap-6">
@@ -100,19 +102,13 @@ export function Notes({
             <Transcript {...shared} shareId={shareId} title={video.title} bookmarks={video.bookmarks} current={current} getUrl={getUrl} />
           </TabsPanel>
         )}
-        {/* Kept, because it may be reading. */}
-        {there.screen && (
-          <TabsPanel value="screen" keepMounted className="pt-6">
-            <Screen {...shared} shareId={shareId} title={video.title} durationMs={video.duration_ms} lines={screen} getUrl={getUrl} onSeek={onShow} />
-          </TabsPanel>
-        )}
         {/* Kept, so that the answers aren't lost. */}
         {there.ask && (
           <TabsPanel value="ask" keepMounted className="pt-6">
             {notes.can_ask ? (
               <Ask shareId={shareId} signedIn={signedIn} onSeek={onSeek} />
             ) : (
-              <NothingToAsk writing={notes.transcript === "working"} onStart={() => setChosen("screen")} />
+              <NothingToAsk writing={notes.transcript === "working"} onStart={() => setChosen("transcript")} />
             )}
           </TabsPanel>
         )}
@@ -137,11 +133,11 @@ function NothingToAsk({ writing, onStart }: { writing: boolean; onStart: () => v
   return (
     <div className="max-w-[60ch]">
       <p className="text-text-2">
-        Ask what was said, shown or decided in this video. It answers from the transcript and the text on screen, so make one
-        of them first.
+        Ask what was said, shown or decided in this video. It answers from the transcript and the text on screen, so make a
+        transcript or read the screen first.
       </p>
       <Button className="mt-4" onClick={onStart}>
-        Go to On screen
+        Go to transcript
       </Button>
     </div>
   );

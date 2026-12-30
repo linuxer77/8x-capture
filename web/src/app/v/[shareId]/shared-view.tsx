@@ -30,7 +30,9 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   const { notes, load } = useNotes(shareId);
   const lines = notes?.lines;
   const captions = useMemo(() => (lines?.length ? toCaptions(lines) : undefined), [lines]);
-  const screen = useScreen(shareId, notes?.screen_lines ? `${notes.screen_lines}` : undefined);
+  /** Goes up when something was written, because it may have been read again. */
+  const [changes, setChanges] = useState(0);
+  const screen = useScreen(shareId, notes?.screen_lines ? `${notes.screen_lines} ${changes}` : undefined);
   const [query, setQuery] = useState("");
   const { comments, load: loadComments } = useComments(shareId);
   /** The line being said right now. */
@@ -139,7 +141,10 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           discussion={comments && { signedIn, data: comments, second, onChanged: loadComments }}
           getUrl={refresh}
           onSeek={seek}
-          onChanged={load}
+          onChanged={async () => {
+            await load();
+            setChanges((before) => before + 1);
+          }}
         />
       )}
     </div>

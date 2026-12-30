@@ -226,7 +226,8 @@ Then build:
 
 - [x] Read in the owner's browser, from the shared copy
 - [x] Search across what was said and shown, opening at the right moment
-- [x] Text can be selected and copied on the paused picture
+- [x] Copy text: the text in the picture lights up, and a tap copies it
+- [x] Icons and unreadable text are left out
 - [x] Used by Ask AI and the handoff, so a silent recording works
 - [x] Hidden text can't be in it, because only the finished copy is read
 

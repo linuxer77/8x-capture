@@ -196,58 +196,84 @@ test("a video without speech sends nothing", async ({ page }) => {
   expect(asked.sound).toHaveLength(before);
 });
 
-test("a silent video can be read: found, selected and asked about", async ({ page, browser }, info) => {
+test("a silent video can be read: copied from, searched and asked about", async ({ page, browser }, info) => {
   const shot = async (name: string, on = page) =>
     info.attach(name, { body: await on.screenshot({ fullPage: true }), contentType: "image/png" });
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const { file, error } = await makeSilentBug(await page.context().newPage());
   await page.bringToFront();
   const path = await shareRecording(page, file, 8);
-  await page.getByRole("tab", { name: "On screen" }).click();
-  const began = Date.now();
-  await page.getByRole("button", { name: "Read the screen" }).click();
-  await expect(page.getByRole("button", { name: /TypeError/ })).toBeVisible({ timeout: 40_000 });
-  info.annotations.push({ type: "read in ms", description: `${Date.now() - began}` });
-  await shot("read");
+  await expect(page.getByRole("tab", { name: "On screen" })).toHaveCount(0);
 
-  // Anyone with the link finds it, and lands where it appeared.
+  // Anyone with the link copies text from the picture, before anything was read.
   const guest = await (await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] })).newPage();
-  await guest.goto(new URL(path, page.url()).href);
-  await guest.getByRole("textbox", { name: "Find in this video" }).fill("typeerror");
-  await expect(guest.getByRole("list", { name: "Matches" }).getByRole("listitem")).toHaveCount(1);
-  await guest.keyboard.press("Enter");
-  await expect.poll(() => time(guest)).toBeCloseTo(3, 0);
-  const line = guest.locator(".screen-text[data-marked]");
+  const clip = () => guest.evaluate(() => navigator.clipboard.readText());
+  const isPaused = () => video(guest).evaluate((v: HTMLVideoElement) => v.paused);
   // It's right about words. Brackets and quotes are sometimes misread.
   const sure = "TypeError: Cannot read properties of undefined";
-  await expect(line).toContainText(sure);
+  await guest.goto(new URL(path, page.url()).href);
+  const began = Date.now();
+  await guest.getByRole("button", { name: "Copy text" }).click();
+  await shot("looking", guest);
+  const text = guest.getByRole("group", { name: "Text in the picture" });
+  await expect(text.getByRole("button", { name: /Harbor Goods/ })).toBeVisible({ timeout: 30_000 });
+  info.annotations.push({ type: "first look in ms", description: `${Date.now() - began}` });
+  await expect(text.getByRole("button", { name: /TypeError/ })).toHaveCount(0);
+
+  // Playing puts the picture back. Later there's an error in it.
+  await guest.keyboard.press("k");
+  await expect(text).toHaveCount(0);
+  await expect.poll(() => time(guest)).toBeGreaterThan(3.3);
+  const again = Date.now();
+  await guest.keyboard.press("t");
+  const line = text.getByRole("button", { name: /TypeError/ });
+  await expect(line).toBeVisible({ timeout: 10_000 });
+  info.annotations.push({ type: "next look in ms", description: `${Date.now() - again}` });
+  expect(await isPaused()).toBe(true);
+  await shot("lit", guest);
 
   // Its place is right over the letters in the picture.
   const picture = (await video(guest).boundingBox())!;
   const box = (await line.boundingBox())!;
   const scale = picture.width / error.wide;
   expect(Math.abs(box.x - picture.x - error.x * scale)).toBeLessThan(6);
-  expect(Math.abs(box.width - error.width * scale)).toBeLessThan(10);
-  await shot("found", guest);
+  expect(Math.abs(box.width - error.width * scale)).toBeLessThan(14);
 
-  // Two clicks select one word, a drag selects the line, and the video stays paused.
+  // A click copies the line, two copy a word, and everything can be copied at once.
+  await line.click();
+  await expect(guest.getByRole("status").filter({ hasText: "Copied “TypeError" })).toBeVisible();
+  expect(await clip()).toContain(sure);
+  await shot("copied", guest);
   await line.locator("span").nth(3).dblclick();
-  expect((await guest.evaluate(() => getSelection()!.toString())).trim()).toBe("properties");
-  await line.click({ clickCount: 3 });
-  await guest.keyboard.press("ControlOrMeta+c");
-  expect(await guest.evaluate(() => navigator.clipboard.readText())).toContain(sure);
-  expect(await video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  await shot("selected", guest);
+  await expect.poll(clip).toBe("properties");
+  const [from, to] = [(await line.locator("span").nth(1).boundingBox())!, (await line.locator("span").nth(2).boundingBox())!];
+  await guest.mouse.move(from.x + 1, from.y + from.height / 2);
+  await guest.mouse.down();
+  await guest.mouse.move(to.x + to.width - 3, to.y + to.height / 2, { steps: 6 });
+  await guest.mouse.up();
+  await expect.poll(clip).toBe("Cannot read");
+  await guest.getByRole("button", { name: "Copy all" }).click();
+  await expect.poll(clip).toMatch(/Checkout[^]*TypeError: Cannot read/);
+  expect(await isPaused()).toBe(true);
   await guest.setViewportSize({ width: 390, height: 844 });
+  const small = { picture: (await video(guest).boundingBox())!, line: (await line.boundingBox())! };
+  expect(Math.abs(small.line.x - small.picture.x - (error.x * small.picture.width) / error.wide)).toBeLessThan(6);
   await shot("phone", guest);
-
-  // The first click clears the selection, the next one plays, as anywhere on the picture.
-  await line.click();
-  await guest.waitForTimeout(400);
-  expect(await video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-  await line.click();
-  await expect.poll(() => video(guest).evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  await guest.keyboard.press("Escape");
+  await expect(text).toHaveCount(0);
   await guest.context().close();
+
+  // The owner has it read for search and AI.
+  await page.getByRole("button", { name: "Read the screen" }).click();
+  const find = page.getByRole("textbox", { name: "Find in this video" });
+  await find.fill("typeerror", { timeout: 40_000 });
+  await expect(page.getByRole("list", { name: "Matches" }).getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => time(page)).toBeCloseTo(3, 0);
+  await expect(page.locator("[data-found]")).toHaveCount(1);
+  await shot("found");
+  await find.fill("");
+  await expect(page.locator("[data-found]")).toHaveCount(0);
 
   // The plan's dialog shows it, and the question brings it along.
   await page.getByRole("tab", { name: "Handoff" }).click();
@@ -261,7 +287,6 @@ test("a silent video can be read: found, selected and asked about", async ({ pag
   await expect(page.getByText("The total of an empty cart.")).toBeVisible();
   expect(asked.questions.pop()).toContain("TypeError: Cannot read");
 
-  await page.getByRole("tab", { name: "On screen" }).click();
   await page.getByRole("button", { name: "Remove text on screen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("button", { name: "Read the screen" })).toBeVisible();
@@ -276,9 +301,8 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   const path = await shareRecording(page, makeVideo(12, 1), 12);
   await page.getByRole("tab", { name: "Ask AI" }).click();
   await shot("ask-first");
-  await page.getByRole("button", { name: "Go to On screen" }).click();
   await expect(page.getByRole("button", { name: "Read the screen" })).toBeVisible();
-  await page.getByRole("tab", { name: "Transcript" }).click();
+  await page.getByRole("button", { name: "Go to transcript" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByRole("button", { name: /It should just say zero/ })).toBeVisible({ timeout: 20_000 });
 

@@ -263,7 +263,7 @@ The browser takes the sound from the shared copy, so nothing that was trimmed of
 **DeepSeek V4.1 Flash** (`deepseek-v4.1-flash-1214`), through OpenDesign's OpenAI-compatible API. List price: $0.15 per million tokens in and $0.60 out.
 
 - **Structured output:** the reply must match a JSON schema made from a Rust type.
-- **Text on screen** is read by Flinch, the same model as Find private details, in a worker: a look every half second (at most 600), and only when the picture changed. The AI gets each text once, at most 24,000 letters. An ordinary screen must not become a step, and a test with the real model checks that.
+- **Text on screen** is read by Flinch, the same model as Find private details, in a worker: a look every half second (at most 600), and only when the picture changed. Lines the reader isn't sure of are dropped (`trust.ts`). Copy text in the player uses the same reader on one picture, on the viewer's device, and sends nothing. The AI gets each text once, at most 24,000 letters. An ordinary screen must not become a step, and a test with the real model checks that.
 - **Citations cannot be invented:** each transcript line, bookmark and group of text on screen gets an id. The model cites ids, and our server turns them into times. A plan with an unknown id is rejected and asked for once more.
 - **Vague points** have their own field, `open_questions`, and the prompt prefers it to guessing.
 - **Planted instructions:** the transcript is passed as marked data. The model has no tools and can only return the plan, which is shown as text.
