@@ -32,7 +32,7 @@ const GUESSES_BY_VIDEO: Limit = Limit { name: "video-password", max: 200, minute
 /// Whoever is asking: signed in or not, with any passes they've been given.
 pub struct Visitor {
     pub user: Option<Uuid>,
-    headers: HeaderMap,
+    pub headers: HeaderMap,
 }
 
 impl FromRequestParts<AppState> for Visitor {

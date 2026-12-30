@@ -1,11 +1,11 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { Captions, Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Captions, Maximize, MessageSquare, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
-import type { Bookmark } from "@/lib/api";
+import type { Bookmark, Comment } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { pageKey } from "@/lib/keys";
 
@@ -17,6 +17,7 @@ export type PlayerHandle = {
 type PlayerProps = {
   ref?: Ref<PlayerHandle>;
   bookmarks?: Bookmark[];
+  comments?: Comment[];
   /** What's said, as WebVTT. */
   captions?: string;
   /** Hears the position, in seconds. */
@@ -38,6 +39,7 @@ const SPEEDS = ["0.75", "1", "1.25", "1.5", "2"].map((value) => ({ value, label:
 export function Player({
   ref,
   bookmarks = [],
+  comments = [],
   captions,
   onTime,
   src: firstSrc,
@@ -257,7 +259,27 @@ export function Player({
         </span>
         {/* On phones it gets a row of its own, so it's long enough to aim at. */}
         <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
-          <Markers bookmarks={bookmarks} durationMs={durationMs} onSeek={seek} />
+          <Markers
+            plural="bookmarks"
+            marks={bookmarks.map(({ at_ms, label, note }) => ({
+              at_ms,
+              name: `${bookmarkLabels[label]} at ${clock(at_ms)}${note ? `: ${note}` : ""}`,
+              icon: <BookmarkMark label={label} size={10} />,
+            }))}
+            durationMs={durationMs}
+            onSeek={seek}
+          />
+          <Markers
+            below
+            plural="comments"
+            marks={comments.map(({ at_ms, kind, body, author }) => ({
+              at_ms,
+              name: `${author ?? "A guest"} at ${clock(at_ms)}: ${body.slice(0, 100)}`,
+              icon: kind === "reaction" ? body : <MessageSquare aria-hidden size={12} strokeWidth={1.5} />,
+            }))}
+            durationMs={durationMs}
+            onSeek={seek}
+          />
           <Slider
           value={Math.min(time, duration)}
           onValueChange={(value) => seek(value as number)}
@@ -347,24 +369,29 @@ function IconButton({ label, pressed, onClick, children }: IconButtonProps) {
   );
 }
 
-type MarkersProps = { bookmarks: Bookmark[]; durationMs: number; onSeek: (to: number) => void };
+type Mark = { at_ms: number; name: string; icon: ReactNode };
+type MarkersProps = {
+  marks: Mark[];
+  /** What several of them are called. */
+  plural: string;
+  below?: boolean;
+  durationMs: number;
+  onSeek: (to: number) => void;
+};
 
 /** Closer together than this share of the timeline, they'd overlap, so they become a number. */
 const NEAR = 0.03;
 
-function Markers({ bookmarks, durationMs, onSeek }: MarkersProps) {
-  const groups: Bookmark[][] = [];
-  for (const bookmark of bookmarks) {
+function Markers({ marks, plural, below, durationMs, onSeek }: MarkersProps) {
+  const groups: Mark[][] = [];
+  for (const mark of marks) {
     const last = groups.at(-1);
-    if (last && (bookmark.at_ms - last[0].at_ms) / durationMs < NEAR) last.push(bookmark);
-    else groups.push([bookmark]);
+    if (last && (mark.at_ms - last[0].at_ms) / durationMs < NEAR) last.push(mark);
+    else groups.push([mark]);
   }
   return groups.map((group) => {
-    const [{ at_ms, label, note }] = group;
-    const name =
-      group.length > 1
-        ? `${group.length} bookmarks from ${clock(at_ms)}`
-        : `${bookmarkLabels[label]} at ${clock(at_ms)}${note ? `: ${note}` : ""}`;
+    const [{ at_ms, name: only, icon }] = group;
+    const name = group.length > 1 ? `${group.length} ${plural} from ${clock(at_ms)}` : only;
     return (
       <button
         key={at_ms}
@@ -373,9 +400,18 @@ function Markers({ bookmarks, durationMs, onSeek }: MarkersProps) {
         aria-label={name}
         onClick={() => onSeek(at_ms / 1000)}
         style={{ left: `${(at_ms / durationMs) * 100}%` }}
-        className="absolute -top-1 z-1 grid h-5 min-w-5 -translate-x-1/2 place-items-center rounded-small px-1 font-mono text-[0.6875rem] hover:bg-raised"
+        className={`absolute z-1 grid h-5 min-w-5 -translate-x-1/2 place-items-center rounded-small px-1 font-mono text-[0.6875rem] hover:bg-raised ${below ? "-bottom-1" : "-top-1"}`}
       >
-        {group.length > 1 ? group.length : <BookmarkMark label={label} size={10} />}
+        {group.length > 1 && below ? (
+          <span className="flex items-center gap-1">
+            {icon}
+            {group.length}
+          </span>
+        ) : group.length > 1 ? (
+          group.length
+        ) : (
+          icon
+        )}
       </button>
     );
   });

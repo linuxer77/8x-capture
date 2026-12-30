@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { LoadingMark } from "@/components/loading-mark";
 import { SiteHeader } from "@/components/site-header";
-import { getShared } from "@/lib/server-api";
+import { getShared, getUser } from "@/lib/server-api";
 import { Locked } from "./locked";
 import { SharedView } from "./shared-view";
 
@@ -47,7 +47,7 @@ export default function SharePage(props: PageProps<"/v/[shareId]">) {
 
 async function Content({ params, searchParams }: PageProps<"/v/[shareId]">) {
   const [{ shareId }, { t }] = await Promise.all([params, searchParams]);
-  const video = await getShared(shareId);
+  const [video, user] = await Promise.all([getShared(shareId), getUser()]);
   if (!video) {
     return (
       <div className="mx-auto mt-[20dvh] max-w-[440px]">
@@ -60,5 +60,5 @@ async function Content({ params, searchParams }: PageProps<"/v/[shareId]">) {
   }
   if (video === "locked") return <Locked shareId={shareId} />;
   const seconds = typeof t === "string" ? Number.parseFloat(t) : 0;
-  return <SharedView key={shareId} shareId={shareId} video={video} startAt={seconds > 0 ? seconds : 0} />;
+  return <SharedView key={shareId} signedIn={!!user} shareId={shareId} video={video} startAt={seconds > 0 ? seconds : 0} />;
 }

@@ -59,6 +59,7 @@ pub struct Video {
     pub created_at: OffsetDateTime,
     pub expires_at: Option<OffsetDateTime>,
     pub password_hash: Option<String>,
+    pub comments_on: bool,
 }
 
 impl Video {
@@ -221,6 +222,7 @@ pub struct VideoChange {
     /// Needed when `visibility` becomes `password`. A new one locks out
     /// everyone who used the old one.
     pub password: Option<String>,
+    pub comments_on: Option<bool>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -295,13 +297,15 @@ pub async fn change(
     }
     let video: Video = sqlx::query_as(
         "UPDATE videos SET title = coalesce($2, title), visibility = $3,
-             password_hash = CASE WHEN $3 = 'password' THEN coalesce($4, password_hash) END
+             password_hash = CASE WHEN $3 = 'password' THEN coalesce($4, password_hash) END,
+             comments_on = coalesce($5, comments_on)
          WHERE id = $1 RETURNING *",
     )
     .bind(id)
     .bind(title)
     .bind(visibility)
     .bind(hash)
+    .bind(input.comments_on)
     .fetch_one(&mut *change)
     .await?;
     change.commit().await?;

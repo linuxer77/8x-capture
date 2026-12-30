@@ -5,7 +5,7 @@ use tower_http::{timeout::TimeoutLayer, trace::TraceLayer};
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, access, auth, error::ApiError, notes, status, videos};
+use crate::{AppState, access, auth, comments, error::ApiError, notes, status, videos};
 
 #[derive(OpenApi)]
 #[openapi(info(title = "8x Capture API"))]
@@ -17,6 +17,7 @@ fn documented() -> OpenApiRouter<AppState> {
         .merge(auth::router())
         .merge(videos::router())
         .merge(notes::router())
+        .merge(comments::router())
         .routes(utoipa_axum::routes!(access::unlock))
 }
 

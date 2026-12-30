@@ -259,15 +259,15 @@ Then build:
 
 ### Comments and reactions
 
-- [ ] Comment at the current time, signed in or with a name
-- [ ] Timeline markers and jumping
-- [ ] Reactions
-- [ ] Delete, turn off, rate limits
+- [x] Comment at the current time, signed in or with a name
+- [x] Timeline markers and jumping
+- [x] Reactions
+- [x] Delete, turn off, rate limits
 
 **Done when**
-- [ ] two browsers can hold a conversation at 00:14
-- [ ] HTML and scripts appear as plain text
-- [ ] a guest cannot delete someone else's comment
+- [x] two browsers can hold a conversation at 00:14
+- [x] HTML and scripts appear as plain text
+- [x] a guest cannot delete someone else's comment
 
 ## M6. Launch
 

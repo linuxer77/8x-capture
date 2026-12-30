@@ -1,9 +1,10 @@
 "use client";
 
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import type { Notes as NotesData, SharedVideo } from "@/lib/api";
 import { Bookmarks } from "./bookmarks";
+import { Comments } from "./comments";
 import { Plan } from "./plan";
 import { Transcript } from "./transcript";
 
@@ -12,16 +13,18 @@ type NotesProps = {
   video: SharedVideo;
   notes: NotesData;
   current?: number;
+  /** Missing until it has loaded. */
+  discussion?: Pick<ComponentProps<typeof Comments>, "signedIn" | "data" | "second" | "onChanged">;
   getUrl: () => Promise<string | undefined>;
   onSeek: (ms: number) => void;
   onChanged: () => Promise<void>;
 };
 
-const labels = { plan: "Handoff", transcript: "Transcript", bookmarks: "Bookmarks" };
+const labels = { plan: "Handoff", transcript: "Transcript", bookmarks: "Bookmarks", comments: "Comments" };
 type Tab = keyof typeof labels;
 
 /** Everything written about a video. Only what there is, or what the owner can make, is shown. */
-export function Notes({ shareId, video, notes, current, getUrl, onSeek, onChanged }: NotesProps) {
+export function Notes({ shareId, video, notes, current, discussion, getUrl, onSeek, onChanged }: NotesProps) {
   const [chosen, setChosen] = useState<Tab>();
   const { offers } = notes;
   const videoId = video.own?.id;
@@ -29,6 +32,7 @@ export function Notes({ shareId, video, notes, current, getUrl, onSeek, onChange
     plan: Boolean(notes.plan || offers?.plan),
     transcript: Boolean(notes.transcript || offers?.transcript),
     bookmarks: video.bookmarks.length > 0,
+    comments: Boolean(discussion && (discussion.data.on || videoId)),
   };
   const tabs = (Object.keys(labels) as Tab[]).filter((tab) => there[tab]);
   if (!tabs.length) return null;
@@ -46,6 +50,9 @@ export function Notes({ shareId, video, notes, current, getUrl, onSeek, onChange
             className="h-11 text-body font-medium text-text-2 transition-colors duration-(--dur-fast) hover:text-text aria-selected:text-text"
           >
             {labels[value]}
+            {value === "comments" && !!discussion?.data.comments.length && (
+              <span className="ml-1.5 font-mono text-small text-text-2">{discussion.data.comments.length}</span>
+            )}
           </TabsTab>
         ))}
         <TabsIndicator className="absolute -bottom-px left-(--active-tab-left) h-0.5 w-(--active-tab-width) bg-text transition-[left,width] duration-(--dur-base) ease-out motion-reduce:transition-none" />
@@ -64,6 +71,12 @@ export function Notes({ shareId, video, notes, current, getUrl, onSeek, onChange
       {there.bookmarks && (
         <TabsPanel value="bookmarks" className="pt-4">
           <Bookmarks bookmarks={video.bookmarks} onSeek={onSeek} />
+        </TabsPanel>
+      )}
+      {/* Kept, so that a half-written comment isn't lost. */}
+      {there.comments && discussion && (
+        <TabsPanel value="comments" keepMounted className="pt-6">
+          <Comments {...discussion} shareId={shareId} videoId={videoId} onSeek={onSeek} />
         </TabsPanel>
       )}
     </Tabs>

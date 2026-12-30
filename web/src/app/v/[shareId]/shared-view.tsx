@@ -6,6 +6,7 @@ import { CopyLink } from "@/components/copy-link";
 import { Expiry } from "@/components/expiry";
 import { LocalTime, useLocal } from "@/components/local-time";
 import { Notes } from "@/components/notes";
+import { useComments } from "@/components/notes/use-comments";
 import { useNotes } from "@/components/notes/use-notes";
 import { OwnVisibility } from "@/components/own-visibility";
 import { Player, type PlayerHandle } from "@/components/player";
@@ -14,9 +15,9 @@ import { until } from "@/lib/format";
 import { api, type OwnVideo, type SharedVideo } from "@/lib/api";
 import { toCaptions } from "@/lib/notes/text";
 
-type SharedViewProps = { shareId: string; video: SharedVideo; startAt: number };
+type SharedViewProps = { signedIn: boolean; shareId: string; video: SharedVideo; startAt: number };
 
-export function SharedView({ shareId, video, startAt }: SharedViewProps) {
+export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProps) {
   const router = useRouter();
   const { own, status, url } = video;
   const expires = useLocal(() => (video.expires_at ? `, until ${until(Date.parse(video.expires_at)).replace(/^on /, "")}` : ""));
@@ -25,11 +26,14 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
   const { notes, load } = useNotes(shareId);
   const lines = notes?.lines;
   const captions = useMemo(() => (lines?.length ? toCaptions(lines) : undefined), [lines]);
+  const { comments, load: loadComments } = useComments(shareId);
   /** The line being said right now. */
   const [line, setLine] = useState<number>();
+  const [second, setSecond] = useState(0);
   const follow = useCallback(
     (seconds: number) => {
       const ms = seconds * 1000;
+      setSecond(Math.floor(seconds));
       setLine(lines?.findLast(({ start_ms, end_ms }) => start_ms <= ms && ms < end_ms)?.id);
     },
     [lines],
@@ -59,6 +63,7 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
         <Player
           ref={player}
           bookmarks={video.bookmarks}
+          comments={comments?.comments}
           captions={captions}
           onTime={follow}
           src={url}
@@ -102,6 +107,7 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
           video={video}
           notes={notes}
           current={line}
+          discussion={comments && { signedIn, data: comments, second, onChanged: loadComments }}
           getUrl={refresh}
           onSeek={seek}
           onChanged={load}

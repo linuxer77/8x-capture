@@ -183,14 +183,14 @@ api/src/
 | `passes` | which browsers entered a video's password; only hashes |
 | `file_deletions` | files waiting to be removed from storage |
 | `bookmarks` | time, label, note |
-| `comments`, `reactions` | time, text, author or guest name |
+| `comments` | time, text or one emoji, author or guest name; for guests, a hash of the cookie that lets them delete it |
 | `transcripts`, `transcript_lines` | state; start, end and text of each line |
 | `plans` | structured result, model, tokens used |
 | `jobs` | work that is waiting or being done |
 | `usage` | minutes and plans used this month |
 | `views` | daily view records |
 
-`comments`, `reactions` and `views` arrive with their features.
+`views` arrives with its feature.
 
 Video status: `uploading → ready`, or `failed` if the upload is never finished. Deleting a video removes its row and queues its files in the same transaction, so a file is never forgotten.
 
@@ -206,7 +206,8 @@ POST   /v1/videos/:id/upload/links             POST /v1/videos/:id/upload/comple
 GET    /v1/videos/:id/download                 PUT  /v1/videos/:id/expiry
 GET    /v1/share/:shareId                      (includes a short-lived video link)
 GET    /v1/share/:shareId/poster               POST /v1/share/:shareId/unlock
-GET/POST /v1/share/:shareId/comments | reactions | views
+GET/POST /v1/share/:shareId/comments            DELETE /v1/share/:shareId/comments/:id
+POST   /v1/share/:shareId/unlock
 GET    /v1/share/:shareId/notes                (transcript and plan)
 POST   /v1/videos/:id/transcript               POST /v1/videos/:id/transcript/start
 PATCH  /v1/videos/:id/transcript/:line         DELETE /v1/videos/:id/transcript

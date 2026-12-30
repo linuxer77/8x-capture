@@ -157,6 +157,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/share/{share_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What people said about a video, in the order of the video. */
+        get: operations["list_comments"];
+        put?: never;
+        /** Comment or react at a moment. */
+        post: operations["add_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/share/{share_id}/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a comment: your own, or any on your video. */
+        delete: operations["remove_comment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/share/{share_id}/notes": {
         parameters: {
             query?: never;
@@ -458,6 +493,30 @@ export interface components {
         Bookmarks: {
             bookmarks: components["schemas"]["Bookmark"][];
         };
+        Comment: {
+            /** Format: int32 */
+            at_ms: number;
+            /** @description Missing for a guest who only reacted. */
+            author?: string | null;
+            /** @description Plain text, or one emoji. */
+            body: string;
+            /** @description Written by whoever owns the video. */
+            by_owner: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["CommentKind"];
+            /** @description Written by the person asking. */
+            mine: boolean;
+        };
+        /** @enum {string} */
+        CommentKind: "text" | "reaction";
+        Comments: {
+            comments: components["schemas"]["Comment"][];
+            /** @description Whether new ones can be added. */
+            on: boolean;
+        };
         ErrorBody: {
             /** @description Stable identifier the website can switch on. */
             code: string;
@@ -504,6 +563,14 @@ export interface components {
         LoginInput: {
             email: string;
             password: string;
+        };
+        NewComment: {
+            /** Format: int32 */
+            at_ms: number;
+            body: string;
+            kind: components["schemas"]["CommentKind"];
+            /** @description Needed to comment without an account. */
+            name?: string | null;
         };
         NewTranscript: {
             /**
@@ -650,6 +717,7 @@ export interface components {
             name: string;
         };
         VideoChange: {
+            comments_on?: boolean | null;
             /**
              * @description Needed when `visibility` becomes `password`. A new one locks out
              *     everyone who used the old one.
@@ -915,6 +983,136 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SharedVideo"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_comments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comments"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewComment"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                share_id: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {

@@ -3,7 +3,7 @@
 What works, what doesn't yet, and what we're waiting for. Updated after every milestone.
 The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
-**Last updated:** 30 December 2026, 19:50
+**Last updated:** 30 December 2026, 20:11
 
 ## At a glance
 
@@ -14,7 +14,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M2 | Record | Record, save, recover after a crash | Built and tested here. Needs your try with a real mic, camera and screen |
 | M3 | Share | Export, upload, watch, library | Built and tested here. Completes the core product |
 | M4 | Edit | Trim, blur, highlight, bookmarks | Built and tested here. Needs your try |
-| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | **Being built now** |
+| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Built and tested here. Transcripts and handoffs still need real Groq and Claude keys |
 | M6 | Launch | Landing page, demo, submission | Pending |
 
 **Later, after submission:** AI summary, view counts, search, masks while recording, automatic blur.
@@ -79,7 +79,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] Tried with the real Groq and Claude. So far only with local stand-ins, because there are no keys yet
 - [x] Expiry: 1 hour, 24 hours, 7 days or a date. Then the page, the API and even a copied file link stop working, and everything is deleted
 - [x] Password: until it's entered, the title and picture stay hidden. A new password locks everyone out. Guesses are limited
-- [ ] Comments and reactions
+- [x] Comments and reactions at a moment, with an account or just a name. They mark the timeline and arrive by themselves within seconds. Authors delete their own, the owner deletes any or turns them off
 
 ## Waiting for you
 
