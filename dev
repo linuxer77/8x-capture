@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Starts everything needed to use the app at http://localhost:3000
+set -euo pipefail
+cd "$(dirname "$0")"
+
+if [ ! -f api/.env ]; then
+  (umask 077; cat > api/.env <<ENV
+DATABASE_URL=postgres://capture:capture@127.0.0.1:5433/capture
+S3_ENDPOINT=http://127.0.0.1:3900
+S3_BUCKET=capture-dev
+S3_ACCESS_KEY_ID=GK$(openssl rand -hex 12)
+S3_SECRET_ACCESS_KEY=$(openssl rand -hex 32)
+GARAGE_RPC_SECRET=$(openssl rand -hex 32)
+ENV
+  )
+fi
+[ -f web/.env.local ] || cp web/.env.example web/.env.local
+[ -d web/node_modules ] || npm --prefix web ci
+
+docker compose --env-file api/.env up -d --wait
+(cd api && cargo build)
+(cd api && ./target/debug/capture-api allow-origins http://localhost:3000 http://localhost:3100)
+[ "${1:-}" = "--setup" ] && exit 0
+
+trap 'kill 0' EXIT
+(cd api && exec ./target/debug/capture-api) &
+(cd web && exec npx next dev) &
+wait -n

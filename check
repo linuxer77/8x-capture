@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Runs every check. Uses its own ports, so `./dev` can stay open.
+set -uo pipefail
+cd "$(dirname "$0")"
+logs=$(mktemp -d)
+failed=0
+
+step() { # name, command...
+  local name=$1; shift
+  if "$@" >"$logs/$name" 2>&1; then echo "ok    $name"; else echo "FAIL  $name"; tail -40 "$logs/$name"; return 1; fi
+}
+no_secrets() {
+  ! git ls-files -co --exclude-standard -z | grep -zv '^web/package-lock.json$' |
+    xargs -0 grep -nIE '\b(tk_|keen_|sk-ant-|gsk_|ghp_|gho_|github_pat_|monid_live_|cfat_|cfut_)[A-Za-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY' /dev/null
+}
+types_current() {
+  (cd api && ./target/debug/capture-api openapi) >"$logs/openapi.json" &&
+    (cd web && npx openapi-typescript "$logs/openapi.json" -o "$logs/api-types.ts") &&
+    diff "$logs/api-types.ts" web/src/lib/api-types.ts
+}
+rust() {
+  step rust-format cargo fmt --manifest-path api/Cargo.toml --check || return 1
+  (cd api && step rust-lint cargo clippy --all-targets -- -D warnings && step rust-tests cargo test) || return 1
+  step api-types types_current
+}
+web() {
+  (cd web && step web-types npx tsc --noEmit && step web-lint npx eslint . &&
+    API_URL=http://127.0.0.1:8081 NEXT_TELEMETRY_DISABLED=1 step web-build npx next build)
+}
+browser() {
+  (cd api && PORT=8081 exec ./target/debug/capture-api) >"$logs/api" 2>&1 & local api=$!
+  (cd web && API_URL=http://127.0.0.1:8081 exec npx next start -p 3100) >"$logs/web" 2>&1 & local site=$!
+  curl -s --retry 40 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:3100/api/readyz
+  (cd web && BASE_URL=http://localhost:3100 step browser npx playwright test); local result=$?
+  kill $api $site 2>/dev/null; wait $api $site 2>/dev/null
+  return $result
+}
+
+step setup ./dev --setup || exit 1
+step no-secrets no_secrets || failed=1
+rust & rust_job=$!
+web || failed=1
+wait $rust_job || failed=1
+[ $failed = 0 ] && { browser || failed=1; }
+[ $failed = 0 ] && echo "All checks passed." || echo "Some checks failed."
+exit $failed

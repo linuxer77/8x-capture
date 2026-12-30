@@ -1,0 +1,335 @@
+# 8x Capture: architecture
+
+Status: agreed on 30 December 2026. Prices and versions checked on 30 December 2026.
+Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
+
+## 1. Summary
+
+| Part | Choice |
+|---|---|
+| Website | Next.js 16.5, TypeScript, Tailwind, on **Vercel** |
+| Recording and editing | In the browser: MediaRecorder, IndexedDB, WebCodecs, Mediabunny |
+| Backend | **Rust**: axum 0.8, sqlx 0.9, one program for the API and background jobs |
+| Backend hosting | **Railway**, always on |
+| Database | PostgreSQL on Railway |
+| Video files | Cloudflare **R2**, private bucket |
+| Speech to text | Whisper large v3 turbo on Groq |
+| Summaries and plans | Claude Opus 5.6 |
+
+```
+ Your browser                                      Viewer's browser
+ ┌───────────────────────────────┐                 ┌──────────────┐
+ │ record → save locally → edit  │                 │  share page  │
+ │        → export finished MP4  │                 └──┬────────┬──┘
+ └───┬───────────────────────┬───┘                    │        │
+     │ small JSON requests   │ video, in parts        │ JSON   │ video
+     ▼                       ▼                        ▼        ▼
+ ┌────────┐            ┌──────────┐              ┌────────┐ ┌──────┐
+ │ Vercel │            │ R2       │              │ Vercel │ │  R2  │
+ │ /api → │            │ private  │              │ /api → │ └──────┘
+ └───┬────┘            └────▲─────┘              └───┬────┘
+     ▼                      │ signs links, checks, deletes
+ ┌──────────────────────────┴──────┐
+ │ Rust API + job worker (Railway) │──► Groq (audio, only if asked)
+ └───────────────┬─────────────────┘──► Claude (text, only if asked)
+                 ▼
+            PostgreSQL
+```
+
+Three rules shape everything:
+
+1. **Video never passes through our server.** Browser to storage, storage to viewer.
+2. **The original never leaves the user's computer.** Only the finished export is uploaded.
+3. **The server decides who can watch**, by handing out short-lived video links.
+
+## 2. Rust or not?
+
+**Recommendation: yes, Rust. But not because it makes the product feel faster.**
+
+What a user feels as "fast" here is how quickly the video is prepared (their browser), uploaded (their connection) and starts playing (R2). The backend only handles small JSON requests that mostly wait for the database. In TypeScript those would feel the same.
+
+| Good reasons for Rust here | Real costs |
+|---|---|
+| Low memory use, and Railway bills by memory | Slower to change: compile times, more code per endpoint |
+| Upload and access states can be types, so a missed case does not compile | Types are not shared with the website, so we have to generate them |
+| One small program to deploy, for both API and jobs | Claude's official Rust SDK is still in beta |
+| You prefer it, and you have to explain and maintain this code | Fewer ready-made parts, for example for sign-in |
+
+**What I would pick with no preference from you:** TypeScript for everything, purely because of the deadline. It means one language, one repo and shared types.
+
+**Why I still recommend Rust:** the backend is small, about 30 endpoints, and the hard work is in browser TypeScript either way. So the cost is limited.
+
+**Safety check:** the first milestone puts a Rust API with a database live. If that is a struggle, we switch before any feature depends on it.
+
+To keep the two sides in step, the Rust API publishes an OpenAPI description and TypeScript types are generated from it. A mismatch fails the build.
+
+## 3. In the browser
+
+### 3.1 Recording
+
+```
+screen + tab audio ┐
+mic ───────────────┴► mixed audio ─► MediaRecorder A (screen) ─┐
+camera ────────────────────────────► MediaRecorder B (camera) ─┴► IndexedDB, every second
+```
+
+**Format: WebM with H.264 video, not MP4.** I measured both in Chrome 157, asking for data every second:
+
+| Format | How often data actually arrived | Lost in a crash |
+|---|---|---|
+| WebM + H.264 | every 1.0 s | about 1 s |
+| MP4 | every 5 s | about 5 s |
+| MP4, forced key frame every 2 s | every 2 s | about 2 s |
+
+WebM is safest for saving. H.264 inside it means we can turn it into MP4 later without re-encoding.
+
+**Camera as a separate track.** Browsers slow down drawing in background tabs, so merging the camera live is risky. Kept separate, the bubble can also be moved or removed after recording. The cost: a recording with a camera has to be re-encoded at export.
+
+**Floating controls** use Document Picture-in-Picture (available in Chrome 157 here). Two things need testing early: opening it and the screen picker from a single click, and the fact that it appears in full-screen recordings.
+
+### 3.2 Local storage
+
+IndexedDB holds one row per second of data, plus a row describing the recording: devices, start times, pauses, bookmarks and edits.
+
+- When stopping, wait for every pending write before marking it finished.
+- Ask the browser for persistent storage so it is not cleared under disk pressure.
+- On load, any recording not marked finished is offered for recovery.
+
+I tested recovery by dropping the end of a recording: the remaining 12 seconds converted into a valid 12.1-second MP4. That simulates a crash. Killing the real browser is still to be tested.
+
+### 3.3 Export
+
+Mediabunny 1.66.8 (MPL-2.0) runs in a worker and has two paths:
+
+| Path | When | Video | 20 s test clip |
+|---|---|---|---|
+| **Fast** | no edits, no camera | copied as is | 0.6 s |
+| **Full** | trim, mask or camera | every frame redrawn and re-encoded | 11.4 s |
+
+This laptop has no hardware video encoding, so the full path runs at roughly half the video's length. The clip was a simple test pattern. Real screens may take longer.
+
+**Audio must become AAC.** Safari does not reliably play Opus audio in MP4. Chrome on this machine cannot encode AAC by itself, so we use `@mediabunny/aac-encoder` as a fallback. It worked in my test. It adds a large download, so it loads only at export.
+
+**Trimming must re-encode.** The library's default trim copies frames from the last key frame and hides the extra with an edit list. In my test, 59 frames from before the cut were still in the file and one was easily recovered. With copying turned off, a 7.4 s trim held 223 frames, which is what it should. **Any trim uses the full path, and a test enforces it.**
+
+**Masks** are drawn into the pixels: the area is shrunk to a few pixels and stretched back, or filled solid. Shrinking throws the detail away, where a light blur can sometimes be reversed.
+
+The export also produces the preview image and a small mono audio file for transcription, both taken from the **finished** video.
+
+### 3.4 Upload
+
+R2 multipart upload with signed links. Every part must be the same size except the last, so we cut the finished file into 8 MiB parts.
+
+```
+browser                         API                          R2
+  │ create upload (size) ───────►│ check quota, start ────────►│
+  │◄── upload id                 │                             │
+  │ links for parts 1–4 ────────►│ sign                        │
+  │ PUT parts ─────────────────────────────────────────────────►│
+  │ (after a break) what's done?►│ ask R2 which parts exist ──►│
+  │ complete ───────────────────►│ complete, check size+type ─►│
+  │◄── ready                     │                             │
+```
+
+- R2's own list of parts is the truth, not what the browser remembers.
+- "Complete" can safely be sent twice.
+- R2 removes abandoned uploads after 7 days by default.
+- The local copy is deleted only after "ready".
+
+**The link works immediately.** The share URL is created when the upload starts. Until the video is ready, the page shows "This video is still uploading".
+
+## 4. Backend
+
+One Rust program. The API and the job worker run together and can be split later.
+
+```
+api/src/
+  main.rs        startup, settings, routes
+  auth/          sessions, GitHub, passwords
+  videos/        library, visibility, expiry
+  uploads/       multipart state and signing
+  access.rs      the only place that decides who can watch
+  comments/  bookmarks/  transcripts/  plans/
+  jobs/          queue and handlers
+  storage.rs     R2
+```
+
+### Data
+
+| Table | Holds |
+|---|---|
+| `users`, `sessions`, `oauth_accounts` | accounts; only a hash of each session token |
+| `videos` | owner, share id, title, status, visibility, password hash, expiry, current version |
+| `video_versions` | file location, size, length, dimensions, checksum |
+| `uploads` | R2 upload id, part size, status |
+| `bookmarks` | time, label, note |
+| `comments`, `reactions` | time, text, author or guest name |
+| `transcript_segments` | start, end, text, search index |
+| `plans` | structured result, transcript version, model |
+| `views`, `usage` | daily view records, monthly limits |
+| `jobs` | type, status, attempts, run time |
+
+Video status: `draft → uploading → checking → ready`, plus `failed`, `expired` and `deleted`. Changes happen only through one function that allows those steps.
+
+Editing a published video creates a **new version** in a new file, switches to it, then deletes the old file.
+
+### Main endpoints
+
+```
+POST   /v1/auth/signup | login | logout        GET  /v1/auth/github
+GET    /v1/me
+POST   /v1/videos                              GET  /v1/videos?cursor=
+PATCH  /v1/videos/:id                          DELETE /v1/videos/:id
+POST   /v1/videos/:id/uploads                  GET  /v1/uploads/:id
+POST   /v1/uploads/:id/parts                   POST /v1/uploads/:id/complete
+GET    /v1/share/:shareId                      POST /v1/share/:shareId/unlock
+POST   /v1/share/:shareId/playback             (returns a short-lived video link)
+GET/POST /v1/share/:shareId/comments | reactions | views
+POST   /v1/videos/:id/transcript | summary | plan
+GET    /healthz | /readyz
+```
+
+### Background jobs
+
+Jobs live in PostgreSQL and are picked up with `FOR UPDATE SKIP LOCKED`. No Redis. Jobs retry with growing delays, survive restarts, and are safe to run twice. Kinds: check upload, transcribe, summarise, plan, delete files, expire videos.
+
+## 5. Who can watch
+
+The bucket is private. To play a video, the page asks our API, which checks visibility, password and expiry, then returns a signed R2 link.
+
+- A link lasts **10 minutes or until the video expires, whichever is sooner**.
+- The player fetches a new one when needed and keeps its position.
+- So making a video private takes full effect within 10 minutes. This is a known trade-off. Instant cut-off would mean checking every video request ourselves.
+
+R2's signed links cannot use a custom domain and are not cached at the edge. That is fine at this size. At larger scale, a small Cloudflare Worker in front of R2 would give caching and instant cut-off.
+
+## 6. AI pipeline
+
+```
+finished video ─► mono audio (browser) ─► R2 ─► Whisper ─► timed segments
+                                                              │
+                     bookmarks + notes ───────────────────────┤
+                                                              ▼
+                                        Claude ─► checked against segments ─► saved
+```
+
+Nothing runs by itself. The owner presses a button, and sees what is sent.
+
+### Speech to text
+
+**Groq, `whisper-large-v3-turbo`,** at $0.04 an hour of audio, or about **$0.003 for 5 minutes**. It returns word and segment times, which captions and citations need. Files up to 25 MB on the free tier: over an hour and a half of audio at 32 kbps.
+
+Alternative: the same model on Cloudflare at about $0.0005 a minute, slightly cheaper and one fewer company. I did not confirm that it returns word times. Speech to text sits behind one interface, so switching is easy.
+
+The audio file is deleted after transcription.
+
+### Summaries and plans
+
+**Claude Opus 5.6** (`claude-opus-5-6`), $4 per million tokens in and $20 out, through the official Rust SDK.
+
+- **Structured output:** the reply must match a Rust type, so there is no text parsing.
+- **Citations cannot be invented:** each transcript line and bookmark gets an id. Claude cites ids, and our server turns them into times. A plan with an unknown id is rejected and retried once.
+- **Vague points** have their own field, `open_questions`, and the prompt prefers it to guessing.
+- **Planted instructions:** the transcript is passed as marked data. The model has no tools and can only return the plan, which is shown as text.
+- **Refusals:** automatic fallback to another Claude model is switched on, and every unusual stop reason is handled.
+
+Plan shape: `goal`, `steps[] {title, detail, evidence[]}`, `acceptance_checks[]`, `open_questions[]`.
+
+**Rough cost for a 5-minute video: about $0.08**, assuming 4,000 tokens in and 3,000 out. To be measured. Sonnet 5.6 is half the price per token, and worth comparing on our test set if cost matters.
+
+**Data note:** Opus 5.6 requires 30-day data retention at Anthropic. The interface has to say that the text is sent to an AI provider. Groq's retention terms still need checking before launch.
+
+**Later:** bookmark screenshots would help with "this button here". They would come only from the blurred copy.
+
+### Auto-blur
+
+Separate from all of this. It would run on the user's device and send nothing. It is last in the roadmap.
+
+## 7. Deployment
+
+| Option for the backend | Monthly | Verdict |
+|---|---|---|
+| **Railway Hobby** | $5, includes $5 of usage | **Chosen.** Always on, API and database together, simple deploys |
+| Render | $7 API + $6 database | Good, costs more. Its free tier is not suited to a live demo |
+| Fly.io | not compared | Strong for many regions, which we do not need. I could not confirm its current prices |
+| Own server | varies | Cheapest at scale, but we would maintain it |
+| Vercel Functions | | Poor fit: we want a constantly running worker |
+
+Railway charges $10 per GB of memory and $20 per CPU a month. A small Rust API and a small database should stay close to the included $5. Check after the first deploy.
+
+**Avoid Railway's free plan:** it sleeps when idle, so the first visitor would wait.
+
+**One address for everything.** Vercel forwards `/api/*` to Railway, so the browser sees one site. Sign-in cookies are first-party and there is no cross-site setup, except for R2.
+
+**R2 needs CORS** for our site's address, with `ETag` exposed so uploads can be confirmed.
+
+**Environments:** local (Docker PostgreSQL and a development bucket) and production. Local uses real R2, because its equal-part rule is stricter than some local stand-ins.
+
+**Release:** push to `main` → checks → Vercel and Railway deploy → health check. Database changes only add things, so the previous version can always be restored.
+
+**Vercel plan:** from memory, the free Hobby plan is for non-commercial use. Fine for this trial, but check before charging anyone.
+
+### Cost when it grows
+
+From the earlier estimate, at 20 five-minute videos per user each month and about 100 MB each. This covers storage and transcription only:
+
+| Users | First month |
+|---|---|
+| 100 | about $9 |
+| 1,000 | about $87 |
+| 10,000 | about $870 |
+
+Storage adds up every month, which is another argument for expiring videos. R2 charges nothing for downloads, the usual big cost of video.
+
+**What breaks first:** storage cost, then AI usage if there were no limits, then database size. Not the Rust API.
+
+## 8. Security
+
+| Risk | What we do |
+|---|---|
+| Guessing links | 128-bit random share ids; identical "not found" for private and missing |
+| Reading another user's video | One access function, and a test per endpoint as another user |
+| Stolen session | HttpOnly, Secure, SameSite cookies; hashed tokens; server-side sign-out |
+| Cross-site requests | Check the `Origin` header on every change |
+| Password guessing | Argon2id and rate limits by account and address |
+| Script in titles or comments | Shown as text only; strict content security policy |
+| Fake or huge uploads | Signed size and type, quota before upload, real check afterwards |
+| Leaked keys | R2, Groq and Claude keys only on the backend |
+| Private text in logs | Never log titles, transcripts, comments or signed links |
+
+## 9. Testing
+
+| Level | Tool | Covers |
+|---|---|---|
+| Rust logic | `cargo test` | access rules, status steps, plan checking |
+| API | `cargo test` with real PostgreSQL | every endpoint as owner, stranger and other user |
+| Browser | Playwright with Chrome's fake camera and mic | record, crash, recover, edit, upload, watch |
+| Video files | `ffprobe` and text recognition | format, length, sync, no recoverable secrets |
+| AI | fixed walkthroughs | valid citations, vague points, planted instructions |
+| Live site | short smoke test after each deploy | sign in, upload, watch |
+
+## 10. Main trade-offs
+
+| Choice | We gain | We give up |
+|---|---|---|
+| Upload after editing | The original stays private; simpler server | Link is ready later than with upload-while-recording |
+| Edit in the browser | No video servers to pay for | Slower on weak laptops; the tab must stay open |
+| Chrome and Edge for recording | One well-tested path | Firefox and Safari users can only watch at first |
+| Camera as a separate track | Reliable in background tabs; movable | Camera recordings always need the full export |
+| Plain MP4, one quality | Simple, plays everywhere | No automatic lower quality on slow connections |
+| Rust | Low memory, strict states, your preference | Slower first version |
+| Jobs in PostgreSQL | One less service | Would need changing at very high volume |
+
+## 11. Not proven yet
+
+Each is tested in the milestone that needs it, before building on top.
+
+| Unknown | Fallback |
+|---|---|
+| One click opens both the screen picker and floating controls | Two clicks |
+| Recording 10+ minutes with our tab in the background | Shorter limit and a warning |
+| Screen and camera staying in sync | Correct the offset at export |
+| Memory use when exporting 30 minutes | Write the output to disk; lower the limit |
+| Real browser kill and recovery | None. This has to work |
+| Playback on Safari and iPhone | Needs a real device |
+| Live masks in a background tab | Drop P2-4 |

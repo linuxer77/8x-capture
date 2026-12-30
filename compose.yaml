@@ -1,0 +1,33 @@
+# Local services. `./dev` starts these and writes the keys to api/.env.
+name: capture
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: capture
+      POSTGRES_PASSWORD: capture
+      POSTGRES_DB: capture
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "capture"]
+      interval: 2s
+      retries: 20
+
+  # A real S3-compatible server that stands in for Cloudflare R2.
+  storage:
+    image: dxflrs/garage:v2.3.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_DEFAULT_BUCKET: capture-dev
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?run ./dev}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?run ./dev}
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run ./dev}
+    ports: ["127.0.0.1:3900:3900"]
+    volumes:
+      - ./infra/garage.toml:/etc/garage.toml:ro
+      - storage:/var/lib/garage
+
+volumes:
+  db:
+  storage:

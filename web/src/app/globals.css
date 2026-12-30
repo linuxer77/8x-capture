@@ -1,0 +1,119 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+
+/* Tokens from DESIGN.md. Use these names, not raw values. */
+@theme {
+  --color-*: initial;
+  --color-canvas: #050505;
+  --color-surface: #101012;
+  --color-raised: #18181b;
+  --color-text: #f5f5f5;
+  --color-text-2: #a5a5ab;
+  --color-text-3: #85858c;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-control-line: #77777f;
+  --color-action: #ffffff;
+  --color-on-action: #050505;
+  --color-record: #ff5a52;
+  --color-danger: #ff8a84;
+  --color-warning: #ffb447;
+  --color-success: #3dd68c;
+
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --text-title-2: 1.5rem;
+  --text-title-2--line-height: 1.875rem;
+  --text-title-2--letter-spacing: -0.02em;
+  --text-title-2--font-weight: 600;
+  --text-title-3: 1.0625rem;
+  --text-title-3--line-height: 1.5rem;
+  --text-title-3--letter-spacing: -0.01em;
+  --text-title-3--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-small--font-weight: 500;
+
+  --radius-*: initial;
+  --radius-small: 6px;
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --radius-video: 20px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --dur-press: 140ms;
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-exit: 150ms;
+  --dur-panel: 280ms;
+  --spectrum: linear-gradient(
+    100deg,
+    #fff 0%,
+    #7deaff 16%,
+    #9171ff 32%,
+    #fff 50%,
+    #ffb447 72%,
+    #ff8cae 86%,
+    #fff 100%
+  );
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    scrollbar-color: var(--color-control-line) transparent;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    caret-color: var(--color-text);
+    accent-color: var(--color-action);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  a,
+  button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: rgb(255 255 255 / 0.24);
+  }
+}
+
+@utility press {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-property: background-color, color;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}

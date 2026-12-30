@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recorder · Visual references</title>
+<style>body{background:#050505;color:#fafafa;font:16px/1.5 system-ui;max-width:1080px;margin:6vw auto;padding:0 5vw}a{color:inherit}section{display:grid;grid-template-columns:1fr 1fr;gap:2vw}img{width:100%;display:block;background:black;object-fit:contain}section img{aspect-ratio:4/3}h2{margin-top:3em}p{color:#bbb}</style>
+<h1>Light through glass</h1>
+<section><img src="artwork/prism.png" alt="Prism lighting"><img src="artwork/cube.png" alt="Cube composition"></section>
+<p>Local artwork above. The examples below load third-party screenshots online if a local capture is missing. They may show earlier versions.</p>
+<script>
+for(const [name,key,url,note,src] of [
+['Screen Studio','screen-studio','https://screen.studio','Follow the demo placement and pacing.','https://gridinsoft.com/img/scr/site/screen-studio.jpeg'],
+['Raycast','raycast','https://www.raycast.com','Study how light frames the product.','https://assets.startupstack.co/apps/screenshots/127-raycast-2025-10-04-704f52df-4e38-4897-a88e-8a24e3543478.png'],
+['Vercel','vercel','https://vercel.com','Study the triangle, typography and whitespace.','https://doimages.nyc3.cdn.digitaloceanspaces.com/002Blog/Render%20Alternatives/Vercel.png']]){
+document.body.insertAdjacentHTML('beforeend','<h2><a href="'+url+'">'+name+'</a></h2><p>'+note+' <a href="'+src+'">Screenshot source</a></p>')
+const im=new Image();im.alt=name+' reference unavailable — open the site above';im.onerror=()=>{im.onerror=null;im.src=src};im.src=key+'.png';document.body.append(im)
+}
+</script>
