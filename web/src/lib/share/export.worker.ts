@@ -16,6 +16,8 @@ import {
   type VideoSample,
   VideoSampleSink,
 } from "mediabunny";
+import { type Edits, editsOf, fingerprint, isTrimmed } from "../edits";
+import { makePainter, masksAt, outputSize } from "../paint";
 import { type Exported, getFile, type LocalRecording, openShared } from "../recorder/store";
 
 export type ExportMessage = { share: number } | { done: Exported } | { failed: string; name: string };
@@ -38,12 +40,19 @@ onmessage = async ({ data }: MessageEvent<LocalRecording>) => {
 /** Makes the copy that gets uploaded: H.264 and AAC in an MP4, which plays everywhere. */
 async function exportVideo(recording: LocalRecording): Promise<Exported> {
   using screen = await open(recording, "screen");
-  using camera = recording.hasCamera ? await open(recording, "camera") : undefined;
+  const edits = editsOf(recording);
+  using camera =
+    recording.hasCamera && edits.camera.shown ? await open(recording, "camera") : undefined;
   const video = await screen.getPrimaryVideoTrack();
-  const face = await camera?.getPrimaryVideoTrack();
+  const face = (await camera?.getPrimaryVideoTrack()) ?? undefined;
   if (!video) throw new Error("There's no picture in this recording");
   const audio = await screen.getPrimaryAudioTrack();
-  const duration = await screen.computeDuration();
+  const whole = await screen.computeDuration();
+  const made = fingerprint(edits);
+  const trimmed = isTrimmed(edits, recording.durationMs / 1000);
+  if (!trimmed) edits.end = whole;
+  edits.end = Math.min(edits.end, whole);
+  const duration = edits.end - edits.start;
 
   const handle = await openShared(recording.id, "export.mp4");
   const output = new Output({
@@ -54,9 +63,10 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
 
   let sound: AudioSampleSource | undefined;
   try {
-    // H.264 with nothing to draw on it is copied as it is. Everything else is redrawn.
-    const plain = recording.codec === "h264" && !face;
-    const picture = plain ? await copied(video) : await redrawn(video, face, recording, duration);
+    // H.264 with no changes is copied as it is. Everything else is redrawn. A trim
+    // has to be: copying it would leave the frames before the cut inside the file.
+    const plain = recording.codec === "h264" && !face && !trimmed && edits.masks.length === 0;
+    const picture = plain ? await copied(video) : await redrawn(video, face, recording, edits);
     output.addVideoTrack(picture.source, { maximumPacketCount: picture.most });
 
     if (audio) {
@@ -70,13 +80,21 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
     }
     await output.start();
 
-    const samples = audio ? new AudioSampleSink(audio).samples() : undefined;
+    const samples = audio && new AudioSampleSink(audio).samples(edits.start, edits.end);
     let next = await samples?.next();
     // Written in time order, so players never have to jump around in the file.
     const addSoundUntil = async (time: number) => {
-      while (sound && next?.value && next.value.timestamp <= time) {
-        await sound.add(next.value);
-        next.value.close();
+      while (sound && next?.value && next.value.timestamp - edits.start <= time) {
+        const sample = next.value;
+        // Pieces that cross a cut are dropped whole: at most 20 ms of quiet, and
+        // none of what was cut off.
+        const inside =
+          sample.timestamp >= edits.start && sample.timestamp + sample.duration <= edits.end + 0.001;
+        if (inside || !trimmed) {
+          sample.setTimestamp(sample.timestamp - edits.start);
+          await sound.add(sample);
+        }
+        sample.close();
         next = await samples!.next();
       }
     };
@@ -94,7 +112,7 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
     const file = await handle.getFile();
     const { width, height } = picture;
     const hasPoster = await makePoster(recording.id, file, duration).catch(() => false);
-    return { size: file.size, width, height, durationMs: Math.round(duration * 1000), hasPoster };
+    return { size: file.size, width, height, durationMs: Math.round(duration * 1000), hasPoster, edits: made };
   } catch (error) {
     await output.cancel().catch(() => {});
     throw error;
@@ -133,40 +151,54 @@ async function copied(video: InputVideoTrack) {
 
 async function redrawn(
   video: InputVideoTrack,
-  face: InputVideoTrack | null | undefined,
+  face: InputVideoTrack | undefined,
   recording: LocalRecording,
-  duration: number,
+  edits: Edits,
 ) {
-  const [fullWidth, fullHeight] = [await video.getDisplayWidth(), await video.getDisplayHeight()];
-  const scale = Math.min(1, 1920 / Math.max(fullWidth, fullHeight));
-  const even = (side: number) => Math.max(16, 2 * Math.round((side * scale) / 2));
-  const [width, height] = [even(fullWidth), even(fullHeight)];
+  const { width, height } = outputSize(await video.getDisplayWidth(), await video.getDisplayHeight());
   const canvas = new OffscreenCanvas(width, height);
   const paper = canvas.getContext("2d", { alpha: false })!;
+  const paint = makePainter();
   const bitrate = Math.round(Math.max(1_500_000, 5_000_000 * ((width * height) / (1920 * 1080))));
   const source = new CanvasSource(canvas, { codec: "avc", quality: new Quality({ bitrate }) });
-  const most = Math.ceil(duration / FRAME) + 1;
+  const steps = Math.ceil((edits.end - edits.start) / FRAME - 0.001);
 
   return {
     source,
     width,
     height,
-    most,
+    most: steps + 1,
     async write(before: Before) {
-      const screens = follow(video);
-      const faces = face ? follow(face) : undefined;
+      const delay = recording.cameraDelayMs / 1000;
+      const screens = follow(video, edits.start);
+      const faces = face ? follow(face, Math.max(0, edits.start - delay)) : undefined;
       let last = -Infinity;
-      for (let index = 0; index * FRAME < duration; index++) {
+      let lastMasks = "";
+      for (let index = 0; index < steps; index++) {
         const time = index * FRAME;
-        const screen = await screens.at(time);
-        const person = await faces?.at(time - recording.cameraDelayMs / 1000);
-        const same = !screen.changed && !person?.changed;
-        if (!screen.sample || (same && time - last < LONGEST_FRAME)) continue;
+        const original = edits.start + time;
+        const screen = await screens.at(original);
+        const person = await faces?.at(original - delay);
+        const masks = masksAt(edits, original).map(({ id }) => id).join();
+        const same = !screen.changed && !person?.changed && masks === lastMasks;
+        // The last one is always written, so the picture is as long as the sound.
+        const wanted = !same || time - last >= LONGEST_FRAME || index === steps - 1;
+        if (!screen.sample || !wanted) continue;
         await before(time);
-        screen.sample.draw(paper, 0, 0, width, height);
-        if (person?.sample) drawFace(paper, person.sample, width, height);
+        paint(
+          paper,
+          edits,
+          original,
+          screen.sample.toCanvasImageSource(),
+          person?.sample && {
+            source: person.sample.toCanvasImageSource(),
+            width: person.sample.displayWidth,
+            height: person.sample.displayHeight,
+          },
+        );
         await source.add(time, FRAME);
         last = time;
+        lastMasks = masks;
       }
       screens.close();
       faces?.close();
@@ -174,29 +206,9 @@ async function redrawn(
   };
 }
 
-/** The same place and size as in the player. */
-function drawFace(
-  paper: OffscreenCanvasRenderingContext2D,
-  face: VideoSample,
-  width: number,
-  height: number,
-) {
-  const size = width * 0.16;
-  const x = width * 0.025;
-  const y = height * 0.96 - size;
-  const side = Math.min(face.displayWidth, face.displayHeight);
-  paper.save();
-  paper.beginPath();
-  paper.arc(x + size / 2, y + size / 2, size / 2, 0, 2 * Math.PI);
-  paper.clip();
-  const [left, top] = [(face.displayWidth - side) / 2, (face.displayHeight - side) / 2];
-  face.draw(paper, left, top, side, side, x, y, size, size);
-  paper.restore();
-}
-
 /** Steps through a track, giving the frame that's on screen at each moment. */
-function follow(track: InputVideoTrack) {
-  const samples = new VideoSampleSink(track).samples();
+function follow(track: InputVideoTrack, from: number) {
+  const samples = new VideoSampleSink(track).samples(from);
   let shown: VideoSample | undefined;
   let next: IteratorResult<VideoSample, void> | undefined;
   return {

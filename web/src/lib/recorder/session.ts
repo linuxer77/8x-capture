@@ -1,3 +1,4 @@
+import type { Bookmark, BookmarkLabel } from "@/lib/edits";
 import {
   holdRecording,
   minutesOfSpace,
@@ -10,6 +11,7 @@ import {
 export const LIMIT_MS = 30 * 60_000;
 export const WARN_MS = 25 * 60_000;
 const SILENCE_MS = 5_000;
+const MARKED_MS = 1_500;
 
 type Surface = "tab" | "window" | "screen" | "unknown";
 export type MicState = "none" | "ok" | "silent" | "lost";
@@ -23,13 +25,22 @@ export type Session =
       surface: Surface;
       mic: MicState;
       analyser?: AnalyserNode;
+      /** The newest bookmark, for a moment after it's made. */
+      marked?: Bookmark;
     }
   | { phase: "done"; id: string };
 
 const idle: Session = { phase: "idle" };
 let session: Session = idle;
 let controls: Window | undefined;
-let active: { pause(): void; resume(): void; stop(by: LocalRecording["endedBy"]): void } | undefined;
+let active:
+  | {
+      pause(): void;
+      resume(): void;
+      mark(label: BookmarkLabel): void;
+      stop(by: LocalRecording["endedBy"]): void;
+    }
+  | undefined;
 const listeners = new Set<() => void>();
 
 function update(next: Session) {
@@ -49,6 +60,7 @@ export const recorder = {
   openControls,
   pause: () => active?.pause(),
   resume: () => active?.resume(),
+  mark: (label: BookmarkLabel) => active?.mark(label),
   stop: () => active?.stop("person"),
   reset: () => update(idle),
 };
@@ -81,7 +93,7 @@ async function openControls() {
   const api = (window as { documentPictureInPicture?: PictureInPicture }).documentPictureInPicture;
   if (!api) return;
   try {
-    const opened = await api.requestWindow({ width: 400, height: 72 });
+    const opened = await api.requestWindow({ width: 400, height: 124 });
     opened.addEventListener("pagehide", () => {
       if (controls !== opened) return;
       controls = undefined;
@@ -219,9 +231,13 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
   let writeFailed = false;
   let pieceCount = 0;
 
+  const bookmarks: Bookmark[] = [];
+  let markedAt = -Infinity;
+
   const elapsed = () => counted + (resumedAt === undefined ? 0 : performance.now() - resumedAt);
+  const justMarked = () => (performance.now() - markedAt < MARKED_MS ? bookmarks.at(-1) : undefined);
   const show = (phase: "recording" | "paused" | "saving") =>
-    update({ phase, elapsedMs: elapsed(), surface, mic: micState, analyser: sound.micAnalyser });
+    update({ phase, elapsedMs: elapsed(), surface, mic: micState, analyser: sound.micAnalyser, marked: justMarked() });
 
   function save(track: Track, index: number, piece: Blob) {
     if (writeFailed || piece.size === 0) return;
@@ -324,6 +340,16 @@ async function record(screen: MediaStream, mic?: MediaStreamTrack, camera?: Medi
       recorders.forEach(({ media }) => media.resume());
       resumedAt = heardAt = performance.now();
       show("recording");
+    },
+    mark(label) {
+      if (session.phase !== "recording" && session.phase !== "paused") return;
+      const at = Math.round(elapsed() / 100) / 10;
+      bookmarks.push({ id: crypto.randomUUID(), at, label, note: "" });
+      markedAt = performance.now();
+      // Saved together with the next second of video.
+      recording.edits = { bookmarks: [...bookmarks] };
+      show(session.phase);
+      setTimeout(() => session.phase === "paused" && show("paused"), MARKED_MS + 50);
     },
     stop,
   };

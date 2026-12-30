@@ -77,6 +77,9 @@ test("Firefox records with a mic and camera, pauses, plays, seeks and shares", a
   await expect.poll(() => video(tab, "[video.seeking, video.error, video.currentTime]")).toEqual([false, null, 4]);
 
   const recorded = await video<number>(tab, "video.duration");
+  await tab.click("Hide");
+  await expect.poll(() => text(tab)).toContain("Hide 1");
+  await info.attach("editing", { body: await tab.picture(), contentType: "image/png" });
   await tab.click("Share");
   await expect.poll(() => text(tab), { timeout: 30_000 }).toContain("Your video is ready");
   await info.attach("shared-firefox", { body: await tab.picture(), contentType: "image/png" });

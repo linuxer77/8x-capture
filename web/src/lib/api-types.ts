@@ -227,6 +227,23 @@ export interface paths {
         patch: operations["change"];
         trace?: never;
     };
+    "/v1/videos/{id}/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace all of a video's bookmarks. */
+        put: operations["replace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/videos/{id}/download": {
         parameters: {
             query?: never;
@@ -303,6 +320,18 @@ export interface components {
             /** @description GitHub sign-in is set up on this server. */
             github: boolean;
         };
+        /** @description A moment the owner marked. */
+        Bookmark: {
+            /** Format: int32 */
+            at_ms: number;
+            label: components["schemas"]["BookmarkLabel"];
+            note?: string;
+        };
+        /** @enum {string} */
+        BookmarkLabel: "bug" | "change" | "decision";
+        Bookmarks: {
+            bookmarks: components["schemas"]["Bookmark"][];
+        };
         ErrorBody: {
             /** @description Stable identifier the website can switch on. */
             code: string;
@@ -363,6 +392,7 @@ export interface components {
             url: string;
         };
         SharedVideo: {
+            bookmarks: components["schemas"]["Bookmark"][];
             /** Format: date-time */
             created_at: string;
             /** Format: int32 */
@@ -875,6 +905,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OwnVideo"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bookmarks"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {

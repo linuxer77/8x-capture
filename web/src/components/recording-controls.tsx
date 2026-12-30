@@ -1,10 +1,14 @@
 "use client";
 
 import { Pause, Play, Square } from "lucide-react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Button } from "@/components/button";
 import { Level } from "@/components/level";
+import type { BookmarkLabel } from "@/lib/edits";
 import { clock } from "@/lib/format";
+import { pageKey } from "@/lib/keys";
 import { recorder, type Session } from "@/lib/recorder/session";
 
 export type Live = Extract<Session, { elapsedMs: number }>;
@@ -64,12 +68,45 @@ export function StopButton({ live, onStop }: { live: Live; onStop?: () => void }
   );
 }
 
+const keys: Record<string, BookmarkLabel> = { b: "bug", c: "change", d: "decision" };
+
+/** Marks this moment. B, C and D do the same while `target` has the focus. */
+export function BookmarkButtons({ live, target = window }: { live: Live; target?: Window }) {
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      const label = keys[pageKey(event) ?? ""];
+      if (label && !event.repeat) recorder.mark(label);
+    };
+    target.document.addEventListener("keydown", listener);
+    return () => target.document.removeEventListener("keydown", listener);
+  }, [target]);
+
+  return (
+    <div className="grid w-full grid-cols-3 gap-2" role="group" aria-label="Bookmark this moment">
+      {Object.entries(keys).map(([key, label]) => (
+        <Button
+          key={label}
+          onClick={() => recorder.mark(label)}
+          disabled={live.phase === "saving"}
+          aria-keyshortcuts={key.toUpperCase()}
+          title={`${bookmarkLabels[label]} (${key.toUpperCase()})`}
+          className="gap-2! px-2! text-small!"
+        >
+          <BookmarkMark label={label} size={10} />
+          {live.marked?.label === label ? `Saved ${clock(live.marked.at * 1000)}` : bookmarkLabels[label]}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 /** The same controls in a small window that stays above other apps. */
 export function FloatingControls({ session, target }: { session: Session; target: Window }) {
   return createPortal(
-    <div className="flex h-dvh items-center justify-between gap-4 overflow-hidden bg-surface px-4 whitespace-nowrap">
+    <div className="flex h-dvh flex-col justify-center gap-3 overflow-hidden bg-surface px-4 whitespace-nowrap">
       {"elapsedMs" in session ? (
         <>
+          <div className="flex items-center justify-between gap-4">
           <RecordingState live={session} />
           <span className="font-mono text-small tabular-nums">{clock(session.elapsedMs)}</span>
           <Sound live={session} />
@@ -77,6 +114,8 @@ export function FloatingControls({ session, target }: { session: Session; target
             <PauseButton live={session} small />
             <StopButton live={session} onStop={() => window.focus()} />
           </span>
+          </div>
+          <BookmarkButtons live={session} target={target} />
         </>
       ) : (
         <p className="text-small text-text-2">Choose what to record in the browser window.</p>

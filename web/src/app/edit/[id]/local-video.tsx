@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { DeleteRecording } from "@/components/delete-recording";
 import { LoadingMark } from "@/components/loading-mark";
-import { Player } from "@/components/player";
 import {
   EmptyRecording,
   finishRecording,
@@ -15,7 +14,9 @@ import {
   getRecording,
   recordingsInUse,
   type LocalRecording,
+  onRecordingsChange,
 } from "@/lib/recorder/store";
+import { Editor } from "./editor";
 import { ShareRecording } from "./share-recording";
 
 type View =
@@ -64,6 +65,21 @@ export function LocalVideo({ id }: { id: string }) {
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [id, attempt]);
+
+  const ready = view.kind === "ready";
+  useEffect(() => {
+    if (!ready) return;
+    let current = true;
+    const stop = onRecordingsChange(async () => {
+      const recording = await getRecording(id);
+      if (!current || !recording) return;
+      setView((view) => (view.kind === "ready" ? { ...view, recording } : view));
+    });
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [id, ready]);
 
   const leave = () => router.push("/library");
 
@@ -141,13 +157,7 @@ export function LocalVideo({ id }: { id: string }) {
               {note}
             </p>
           )}
-          <Player
-            src={screen}
-            camera={camera}
-            cameraDelayMs={recording.cameraDelayMs}
-            durationMs={recording.durationMs}
-            failure="This video can’t be played here. The recording is still on this computer. Reload the page to try again."
-          />
+          <Editor recording={recording} screen={screen} camera={camera} />
         </>
       );
     }

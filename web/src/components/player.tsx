@@ -2,18 +2,25 @@
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from "react";
+import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
+import type { Bookmark } from "@/lib/api";
 import { clock } from "@/lib/format";
+import { pageKey } from "@/lib/keys";
+
+export type PlayerHandle = {
+  /** Goes to a moment, in seconds. */
+  seek: (to: number) => void;
+};
 
 type PlayerProps = {
+  ref?: Ref<PlayerHandle>;
+  bookmarks?: Bookmark[];
   src: string;
   /** Gets a new address when the old one has expired. */
   refresh?: () => Promise<string | undefined>;
   poster?: string;
-  camera?: string;
-  /** How long after the screen the camera started. */
-  cameraDelayMs?: number;
   durationMs: number;
   /** Width divided by height, so that the page doesn't jump when the video loads. */
   ratio?: number;
@@ -25,11 +32,11 @@ type PlayerProps = {
 const SPEEDS = ["0.75", "1", "1.25", "1.5", "2"].map((value) => ({ value, label: `${value}×` }));
 
 export function Player({
+  ref,
+  bookmarks = [],
   src: firstSrc,
   refresh,
   poster,
-  camera,
-  cameraDelayMs = 0,
   durationMs,
   ratio,
   startAt = 0,
@@ -37,7 +44,6 @@ export function Player({
 }: PlayerProps) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const face = useRef<HTMLVideoElement>(null);
   const duration = durationMs / 1000;
   const start = startAt < duration ? startAt : 0;
   const [src, setSrc] = useState(firstSrc);
@@ -54,19 +60,6 @@ export function Player({
   const [full, setFull] = useState(false);
   const [failed, setFailed] = useState(false);
   const silent = muted || volume === 0;
-
-  // The camera is its own video, so it's kept in step with the screen.
-  function matchCamera(force = false) {
-    const main = video.current;
-    const small = face.current;
-    if (!main || !small) return;
-    const target = Math.max(0, main.currentTime - cameraDelayMs / 1000);
-    if (force || Math.abs(small.currentTime - target) > 0.15) small.currentTime = target;
-    if (small.playbackRate !== main.playbackRate) small.playbackRate = main.playbackRate;
-    if (main.paused === small.paused) return;
-    if (main.paused) small.pause();
-    else small.play().catch(() => {});
-  }
 
   useEffect(() => {
     if (!playing) return;
@@ -101,6 +94,8 @@ export function Player({
     main.currentTime = next;
     setTime(next);
   }
+
+  useImperativeHandle(ref, () => ({ seek }));
 
   function changeVolume(next: number) {
     setVolume(next);
@@ -150,13 +145,7 @@ export function Player({
   useEffect(() => catchUp(), []);
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target as HTMLElement;
-    if (target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=listbox], [role=combobox]")) return;
-    const key = event.key.toLowerCase();
-    if (key === " " && target.closest("button, a")) return;
-    // The sliders have their own arrow keys.
-    if (key.startsWith("arrow") && target.closest("[role=slider]")) return;
+    const key = pageKey(event);
     const now = video.current?.currentTime ?? 0;
     if (key === " " || key === "k") toggle();
     else if (key === "arrowleft") seek(now - 5);
@@ -203,35 +192,20 @@ export function Player({
           onPlay={() => {
             setStarted(true);
             setPlaying(true);
-            matchCamera();
           }}
           onPause={() => {
             setPlaying(false);
-            matchCamera();
           }}
           onWaiting={() => setWaiting(true)}
           onPlaying={() => setWaiting(false)}
           onSeeked={() => {
             setWaiting(false);
-            matchCamera(true);
           }}
-          onTimeUpdate={() => matchCamera()}
           onEnded={() => setTime(duration)}
           onError={() => void recover()}
           style={ratio && !full ? { aspectRatio: ratio } : undefined}
           className={full ? "size-full object-contain" : `mx-auto w-full ${ratio ? "" : "max-h-[70dvh]"}`}
         />
-        {camera && (
-          <video
-            ref={face}
-            src={camera}
-            muted
-            playsInline
-            preload="auto"
-            aria-label="Camera"
-            className="pointer-events-none absolute bottom-[4%] left-[2.5%] aspect-square w-[16%] rounded-full object-cover shadow-[0_8px_32px_rgb(0_0_0/0.4)]"
-          />
-        )}
         {!started && (
           <span
             aria-hidden
@@ -256,7 +230,10 @@ export function Player({
         <span className="mr-auto font-mono sm:mr-2 text-small whitespace-nowrap tabular-nums">
           {clock(time * 1000)} <span className="text-text-2">/ {clock(durationMs)}</span>
         </span>
-        <Slider
+        {/* On phones it gets a row of its own, so it's long enough to aim at. */}
+        <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
+          <Markers bookmarks={bookmarks} durationMs={durationMs} onSeek={seek} />
+          <Slider
           value={Math.min(time, duration)}
           onValueChange={(value) => seek(value as number)}
           min={0}
@@ -264,8 +241,6 @@ export function Player({
           step={0.1}
           largeStep={5}
           format={(value: number) => `${clock(value * 1000)} of ${clock(durationMs)}`}
-          // On phones it gets a row of its own, so it's long enough to aim at.
-          className="order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0"
         >
           <SliderControl className="group flex h-11 cursor-pointer items-center">
             <SliderTrack className="relative h-1 w-full rounded-full bg-line-strong transition-[height] duration-(--dur-fast) group-hover:h-2">
@@ -276,7 +251,8 @@ export function Player({
               />
             </SliderTrack>
           </SliderControl>
-        </Slider>
+          </Slider>
+        </div>
         <IconButton label={silent ? "Turn sound on" : "Turn sound off"} onClick={toggleSound}>
           {silent ? <VolumeX aria-hidden size={20} strokeWidth={1.5} /> : <Volume2 aria-hidden size={20} strokeWidth={1.5} />}
         </IconButton>
@@ -310,8 +286,7 @@ export function Player({
             onChange={(next) => {
               setSpeed(next);
               if (video.current) video.current.playbackRate = Number(next);
-              matchCamera();
-            }}
+              }}
           />
         )}
         <IconButton label={full ? "Leave full screen" : "Full screen"} onClick={toggleFull}>
@@ -334,4 +309,38 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
       {children}
     </button>
   );
+}
+
+type MarkersProps = { bookmarks: Bookmark[]; durationMs: number; onSeek: (to: number) => void };
+
+/** Closer together than this share of the timeline, they'd overlap, so they become a number. */
+const NEAR = 0.03;
+
+function Markers({ bookmarks, durationMs, onSeek }: MarkersProps) {
+  const groups: Bookmark[][] = [];
+  for (const bookmark of bookmarks) {
+    const last = groups.at(-1);
+    if (last && (bookmark.at_ms - last[0].at_ms) / durationMs < NEAR) last.push(bookmark);
+    else groups.push([bookmark]);
+  }
+  return groups.map((group) => {
+    const [{ at_ms, label, note }] = group;
+    const name =
+      group.length > 1
+        ? `${group.length} bookmarks from ${clock(at_ms)}`
+        : `${bookmarkLabels[label]} at ${clock(at_ms)}${note ? `: ${note}` : ""}`;
+    return (
+      <button
+        key={at_ms}
+        type="button"
+        title={name}
+        aria-label={name}
+        onClick={() => onSeek(at_ms / 1000)}
+        style={{ left: `${(at_ms / durationMs) * 100}%` }}
+        className="absolute -top-1 z-1 grid h-5 min-w-5 -translate-x-1/2 place-items-center rounded-small px-1 font-mono text-[0.6875rem] hover:bg-raised"
+      >
+        {group.length > 1 ? group.length : <BookmarkMark label={label} size={10} />}
+      </button>
+    );
+  });
 }

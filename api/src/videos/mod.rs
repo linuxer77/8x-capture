@@ -1,3 +1,4 @@
+mod bookmarks;
 mod cleanup;
 mod share;
 mod upload;
@@ -33,6 +34,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(upload::progress))
         .routes(routes!(upload::links))
         .routes(routes!(upload::complete))
+        .routes(routes!(bookmarks::replace))
         .routes(routes!(share::watch))
         .routes(routes!(share::poster))
 }

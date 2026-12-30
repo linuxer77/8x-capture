@@ -10,6 +10,7 @@ import {
   removeShared,
   updateRecording,
 } from "@/lib/recorder/store";
+import { editsOf, fingerprint, keptBookmarks } from "@/lib/edits";
 import type { ExportMessage } from "./export.worker";
 
 /** One recording being turned into a shared video. */
@@ -57,6 +58,8 @@ export function useSharing(id: string) {
   );
 }
 
+export const isSharing = (id: string) => active.has(id);
+
 /** Starts sharing, or carries on from wherever it stopped. */
 export async function share(id: string, choice: { title: string; visibility: Visibility }) {
   if (active.has(id)) return;
@@ -82,12 +85,21 @@ export async function cancelSharing(id: string) {
   active.get(id)?.abort();
   set(id, undefined);
   const recording = await getRecording(id);
-  if (!recording || recording.shared?.ready) return;
+  if (recording && !recording.shared?.ready) await discard(recording);
+}
+
+/** Lets go of the shared video, which stays online, so this recording can be changed again. */
+export async function editAgain(id: string) {
+  await updateRecording(id, { shared: undefined });
+  set(id, undefined);
+}
+
+async function discard({ id, shared }: LocalRecording) {
   // Forgotten here first, so a lost connection can't leave a copy on the disk.
   await updateRecording(id, { shared: undefined, exported: undefined });
   await removeShared(id);
-  if (!recording.shared) return;
-  await api.DELETE("/v1/videos/{id}", { params: { path: { id: recording.shared.id } } });
+  if (!shared) return;
+  await api.DELETE("/v1/videos/{id}", { params: { path: { id: shared.id } } });
 }
 
 function warn(event: BeforeUnloadEvent) {
@@ -116,6 +128,12 @@ async function run(
 ): Promise<OwnVideo> {
   let recording = await getRecording(id);
   if (!recording) throw new Stopped("limit", "This recording isn’t in this browser any more.");
+
+  // Edited since it was prepared, so that copy and its half upload are out of date.
+  if (recording.exported && recording.exported.edits !== fingerprint(editsOf(recording))) {
+    await discard(recording);
+    recording = { ...recording, exported: undefined, shared: undefined };
+  }
 
   if (!recording.exported) {
     set(id, { phase: "preparing", share: 0 });
@@ -152,6 +170,13 @@ async function run(
     await updateRecording(id, { shared: { id: video.id, shareId: video.share_id, ready: false } });
   }
 
+  await checked(
+    api.PUT("/v1/videos/{id}/bookmarks", {
+      params: { path: { id: video.id } },
+      body: { bookmarks: keptBookmarks(editsOf(recording)) },
+      signal,
+    }),
+  );
   if (video.status !== "ready") video = await upload(id, video, file, exported, signal);
   await updateRecording(id, {
     exported: undefined,
@@ -339,7 +364,8 @@ type Answer<T> = { data?: T; error?: { message: string }; response: Response };
 
 async function checked<T>(request: Promise<Answer<T>>): Promise<T> {
   const { data, error, response } = await request;
-  if (data !== undefined) return data;
+  // Some answers are only a status, with nothing in them.
+  if (response.ok) return data as T;
   throw problem(response.status, error?.message);
 }
 

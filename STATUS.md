@@ -3,7 +3,7 @@
 What works, what doesn't yet, and what we're waiting for. Updated after every milestone.
 The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
-**Last updated:** 30 December 2026, 19:10
+**Last updated:** 30 December 2026, 19:50
 
 ## At a glance
 
@@ -13,9 +13,8 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 | M1 | Accounts | Sign up, sign in | Done on this computer. GitHub sign-in needs its keys |
 | M2 | Record | Record, save, recover after a crash | Built and tested here. Needs your try with a real mic, camera and screen |
 | M3 | Share | Export, upload, watch, library | Built and tested here. Completes the core product |
-| | | **You test everything so far** | **Now** |
-| M4 | Edit | Trim, blur, highlight, bookmarks | Next, after your test |
-| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | Pending |
+| M4 | Edit | Trim, blur, highlight, bookmarks | Built and tested here. Needs your try |
+| M5 | After sharing | Transcript, dev handoff, expiry, password, comments | **Being built now** |
 | M6 | Launch | Landing page, demo, submission | Pending |
 
 **Later, after submission:** AI summary, view counts, search, masks while recording, automatic blur.
@@ -56,11 +55,24 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] Faster preparing with a camera. One minute can take 37 seconds on this laptop
 - [ ] Watched on Safari or an iPhone
 
+## M4: Edit
+
+- [x] Trim the start and end. What's cut off isn't in the shared file, picture or sound
+- [x] Hide parts with a blur or a black box, for as long as you choose. The hidden text can't be read in any frame of the shared file
+- [x] Highlight a part by dimming the rest
+- [x] Move, resize or turn off the camera after recording
+- [x] Undo and redo, and edits are still there after closing the page
+- [x] Bookmarks with a kind and a note, while recording or afterwards. They show on the watch page
+- [x] What you see in the editor is what's in the shared file
+- [x] A 5-minute recording with a blur: ready in 2 min 59 s here
+- [ ] Bookmark while working in another window (built, needs a person)
+
 ## Waiting for you
 
 | What | Needed for |
 |---|---|
-| Railway, Vercel and Cloudflare accounts | The live link |
+| AWS Lightsail with its address, file storage (S3), and Vercel | The live link |
+| `GROQ_API_KEY` and `ANTHROPIC_API_KEY` in `api/.env` | Real transcripts and dev handoffs |
 | GitHub sign-in keys in `api/.env` | GitHub sign-in |
 | Should your email be hidden in the session logs? | Making the repo public |
 

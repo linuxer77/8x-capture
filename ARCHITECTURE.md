@@ -10,9 +10,9 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
 | Website | Next.js 16.5, TypeScript, Tailwind, on **Vercel** |
 | Recording and editing | In the browser: MediaRecorder, IndexedDB, WebCodecs, Mediabunny |
 | Backend | **Rust**: axum 0.8, sqlx 0.9, one program for the API and background jobs |
-| Backend hosting | **Railway**, always on |
-| Database | PostgreSQL on Railway |
-| Video files | Cloudflare **R2**, private bucket |
+| Backend hosting | **AWS Lightsail**, one small server with a fixed address |
+| Database | PostgreSQL on the same server |
+| Video files | Any S3-compatible storage (**S3** or R2), private bucket |
 | Speech to text | Whisper large v3 turbo on Groq |
 | Summaries and plans | Claude Opus 5.6 |
 
@@ -30,7 +30,7 @@ Related: [SPEC.md](SPEC.md), [DESIGN.md](DESIGN.md), [ROADMAP.md](ROADMAP.md)
  └───┬────┘            └────▲─────┘              └───┬────┘
      ▼                      │ signs links, checks, deletes
  ┌──────────────────────────┴──────┐
- │ Rust API + job worker (Railway) │──► Groq (audio, only if asked)
+ │ Rust API + job worker (server)  │──► Groq (audio, only if asked)
  └───────────────┬─────────────────┘──► Claude (text, only if asked)
                  ▼
             PostgreSQL
@@ -50,7 +50,7 @@ What a user feels as "fast" here is how quickly the video is prepared (their bro
 
 | Good reasons for Rust here | Real costs |
 |---|---|
-| Low memory use, and Railway bills by memory | Slower to change: compile times, more code per endpoint |
+| Low memory use, so the smallest server is enough | Slower to change: compile times, more code per endpoint |
 | Upload and access states can be types, so a missed case does not compile | Types are not shared with the website, so we have to generate them |
 | One small program to deploy, for both API and jobs | Claude's official Rust SDK is still in beta |
 | You prefer it, and you have to explain and maintain this code | Fewer ready-made parts, for example for sign-in |
@@ -126,6 +126,12 @@ So a long recording with a camera takes a large part of its own length to prepar
 
 **Audio must become AAC.** Safari does not reliably play Opus audio in MP4. Chrome on this machine cannot encode AAC by itself, so we use `@mediabunny/aac-encoder` as a fallback. It worked in my test. It adds a large download, so it loads only at export.
 
+**One drawing function.** The editor's preview and the export call the same code (`web/src/lib/paint.ts`), so what someone sees is what gets shared. A test compares the two at three moments: they differ by less than 1 in 255.
+
+**Edits are a list, not a new video.** Trim, masks, camera and bookmarks are saved with the recording on this computer, and applied only at export. The prepared copy remembers which edits it was made with. If they've changed since, it's thrown away and made again.
+
+**Hiding throws the detail away.** A blurred area is shrunk to at most 12 patches a side and stretched back, so there is nothing left to sharpen. Text recognition finds none of it in any frame.
+
 **Trimming must re-encode.** The library's default trim copies frames from the last key frame and hides the extra with an edit list. In my test, 59 frames from before the cut were still in the file and one was easily recovered. With copying turned off, a 7.4 s trim held 223 frames, which is what it should. **Any trim uses the full path, and a test enforces it.**
 
 **Masks** are drawn into the pixels: the area is shrunk to a few pixels and stretched back, or filled solid. Shrinking throws the detail away, where a light blur can sometimes be reversed.
@@ -181,7 +187,7 @@ api/src/
 | `plans` | structured result, transcript version, model |
 | `views`, `usage` | daily view records, monthly limits |
 
-Built so far: accounts, `videos` and `file_deletions`. The other tables arrive with their features.
+Built so far: accounts, `videos`, `file_deletions` and `bookmarks`. The other tables arrive with their features.
 
 Video status: `uploading → ready`, or `failed` if the upload is never finished. Deleting a video removes its row and queues its files in the same transaction, so a file is never forgotten.
 
@@ -262,23 +268,21 @@ Separate from all of this. It would run on the user's device and send nothing. I
 
 | Option for the backend | Monthly | Verdict |
 |---|---|---|
-| **Railway Hobby** | $5, includes $5 of usage | **Chosen.** Always on, API and database together, simple deploys |
+| **AWS Lightsail** | $7 for 1 GB of memory and 2 TB of traffic | **Chosen.** Always on, fixed address, on an account we already have. We look after the server ourselves |
+| Railway Hobby | $5, includes $5 of usage | The first choice before we had AWS. Simplest deploys |
 | Render | $7 API + $6 database | Good, costs more. Its free tier is not suited to a live demo |
 | Fly.io | not compared | Strong for many regions, which we do not need. I could not confirm its current prices |
-| Own server | varies | Cheapest at scale, but we would maintain it |
 | Vercel Functions | | Poor fit: we want a constantly running worker |
 
-Railway charges $10 per GB of memory and $20 per CPU a month. A small Rust API and a small database should stay close to the included $5. Check after the first deploy.
+**Address:** `sslip.io` turns the server's fixed address into a name, so Caddy can get a real certificate without buying a domain.
 
-**Avoid Railway's free plan:** it sleeps when idle, so the first visitor would wait.
+**One address for everything.** Vercel forwards `/api/*` to the server, so the browser sees one site. Sign-in cookies are first-party and there is no cross-site setup, except for storage.
 
-**One address for everything.** Vercel forwards `/api/*` to Railway, so the browser sees one site. Sign-in cookies are first-party and there is no cross-site setup, except for R2.
-
-**R2 needs CORS** for our site's address, with `ETag` exposed so uploads can be confirmed.
+**Storage needs CORS** for our site's address, with `ETag` exposed so uploads can be confirmed.
 
 **Environments:** local (Docker PostgreSQL and a development bucket) and production. Local uses real R2, because its equal-part rule is stricter than some local stand-ins.
 
-**Release:** push to `main` → checks → Vercel and Railway deploy → health check. Database changes only add things, so the previous version can always be restored.
+**Release:** push to `main` → checks → Vercel deploys the site, the server gets the new API → health check. Database changes only add things, so the previous version can always be restored.
 
 **Vercel plan:** from memory, the free Hobby plan is for non-commercial use. Fine for this trial, but check before charging anyone.
 

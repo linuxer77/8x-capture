@@ -32,3 +32,16 @@ export function when(at: number) {
         : day.format(date);
   return `${name} at ${time.format(date)}`;
 }
+
+/** "00:03.2", for places where a tenth of a second matters. */
+export function exactTime(seconds: number) {
+  const tenths = Math.round(seconds * 10);
+  return `${clock(Math.floor(tenths / 10) * 1000)}.${tenths % 10}`;
+}
+
+/** Reads "1:23.4" or "83.4" as seconds. */
+export function parseTime(text: string) {
+  const parts = /^(?:(\d{1,3}):)?(\d{1,4}(?:[.,]\d+)?)$/.exec(text.trim());
+  if (!parts) return undefined;
+  return Number(parts[1] ?? 0) * 60 + Number(parts[2].replace(",", "."));
+}

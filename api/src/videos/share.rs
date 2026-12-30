@@ -10,7 +10,11 @@ use serde::Serialize;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::{OwnVideo, VideoStatus, status};
+use super::{
+    OwnVideo, VideoStatus,
+    bookmarks::{self, Bookmark},
+    status,
+};
 use crate::{
     AppState, access,
     auth::Viewer,
@@ -31,6 +35,7 @@ pub struct SharedVideo {
     pub has_poster: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    pub bookmarks: Vec<Bookmark>,
     /// Where to play it from, once it's ready. Works for 10 minutes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -69,6 +74,7 @@ pub async fn watch(
         height: video.height,
         has_poster: video.has_poster,
         created_at: video.created_at,
+        bookmarks: bookmarks::of_video(&state.db, video.id).await?,
         url,
         own: (viewer == Some(video.owner_id)).then(|| video.into()),
     };

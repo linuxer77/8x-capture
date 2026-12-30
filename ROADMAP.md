@@ -41,20 +41,20 @@ M3 to M5 have several parts. **Each part is still built, tested and committed by
 
 ## M0. Setup and first deploy
 
-**Needs:** your accounts (listed at the end). **Proves:** Rust on Railway works for us.
+**Needs:** your accounts (listed at the end). **Proves:** Rust on our own server works for us.
 
 - [x] Git repository with `web/` and `api/`, and `.claude-logs/` committed
 - [x] Rust API with health checks, settings and database migrations
 - [x] Next.js site with fonts, colours and base components from DESIGN.md
 - [x] TypeScript types generated from the API
-- [ ] Private R2 bucket with CORS for our address
-- [ ] Vercel and Railway deploys, with `/api` forwarded
+- [ ] Private bucket with CORS for our address
+- [ ] Vercel and Lightsail deploys, with `/api` forwarded
 - [x] One command that runs every check
 
 **Done when**
 - [ ] the live site shows a value read from the live database through the Rust API
 - [ ] a restart of the API loses nothing on the live site
-- [ ] a file goes from the live site into R2 through a signed link
+- [ ] a file goes from the live site into storage through a signed link
 - [x] no secrets in the repository or in the logs folder
 
 **Checked locally on 30 December 2026** with PostgreSQL 18 and Garage, a real S3-compatible server standing in for R2:
@@ -66,7 +66,6 @@ M3 to M5 have several parts. **Each part is still built, tested and committed by
 
 **Found and fixed:** allowing two addresses in one CORS rule made Garage send both in one header, which browsers reject. There is now one rule per address. Repeat this check on R2.
 
-**Decision point:** if Rust on Railway is fighting us here, switch to TypeScript now.
 
 ## M1. Accounts
 
@@ -177,32 +176,43 @@ Then build:
 
 ### Editor
 
-- [ ] Trim by dragging and by typing
-- [ ] Hide masks: strong blur and solid box
-- [ ] Highlight masks
-- [ ] Several masks, each with its own time bar
-- [ ] Camera bubble position, size and on/off
-- [ ] Undo, redo, and saving edits locally
-- [ ] Full export path
+- [x] Trim by dragging and by typing
+- [x] Hide masks: strong blur and solid box
+- [x] Highlight masks
+- [x] Several masks, each with its own time bar
+- [x] Camera bubble position, size and on/off
+- [x] Undo, redo, and saving edits locally
+- [x] Full export path
 
 **Done when**
-- [ ] text recognition finds none of the fake secrets in any masked frame
-- [ ] a trimmed file contains no frames from outside the trim, even when its edit list is ignored
-- [ ] the preview and the exported frame match at three checked moments
-- [ ] the network log shows the original was never sent
-- [ ] edits survive a reload and signing in
-- [ ] export time for a real 5-minute recording is measured and written down
+- [x] text recognition finds none of the fake secrets in any masked frame
+- [x] a trimmed file contains no frames from outside the trim, even when its edit list is ignored
+- [x] the preview and the exported frame match at three checked moments
+- [x] the network log shows the original was never sent
+- [x] edits survive a reload and signing in
+- [x] export time for a real 5-minute recording is measured and written down: ready to watch in 2 min 59 s (1080p with a blur, no graphics help). The limit in SPEC.md is 4 minutes
 
 ### Bookmarks
 
-- [ ] Floating controls with Bug, Change and Decision
-- [ ] Edit, add a note, move and delete afterwards
-- [ ] Markers on the shared timeline
-- [ ] Fallback where floating controls are not available
+- [x] Floating controls with Bug, Change and Decision
+- [x] Edit, add a note, move and delete afterwards
+- [x] Markers on the shared timeline
+- [x] Fallback where floating controls are not available
 
 **Done when**
-- [ ] bookmarks land within half a second, across a pause and a trim
-- [ ] they can be added while working in another window
+- [x] bookmarks land within half a second, across a pause and a trim
+- [ ] they can be added while working in another window (built and tested in the floating window; needs a person to try it over another app)
+
+**Checked in a real browser on 30 December 2026:**
+- [x] text recognition reads the fake password in the original, and nothing in any of the 150 shared frames, with both blur and solid box
+- [x] the cut parts were red with a high beep. No red frame and no beep is left, even ignoring the edit list
+- [x] preview and shared file differ by less than 1 in 255 at three moments
+- [x] bookmarks land within 0.2 seconds, after a pause and a trim
+- [x] only one file is ever sent, and it's the edited one
+- [x] the same editing and sharing works in Firefox
+- [x] 40 bookmarks, 6 masks, a tall video, a one-second recording and a phone-width window
+
+**Known limit:** boxes don't follow things that move. The editor says so.
 
 ## M5. After sharing
 
@@ -306,11 +316,10 @@ Covers P2-5.
 |---|---|
 | M0 | GitHub repository: public or private? |
 | M0 | Vercel account |
-| M0 | Railway account, Hobby plan ($5 a month) |
-| M0 | Cloudflare account with R2 switched on (may ask for a card) |
+| M0 | A Lightsail server with a fixed address, and a private S3 bucket (you are setting these up) |
 | M1 | A GitHub sign-in app (I will give the exact settings) |
 | M3 | Safari or an iPhone for a two-minute check |
 | M5 | Groq API key |
 | M5 | Claude API key with a small spending limit |
 
-Keys go straight into Railway or a local `.env` file. **Do not paste them into the chat:** this session is being logged for the repository.
+Keys go straight into the server's settings or a local `.env` file. **Do not paste them into the chat:** this session is being logged for the repository.

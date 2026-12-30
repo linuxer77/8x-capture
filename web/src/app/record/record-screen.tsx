@@ -1,16 +1,23 @@
 "use client";
 
-import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { Level } from "@/components/level";
 import { LoadingMark } from "@/components/loading-mark";
+import { Toggle } from "@/components/toggle";
 import { Unfinished } from "@/components/unfinished";
 import { clock } from "@/lib/format";
 import { canRecord, canRecordTabs, LIMIT_MS, recorder, WARN_MS } from "@/lib/recorder/session";
 import { minutesOfSpace } from "@/lib/recorder/store";
 import { useDevice } from "@/lib/recorder/use-device";
-import { type Live, PauseButton, RecordingState, Sound, StopButton } from "@/components/recording-controls";
+import {
+  BookmarkButtons,
+  type Live,
+  PauseButton,
+  RecordingState,
+  Sound,
+  StopButton,
+} from "@/components/recording-controls";
 import { DeviceRow } from "./device-row";
 
 const noChange = () => () => {};
@@ -75,13 +82,7 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
               Some browsers can’t record a window’s sound.
             </span>
           </span>
-          <Switch
-            checked={tabAudio}
-            onCheckedChange={setTabAudio}
-            className="group flex h-6 w-10 shrink-0 items-center rounded-full bg-raised px-1 ring-1 ring-inset ring-control-line transition-colors duration-(--dur-fast) data-checked:bg-text data-checked:ring-text"
-          >
-            <SwitchThumb className="size-4 rounded-full bg-text-2 transition-transform duration-(--dur-fast) ease-out group-data-checked:translate-x-4 group-data-checked:bg-canvas motion-reduce:transition-none" />
-          </Switch>
+          <Toggle checked={tabAudio} onChange={setTabAudio} />
         </label>
         )}
       </div>
@@ -185,6 +186,9 @@ function Recording({ live, floating }: { live: Live; floating: boolean }) {
       <div className="mt-8 flex gap-3">
         <PauseButton live={live} />
         <StopButton live={live} />
+      </div>
+      <div className="mt-3 w-full max-w-[340px]">
+        <BookmarkButtons live={live} />
       </div>
       <p className="mt-8 max-w-[42ch] text-text-2" role="status">
         {saving

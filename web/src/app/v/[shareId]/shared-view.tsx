@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { CopyLink } from "@/components/copy-link";
 import { LocalTime } from "@/components/local-time";
 import { OwnVisibility } from "@/components/own-visibility";
-import { Player } from "@/components/player";
+import { Player, type PlayerHandle } from "@/components/player";
 import { VideoActions } from "@/components/video-actions";
+import { clock } from "@/lib/format";
 import { api, type OwnVideo, type SharedVideo } from "@/lib/api";
 
 type SharedViewProps = { shareId: string; video: SharedVideo; startAt: number };
@@ -14,6 +16,7 @@ type SharedViewProps = { shareId: string; video: SharedVideo; startAt: number };
 export function SharedView({ shareId, video, startAt }: SharedViewProps) {
   const router = useRouter();
   const { own, status, url } = video;
+  const player = useRef<PlayerHandle>(null);
   const waiting = status === "uploading";
 
   useEffect(() => {
@@ -33,6 +36,8 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
     <div className="mx-auto" style={{ maxWidth: width }}>
       {url ? (
         <Player
+          ref={player}
+          bookmarks={video.bookmarks}
           src={url}
           refresh={refresh}
           poster={video.has_poster ? `/api/v1/share/${shareId}/poster` : undefined}
@@ -67,6 +72,34 @@ export function SharedView({ shareId, video, startAt }: SharedViewProps) {
         </div>
         {own && <OwnerControls video={own} />}
       </div>
+      {url && video.bookmarks.length > 0 && (
+        <section aria-labelledby="bookmarks" className="mt-10">
+          <h2 id="bookmarks" className="mb-2 text-title-3">
+            Bookmarks
+          </h2>
+          <ul className="divide-y divide-line border-y border-line">
+            {video.bookmarks.map((bookmark, index) => (
+              <li key={index}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    player.current?.seek(bookmark.at_ms / 1000);
+                    window.scrollTo({ top: 0 });
+                  }}
+                  className="flex min-h-11 w-full items-baseline gap-3 py-2.5 text-left hover:bg-surface"
+                >
+                  <span className="font-mono text-small text-text-2 tabular-nums">{clock(bookmark.at_ms)}</span>
+                  <span className="flex w-24 shrink-0 items-center gap-2 self-start">
+                    <BookmarkMark label={bookmark.label} size={10} />
+                    {bookmarkLabels[bookmark.label]}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre-line text-text-2 wrap-anywhere">{bookmark.note}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

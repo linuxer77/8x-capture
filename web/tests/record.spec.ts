@@ -28,7 +28,7 @@ async function open(page: Page, allow: ("microphone" | "camera")[] = []) {
   return { source, problems };
 }
 
-test("record, pause, stop, watch and delete", async ({ page }) => {
+test("record, pause, stop, watch and delete", async ({ page }, info) => {
   const { problems } = await open(page, ["microphone", "camera"]);
   await expect(page.getByRole("combobox", { name: "Microphone" })).toContainText("Fake");
   await page.getByRole("combobox", { name: "Camera" }).click();
@@ -51,7 +51,7 @@ test("record, pause, stop, watch and delete", async ({ page }) => {
   await controls.getByRole("button", { name: "Stop" }).click();
 
   await expect(page).toHaveURL(/\/edit\//);
-  await expect(page.getByLabel("Camera", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Camera\. Move/ })).toBeVisible();
   // Four seconds recorded and three paused: the pause must not be in the video.
   expect(await length(page)).toBeGreaterThan(3.5);
   expect(await length(page)).toBeLessThan(5.5);
@@ -61,6 +61,24 @@ test("record, pause, stop, watch and delete", async ({ page }) => {
   await page.getByRole("slider", { name: "Position" }).focus();
   await page.keyboard.press("Home");
   await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime)).toBeLessThan(1);
+
+  const camera = page.getByRole("button", { name: /^Camera\. Move/ });
+  const corner = (await camera.boundingBox())!;
+  await page.mouse.move(corner.x + 40, corner.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 340, corner.y - 160, { steps: 5 });
+  await page.mouse.up();
+  const now = (await camera.boundingBox())!;
+  expect(Math.abs(now.x - (corner.x + 300))).toBeLessThan(2);
+  expect(Math.abs(now.y - (corner.y - 200))).toBeLessThan(2);
+  await page.getByRole("combobox", { name: "Camera size" }).click();
+  await page.getByRole("option", { name: "Large" }).click();
+  expect((await camera.boundingBox())!.width).toBeGreaterThan(now.width * 1.4);
+  await info.attach("camera", { body: await page.screenshot(), contentType: "image/png" });
+  await page.getByRole("switch", { name: "Show my camera" }).click();
+  await expect(camera).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(camera).toBeVisible();
 
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

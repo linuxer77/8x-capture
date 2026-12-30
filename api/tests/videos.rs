@@ -337,3 +337,39 @@ async fn limits_and_titles(db: PgPool) {
     assert_eq!(last["videos"][0]["title"], "日本語 🎬");
     assert!(last["next"].is_null());
 }
+
+#[sqlx::test]
+async fn bookmarks_are_replaced_and_shared(db: PgPool) {
+    let app = app(&db);
+    let priya = person(&app, "priya").await;
+    let sam = person(&app, "sam").await;
+    let video = create(&app, &priya, 500).await;
+    let put = |cookie: &str, marks: Value| {
+        let (app, path, cookie) = (app.clone(), path(&video, "/bookmarks"), cookie.to_owned());
+        async move {
+            change(&app, Method::PUT, &path, &cookie, json!({ "bookmarks": marks })).await.status
+        }
+    };
+    let bug = json!([{ "at_ms": 9000, "label": "bug", "note": " Total is wrong " },
+                     { "at_ms": 100, "label": "decision" }]);
+    assert_eq!(put(&priya, bug.clone()).await, StatusCode::NO_CONTENT);
+    assert_eq!(put(&priya, bug).await, StatusCode::NO_CONTENT);
+    let seen = get(&app, &share(&video), "").await.body["bookmarks"].clone();
+    assert_eq!(
+        seen,
+        json!([{ "at_ms": 100, "label": "decision", "note": "" },
+               { "at_ms": 9000, "label": "bug", "note": "Total is wrong" }])
+    );
+    assert_eq!(put(&sam, json!([])).await, StatusCode::NOT_FOUND);
+    for wrong in [
+        json!([{ "at_ms": 14_001, "label": "bug" }]),
+        json!([{ "at_ms": -1, "label": "bug" }]),
+        json!([{ "at_ms": 1, "label": "bug", "note": "x".repeat(501) }]),
+    ] {
+        assert_eq!(put(&priya, wrong).await, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let kept = get(&app, &share(&video), "").await.body["bookmarks"].as_array().unwrap().len();
+    assert_eq!(kept, 2);
+    assert_eq!(put(&priya, json!([])).await, StatusCode::NO_CONTENT);
+    assert_eq!(get(&app, &share(&video), "").await.body["bookmarks"], json!([]));
+}

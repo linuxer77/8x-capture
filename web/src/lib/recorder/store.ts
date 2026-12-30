@@ -1,3 +1,5 @@
+import type { Edits } from "../edits";
+
 export type Track = "screen" | "camera";
 
 export type LocalRecording = {
@@ -15,6 +17,8 @@ export type LocalRecording = {
   /** What it was recorded in: H.264 is repacked as MP4, VP8 (Firefox) as WebM. */
   codec: "h264" | "vp8";
   title?: string;
+  /** What to change in the shared copy. The recording itself is never changed. */
+  edits?: Partial<Edits>;
   /** The finished copy waiting to be uploaded. Gone once the video is shared. */
   exported?: Exported;
   /** The shared video made from this recording. */
@@ -27,6 +31,8 @@ export type Exported = {
   height: number;
   durationMs: number;
   hasPoster: boolean;
+  /** The edits it was made with. */
+  edits: string;
 };
 
 const LOCK = "recording:";
@@ -160,10 +166,17 @@ export async function removeShared(id: string) {
 
 /** Changes a recording that's still here, and returns it. */
 export async function updateRecording(id: string, change: Partial<LocalRecording>) {
-  const recording = await getRecording(id);
-  if (!recording) return undefined;
-  const next = { ...recording, ...change };
-  await saveRecording(next);
+  let next: LocalRecording | undefined;
+  // Read and written in one go, so two changes at once can't undo each other.
+  await write((recordings) => {
+    const request: IDBRequest<LocalRecording | undefined> = recordings.get(id);
+    request.onsuccess = () => {
+      if (!request.result) return;
+      next = { ...request.result, ...change };
+      recordings.put(next);
+    };
+  });
+  if (next) changed();
   return next;
 }
 

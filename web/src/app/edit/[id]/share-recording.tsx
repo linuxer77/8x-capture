@@ -14,7 +14,7 @@ import { api, type OwnVideo, type Visibility } from "@/lib/api";
 import { defaultTitle, fileSize } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
 import { type LocalRecording, updateRecording } from "@/lib/recorder/store";
-import { cancelSharing, share, type Sharing, useSharing } from "@/lib/share/session";
+import { cancelSharing, isSharing, share, type Sharing, useSharing } from "@/lib/share/session";
 
 type ShareRecordingProps = { recording: LocalRecording; onDeleted: () => void };
 
@@ -26,15 +26,17 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
   const [earlier, setEarlier] = useState<Sharing | "signed-out" | undefined>();
   const sharing = useSharing(id);
   const pathname = usePathname();
-  const { shared, exported } = recording;
+  const { exported } = recording;
+  const { id: sharedId, ready: sharedReady } = recording.shared ?? {};
 
   // Picks up a video that was shared, or half uploaded, before this page opened.
   useEffect(() => {
-    if (!shared) return;
+    // While this page is sharing it, there's nothing to look up.
+    if (!sharedId || isSharing(id)) return;
     let current = true;
     void (async () => {
       const { data, response } = await api
-        .GET("/v1/videos/{id}/upload", { params: { path: { id: shared.id } } })
+        .GET("/v1/videos/{id}/upload", { params: { path: { id: sharedId } } })
         .catch(() => ({ data: undefined, response: undefined }));
       if (!current) return;
       if (response?.status === 401) return setEarlier("signed-out");
@@ -57,9 +59,10 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
     return () => {
       current = false;
     };
-  }, [id, shared]);
+  }, [id, sharedId, sharedReady]);
 
-  const state = sharing ?? (earlier === "signed-out" ? undefined : earlier);
+  const known = sharedId ? earlier : undefined;
+  const state = sharing ?? (known === "signed-out" ? undefined : known);
   const running = state?.phase === "preparing" || state?.phase === "uploading";
   const video = state && "video" in state ? state.video : undefined;
   const start = () => {
@@ -110,7 +113,7 @@ export function ShareRecording({ recording, onDeleted }: ShareRecordingProps) {
           )}
         </div>
       </div>
-      {earlier === "signed-out" && !sharing && (
+      {known === "signed-out" && !sharing && (
         <Strip>
           <p className="text-text-2">You’ve shared this recording. Sign in to see it.</p>
           <LinkButton href={withNext("/sign-in", pathname)}>Sign in</LinkButton>

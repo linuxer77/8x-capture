@@ -10,7 +10,7 @@ export default function EditPage({ params }: PageProps<"/edit/[id]">) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1040px] flex-1 px-6 pt-4 pb-16">
+      <main className="mx-auto w-full max-w-[1200px] flex-1 px-6 pt-4 pb-16">
         <Suspense fallback={<LoadingMark />}>
           <Content params={params} />
         </Suspense>
