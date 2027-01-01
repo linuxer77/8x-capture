@@ -35,6 +35,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] A one-line bar with the controls, at the bottom of the page. In Chrome it's also a small window above other apps. Firefox opens no window unless you ask
 - [x] Draw while recording, on a frozen picture. Your voice goes on, and the shared video holds the picture until you're done
 - [x] Hiding is in the editor, not while recording
+- [x] Private windows in Firefox and Zen can record but not keep files. The page says so before recording, and a recording made anyway can be saved
 - [ ] Drawing tried by a person while recording the whole screen
 - [x] A note on a bug, change or decision, right after marking it
 - [x] The camera is a switch that's always off at first
@@ -70,7 +71,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] Highlight a part by dimming the rest
 - [x] Move, resize or turn off the camera after recording
 - [x] Undo and redo, and edits are still there after closing the page
-- [x] Bookmarks with a kind and a note, while recording or afterwards. They show on the watch page
+- [x] Bookmarks with a kind and a note, while recording or afterwards. On the watch page, the note opens on the timeline when its mark is pressed, and as the video reaches it
 - [x] What you see in the editor is what's in the shared file
 - [x] A 5-minute recording with a blur: ready in 2 min 59 s here
 - [ ] Bookmark while working in another window (built, needs a person)

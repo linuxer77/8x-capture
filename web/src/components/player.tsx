@@ -5,6 +5,7 @@ import { ChatCircleIcon, ClosedCaptioningIcon, CornersInIcon, CornersOutIcon, Pa
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
+import { Markers } from "@/components/markers";
 import { CopyFromPicture, FoundText, type Looked } from "@/components/screen-text";
 import type { Bookmark, Comment, ScreenLine } from "@/lib/api";
 import { clock } from "@/lib/format";
@@ -342,24 +343,21 @@ export function Player({
         {/* A row of its own, so it's long enough to aim at. */}
         <div className="relative order-first min-w-0 basis-full">
           <Markers
-            plural="bookmarks"
-            marks={bookmarks.map(({ at_ms, label, note }) => ({
+            bookmarks={bookmarks.map(({ at_ms, label, note }) => ({
               at_ms,
-              name: `${bookmarkLabels[label]} at ${clock(at_ms)}${note ? `: ${note}` : ""}`,
-              icon: <BookmarkMark label={label} size={14} />,
+              title: bookmarkLabels[label],
+              text: note ?? "",
+              icon: <BookmarkMark label={label} size={16} />,
+            }))}
+            comments={comments.map(({ at_ms, kind, body, author }) => ({
+              at_ms,
+              title: author ?? "A guest",
+              text: kind === "reaction" ? "" : body,
+              icon: kind === "reaction" ? body : <ChatCircleIcon aria-hidden size={14} />,
             }))}
             durationMs={durationMs}
-            onSeek={seek}
-          />
-          <Markers
-            below
-            plural="comments"
-            marks={comments.map(({ at_ms, kind, body, author }) => ({
-              at_ms,
-              name: `${author ?? "A guest"} at ${clock(at_ms)}: ${body.slice(0, 100)}`,
-              icon: kind === "reaction" ? body : <ChatCircleIcon aria-hidden size={12} />,
-            }))}
-            durationMs={durationMs}
+            ms={started || time > 0 ? ms : undefined}
+            high={captioned}
             onSeek={seek}
           />
           <Slider
@@ -462,52 +460,4 @@ function IconButton({ label, pressed, onClick, children }: IconButtonProps) {
       {children}
     </button>
   );
-}
-
-type Mark = { at_ms: number; name: string; icon: ReactNode };
-type MarkersProps = {
-  marks: Mark[];
-  /** What several of them are called. */
-  plural: string;
-  below?: boolean;
-  durationMs: number;
-  onSeek: (to: number) => void;
-};
-
-/** Closer together than this share of the timeline, they'd overlap, so they become a number. */
-const NEAR = 0.03;
-
-function Markers({ marks, plural, below, durationMs, onSeek }: MarkersProps) {
-  const groups: Mark[][] = [];
-  for (const mark of marks) {
-    const last = groups.at(-1);
-    if (last && (mark.at_ms - last[0].at_ms) / durationMs < NEAR) last.push(mark);
-    else groups.push([mark]);
-  }
-  return groups.map((group) => {
-    const [{ at_ms, name: only, icon }] = group;
-    const name = group.length > 1 ? `${group.length} ${plural} from ${clock(at_ms)}` : only;
-    return (
-      <button
-        key={at_ms}
-        type="button"
-        title={name}
-        aria-label={name}
-        onClick={() => onSeek(at_ms / 1000)}
-        style={{ left: `${(at_ms / durationMs) * 100}%` }}
-        className={`absolute z-1 grid h-5 min-w-5 -translate-x-1/2 place-items-center rounded-small px-1 font-mono text-[0.6875rem] hover:bg-raised ${below ? "-bottom-1" : "-top-1"}`}
-      >
-        {group.length > 1 && below ? (
-          <span className="flex items-center gap-1">
-            {icon}
-            {group.length}
-          </span>
-        ) : group.length > 1 ? (
-          group.length
-        ) : (
-          icon
-        )}
-      </button>
-    );
-  });
 }

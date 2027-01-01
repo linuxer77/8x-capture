@@ -115,6 +115,36 @@ test("Firefox records with a mic and camera, pauses, plays, seeks and shares", a
   expect(file.problems).toBe("");
 });
 
+test("a private Firefox window says it can't keep recordings, and gives one back that was made anyway", async ({ baseURL }, info) => {
+  await firefox.kill();
+  firefox = await startFirefox(profile!, { "browser.privatebrowsing.autostart": true });
+  const tab = await firefox.open(`${baseURL}/record`);
+  await expect.poll(() => text(tab)).toContain("Private windows can’t keep recordings in this browser.");
+  await info.attach("warned", { body: await tab.picture(), contentType: "image/png" });
+  await tab.click("Choose what to record");
+  expect(await time(tab)).toBeNull();
+
+  // As when the page found out too late: files are allowed until the recording is over.
+  const again = await firefox.open(`${baseURL}/library`);
+  await again.run(`(window.refuse = navigator.storage.getDirectory, navigator.storage.getDirectory = async () => ({}), window.next.router.push("/record"), 1)`);
+  await expect.poll(() => text(again)).toContain("Choose what to record");
+  await again.click("Choose what to record");
+  await expect.poll(() => seconds(again), { timeout: 12_000 }).toBeGreaterThanOrEqual(2);
+  await again.run("(navigator.storage.getDirectory = window.refuse, 1)");
+  await again.click("Stop");
+  await expect.poll(() => text(again)).toContain("Save the video before you close this window");
+  await info.attach("rescue", { body: await again.picture(), contentType: "image/png" });
+  await again.run(`(URL.createObjectURL = (blob) => ((window.saved = blob), "#"), 1)`);
+  await again.click("Save video");
+  await expect.poll(() => again.run<number>("window.saved?.size ?? 0")).toBeGreaterThan(10_000);
+  const saved = await again.run<string>(
+    `saved.arrayBuffer().then((data) => { let all = ""; for (const byte of new Uint8Array(data)) all += String.fromCharCode(byte); return btoa(all); })`,
+  );
+  const { problems, audio } = inspect(Buffer.from(saved, "base64"));
+  expect(problems).toBe("");
+  expect(audio).toBeTruthy();
+});
+
 test("a Firefox recording survives the browser being killed", async ({ baseURL }) => {
   let tab = await firefox.open(`${baseURL}/record`);
   await tab.click("Choose what to record");

@@ -167,6 +167,13 @@ test("the editor by hand: hide, highlight, trim, bookmark, undo, and what's shar
   await viewer.goto((await page.getByRole("link", { name: "Open" }).getAttribute("href"))!);
   await viewer.getByRole("button", { name: /Bug.*The total is wrong/ }).last().click();
   await expect.poll(() => viewer.locator("section video").evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(2.5);
+  // The note can be read where it was made: when its mark is pressed, and as the video plays past it.
+  const card = viewer.locator("[data-card]");
+  await expect(card).toContainText("The total is wrong");
+  await viewer.getByRole("slider", { name: "Position" }).press("Home");
+  await expect(card).toHaveCount(0);
+  await viewer.getByRole("button", { name: "Bug at 00:02: The total is wrong" }).click();
+  await expect(card).toContainText("The total is wrong");
   await info.attach("bookmarks", { body: await viewer.screenshot(), contentType: "image/png" });
 
   await viewer.route("**/exported.mp4", (route) => route.fulfill({ body: file, contentType: "video/mp4" }));

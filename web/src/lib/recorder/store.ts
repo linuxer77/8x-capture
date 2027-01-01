@@ -162,6 +162,13 @@ export async function recordingsInUse(): Promise<Set<string>> {
   return new Set(held.flatMap(({ name }) => (name?.startsWith(LOCK) ? name.slice(LOCK.length) : [])));
 }
 
+/** Firefox lets a private window record, but not keep files. */
+export const canKeepFiles = () =>
+  navigator.storage.getDirectory().then(
+    () => true,
+    () => false,
+  );
+
 async function folder(id: string, create = false) {
   const root = await navigator.storage.getDirectory();
   const all = await root.getDirectoryHandle("recordings", { create });
@@ -270,15 +277,20 @@ export function finishRecording(id: string, onProgress: (share: number) => void)
   });
 }
 
+/** A track the way the browser recorded it, for when no file can be made of it. */
+export async function getPieces(id: string, track: Track) {
+  const store = (await database()).transaction("pieces").objectStore("pieces");
+  const pieces: Blob[] = await result(store.getAll(piecesOf(id, track)));
+  return new Blob(pieces, { type: "video/webm" });
+}
+
 async function repack(
   { id, codec }: LocalRecording,
   track: Track,
   directory: FileSystemDirectoryHandle,
   onProgress: (share: number) => void,
 ) {
-  const store = (await database()).transaction("pieces").objectStore("pieces");
-  const pieces: Blob[] = await result(store.getAll(piecesOf(id, track)));
-  const whole = new Blob(pieces);
+  const whole = await getPieces(id, track);
   if (whole.size === 0) return undefined;
 
   const {

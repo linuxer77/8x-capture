@@ -42,7 +42,7 @@ type NotesProps = {
 const labels = { comments: "Comments", transcript: "Transcript", plan: "Handoff", ask: "Ask AI", bookmarks: "Bookmarks" };
 type Tab = keyof typeof labels;
 /** What most people come for. The others wait in a menu until they're chosen. */
-const MAIN: Tab[] = ["comments", "transcript"];
+const MAIN: Tab[] = ["comments", "transcript", "bookmarks"];
 
 /** Beside the video on a wide screen and always in view, under it on a narrow one. */
 function Frame({ children }: { children: ReactNode }) {

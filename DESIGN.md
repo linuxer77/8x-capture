@@ -88,6 +88,8 @@ Always a colour **and** a word or icon.
 
 White text on solid red was tested at 4.3:1, below the 4.5 minimum. So there are no solid red buttons: recording and delete use red on a dark surface.
 
+**Notes on the timeline** open as a card above their mark when it's pressed or pointed at. A bookmark's card also opens for 4 seconds as the video reaches it. Comments wait to be asked. Bookmarks have their own tab beside the transcript.
+
 **Bookmark labels** are told apart by shape first: a bug, two arrows that swap, and a tick in a circle. All are drawn in white so they do not compete with the timeline.
 
 ## 3. Type
@@ -343,7 +345,7 @@ A permanent note by the title: "Only on this computer until you share."
 ### Share page
 
 - **Comments first**, open, with one box that says which second it's for. Writing pauses the video. The name is asked for only once someone writes.
-- **Transcript** beside it. Handoff, Ask AI and bookmarks are under **More**.
+- **Transcript** beside it. Bookmarks come next when there are any. Handoff and Ask AI are under **More**.
 - The owner has one white button, **Copy link**. Who can watch, expiry, downloads and comments are together under **Sharing**.
 - Pausing never puts anything over the picture. **Copy text** does, because it was asked for.
 

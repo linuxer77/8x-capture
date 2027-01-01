@@ -378,6 +378,10 @@ input:autofill {
 }
 
 /* Quick waits show nothing, so the page doesn't flicker. */
+@utility appear {
+  animation: appear var(--dur-fast) ease both;
+}
+
 @utility appear-late {
   animation: appear var(--dur-base) 300ms ease both;
 }

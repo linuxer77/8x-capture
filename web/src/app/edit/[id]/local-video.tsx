@@ -10,12 +10,15 @@ import { LoadingMark } from "@/components/loading-mark";
 import {
   EmptyRecording,
   finishRecording,
+  canKeepFiles,
   getFile,
+  getPieces,
   getRecording,
   recordingsInUse,
   type LocalRecording,
   onRecordingsChange,
 } from "@/lib/recorder/store";
+import { defaultTitle } from "@/lib/format";
 import { Editor } from "@/components/editor/editor";
 import { ShareRecording } from "./share-recording";
 
@@ -24,7 +27,8 @@ type View =
   | { kind: "preparing"; share: number }
   | { kind: "ready"; recording: LocalRecording; screen: string; camera?: string; recovered: boolean }
   | { kind: "missing" | "busy" }
-  | { kind: "empty" | "failed"; recording: LocalRecording; space?: boolean };
+  | { kind: "empty"; recording: LocalRecording }
+  | { kind: "failed"; recording: LocalRecording; why?: "space" | "private" };
 
 export function LocalVideo({ id }: { id: string }) {
   const router = useRouter();
@@ -55,8 +59,10 @@ export function LocalVideo({ id }: { id: string }) {
         show({ kind: "ready", recording, screen, camera, recovered: found.state === "recording" });
       } catch (error) {
         if (error instanceof EmptyRecording) return show({ kind: "empty", recording: found });
-        const space = error instanceof DOMException && error.name === "QuotaExceededError";
-        show({ kind: "failed", recording: found, space });
+        console.error("The recording couldn't be prepared:", error);
+        const full = error instanceof DOMException && error.name === "QuotaExceededError";
+        const why = full ? "space" : (await canKeepFiles()) ? undefined : "private";
+        show({ kind: "failed", recording: found, why });
       }
     }
     load().catch(() => show({ kind: "missing" }));
@@ -128,19 +134,25 @@ export function LocalVideo({ id }: { id: string }) {
       return (
         <Message title="This recording couldn’t be prepared">
           <p>
-            {view.space
-              ? "There isn’t enough free space. The recording is safe. Free up some space, then try again."
-              : "The recording is still saved on this computer. Try again."}
+            {reasons[view.why ?? "unknown"]}
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            {view.why !== "private" && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setView({ kind: "loading" });
+                  setAttempt(attempt + 1);
+                }}
+              >
+                Try again
+              </Button>
+            )}
             <Button
-              variant="primary"
-              onClick={() => {
-                setView({ kind: "loading" });
-                setAttempt(attempt + 1);
-              }}
+              variant={view.why === "private" ? "primary" : undefined}
+              onClick={() => void saveAsRecorded(view.recording)}
             >
-              Try again
+              Save video
             </Button>
             <DeleteRecording recording={view.recording} onDeleted={leave} />
           </div>
@@ -161,6 +173,23 @@ export function LocalVideo({ id }: { id: string }) {
         </>
       );
     }
+  }
+}
+
+const reasons = {
+  space: "There isn’t enough free space. The recording is safe. Free up some space, then try again.",
+  private:
+    "Private windows can’t keep recordings in this browser. Save the video before you close this window, and use a normal window next time.",
+  unknown: "The recording is still saved on this computer. Try again.",
+};
+
+/** Without any edits, and with the camera as a file of its own. */
+async function saveAsRecorded({ id, title, startedAt, hasCamera }: LocalRecording) {
+  for (const track of hasCamera ? (["screen", "camera"] as const) : (["screen"] as const)) {
+    const url = URL.createObjectURL(await getPieces(id, track));
+    const name = `${title ?? defaultTitle(startedAt)}${track === "camera" ? " (camera)" : ""}.webm`;
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 }
 

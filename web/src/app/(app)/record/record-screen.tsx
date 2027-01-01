@@ -11,7 +11,7 @@ import { Toggle } from "@/components/toggle";
 import { Unfinished } from "@/components/unfinished";
 import { clock } from "@/lib/format";
 import { canRecord, canRecordTabs, LIMIT_MS, recorder, WARN_MS } from "@/lib/recorder/session";
-import { minutesOfSpace } from "@/lib/recorder/store";
+import { canKeepFiles, minutesOfSpace } from "@/lib/recorder/store";
 import { useDevice } from "@/lib/recorder/use-device";
 import { type Live, RecordingState, Sound } from "@/components/recording-controls";
 import { DeviceControl, DeviceMessage } from "./device-control";
@@ -63,15 +63,17 @@ function Setup({ target, choosing, problem }: SetupProps) {
   const [saveWhenDone, setSaveWhenDone] = useState(() => localStorage.getItem(SAVE_FILE) === "yes");
   const [shareWhenDone, setShareWhenDone] = useState(() => localStorage.getItem(SHARE) !== "no");
   const [minutes, setMinutes] = useState<number>();
+  const [kept, setKept] = useState(true);
   const { analyser, silent } = useMicCheck(mic.track);
 
   useEffect(() => {
     minutesOfSpace().then(setMinutes, () => {});
+    void canKeepFiles().then(setKept);
   }, []);
 
   const full = minutes !== undefined && minutes < 2;
   const begin = () => {
-    if (choosing || full) return;
+    if (choosing || full || !kept) return;
     void recorder.start({
       mic: mic.track?.clone(),
       camera: camera.track?.clone(),
@@ -85,7 +87,7 @@ function Setup({ target, choosing, problem }: SetupProps) {
     });
   };
   const start = (
-    <Button variant="primary" aria-disabled={choosing || full} onClick={begin}>
+    <Button variant="primary" aria-disabled={choosing || full || !kept} onClick={begin}>
       {choosing ? "Choosing…" : "Choose what to record"}
     </Button>
   );
@@ -96,7 +98,12 @@ function Setup({ target, choosing, problem }: SetupProps) {
           {problem}
         </p>
       )}
-      {(full || !tabs || (minutes !== undefined && minutes < 30)) && (
+      {!kept && (
+        <p role="alert" className="text-warning">
+          Private windows can’t keep recordings in this browser. Open this page in a normal window.
+        </p>
+      )}
+      {kept && (full || !tabs || (minutes !== undefined && minutes < 30)) && (
         <p className="text-small font-normal text-text-2">
           {full
             ? "This computer is almost out of space. Delete a recording or free some up first."
