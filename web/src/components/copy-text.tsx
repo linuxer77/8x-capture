@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { CheckIcon, CopyIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState } from "react";
 import { Button, type variants } from "@/components/button";
 
@@ -20,10 +20,10 @@ export function CopyText({ text, variant, children }: CopyTextProps) {
     setResult(await navigator.clipboard.writeText(value).then(() => "yes" as const, () => "no" as const));
   }
 
-  const Icon = result === "yes" ? Check : Copy;
+  const Icon = result === "yes" ? CheckIcon : CopyIcon;
   return (
     <Button variant={variant} onClick={() => void copy()} aria-live="polite">
-      <Icon aria-hidden size={16} strokeWidth={1.5} />
+      <Icon aria-hidden size={16} />
       {/* The button keeps its width, so what's beside it doesn't jump. */}
       <span className="grid text-left *:[grid-area:1/1]">
         <span className={result ? "invisible" : undefined}>{children}</span>

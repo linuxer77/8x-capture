@@ -307,7 +307,7 @@ pub async fn complete(
 
     let ready: Option<Video> = sqlx::query_as(
         "UPDATE videos SET status = 'ready', upload_id = NULL, has_poster = $2
-         WHERE id = $1 RETURNING *",
+         WHERE id = $1 RETURNING *, videos.in_issue",
     )
     .bind(video.id)
     .bind(has_poster)

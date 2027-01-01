@@ -193,6 +193,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open issues assigned to you, in every project. */
+        get: operations["my_issues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The projects someone is in. */
+        get: operations["list_projects"];
+        put?: never;
+        /** Create a project in a workspace you're in. */
+        post: operations["create_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project, its areas and its people. */
+        get: operations["read_project"];
+        /** Change a project's name, areas and people. */
+        put: operations["change_project"];
+        post?: never;
+        /** Delete a project and its issues. The videos stay with the people who made them. */
+        delete: operations["delete_project"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A project's newest 500 issues, open and completed. */
+        get: operations["list_issues"];
+        put?: never;
+        /** Report an issue. */
+        post: operations["create_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/issues/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An issue, and everything that happened to it. */
+        get: operations["read_issue"];
+        put?: never;
+        post?: never;
+        /** Delete an issue you reported, or any in a project you manage. */
+        delete: operations["delete_issue"];
+        options?: never;
+        head?: never;
+        /** Change an issue's title, details or area. Anyone in the project can. */
+        patch: operations["change_issue"];
+        trace?: never;
+    };
+    "/v1/projects/{slug}/issues/{number}/assignee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Give an issue to someone in the project, or to nobody. */
+        put: operations["assign_issue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/issues/{number}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comment on an issue, complete it or open it again, with or without a video. */
+        post: operations["add_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{slug}/issues/{number}/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your own comment. A video in it can no longer be watched by the project. */
+        delete: operations["remove_event"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/share/{share_id}": {
         parameters: {
             query?: never;
@@ -696,6 +838,26 @@ export interface components {
             /** @description The moments it comes from, in milliseconds. */
             moments: number[];
         };
+        Area: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        AreaInput: {
+            /**
+             * Format: uuid
+             * @description Missing for a new one. One that's left out is removed, and its issues stay without an area.
+             */
+            id?: string | null;
+            name: string;
+        };
+        Assignment: {
+            /**
+             * Format: uuid
+             * @description Missing means nobody.
+             */
+            person?: string | null;
+        };
         AudioLink: {
             /** @description Where to send the sound file. */
             url: string;
@@ -748,6 +910,8 @@ export interface components {
             /** @description Plain sentence that can be shown to a person. */
             message: string;
         };
+        /** @enum {string} */
+        EventKind: "comment" | "completed" | "reopened" | "assigned" | "moved";
         Exchange: {
             answer: string;
             question: string;
@@ -777,6 +941,66 @@ export interface components {
         };
         Invite: {
             token: string;
+        };
+        Issue: components["schemas"]["IssueSummary"] & {
+            /** @description The person asking reported it or manages the project. */
+            can_delete: boolean;
+            details: string;
+            events: components["schemas"]["IssueEvent"][];
+        };
+        IssueChange: {
+            /** Format: uuid */
+            area_id?: string | null;
+            details?: string | null;
+            title?: string | null;
+        };
+        IssueEvent: {
+            /**
+             * Format: int32
+             * @description The moment in the issue's video it's about.
+             */
+            at_ms?: number | null;
+            author_name: string;
+            /** @description What they wrote, or the name of whoever or whatever it was given to. */
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["EventKind"];
+            /** @description By the person asking. */
+            mine: boolean;
+            /** @description A video that came with it, such as one that shows it's fixed. */
+            share_id?: string | null;
+        };
+        /** @description An issue as it looks in a list. */
+        IssueSummary: {
+            /**
+             * Format: uuid
+             * @description Missing when its area was removed.
+             */
+            area_id?: string | null;
+            area_name?: string | null;
+            /** Format: uuid */
+            assignee_id?: string | null;
+            assignee_name?: string | null;
+            /** Format: int64 */
+            comments: number;
+            /** Format: date-time */
+            created_at: string;
+            done: boolean;
+            has_poster: boolean;
+            /** Format: int32 */
+            number: number;
+            /** @description The project's name in an address. */
+            project: string;
+            project_name: string;
+            /** Format: uuid */
+            reporter_id: string;
+            reporter_name: string;
+            /** @description The video that shows it. */
+            share_id?: string | null;
+            title: string;
         };
         Line: {
             /** Format: int32 */
@@ -823,9 +1047,44 @@ export interface components {
             /** @description Needed to comment without an account. */
             name?: string | null;
         };
+        NewEvent: {
+            /** Format: int32 */
+            at_ms?: number | null;
+            body?: string;
+            /** @description `comment`, `completed` or `reopened`. */
+            kind: components["schemas"]["EventKind"];
+            /**
+             * Format: uuid
+             * @description Your own video. Everyone in the project can watch it from then on.
+             */
+            video_id?: string | null;
+        };
+        NewIssue: {
+            /** Format: uuid */
+            area_id: string;
+            /** Format: uuid */
+            assignee_id?: string | null;
+            details?: string;
+            /** @description Needed without a video. With one, we name it from the recording. */
+            title?: string | null;
+            /**
+             * Format: uuid
+             * @description Your own video. Everyone in the project can watch it from then on.
+             */
+            video_id?: string | null;
+        };
         NewKey: {
             /** @description Which agent or computer it's for. */
             name: string;
+        };
+        NewProject: {
+            areas: string[];
+            everyone: boolean;
+            name: string;
+            /** @description When it isn't for everyone. The rest of the workspace can't see it. */
+            people?: string[];
+            /** Format: uuid */
+            workspace_id: string;
         };
         NewTranscript: {
             /**
@@ -887,6 +1146,8 @@ export interface components {
             has_poster: boolean;
             /** Format: uuid */
             id: string;
+            /** @description Everyone in that issue's project can watch it too. */
+            in_issue: boolean;
             share_id: string;
             /** Format: int64 */
             size: number;
@@ -904,6 +1165,15 @@ export interface components {
             number: number;
             url: string;
         };
+        Person: {
+            /** Format: uuid */
+            id: string;
+            /** @description Can change the project: whoever made it, or owns the workspace. */
+            manages: boolean;
+            name: string;
+            /** @description The person asking. */
+            you: boolean;
+        };
         Placement: {
             /**
              * Format: uuid
@@ -919,6 +1189,37 @@ export interface components {
         };
         /** @enum {string} */
         PlanStatus: "working" | "ready" | "refused" | "failed";
+        Project: {
+            areas: components["schemas"]["Area"][];
+            /** @description Open to the whole workspace, and not only to chosen people. */
+            everyone: boolean;
+            name: string;
+            /** @description Everyone who can open it. */
+            people: components["schemas"]["Person"][];
+            slug: string;
+            /** Format: uuid */
+            workspace_id: string;
+            workspace_name: string;
+        };
+        ProjectChange: {
+            areas: components["schemas"]["AreaInput"][];
+            everyone: boolean;
+            name: string;
+            people?: string[];
+        };
+        ProjectSummary: {
+            areas: string[];
+            name: string;
+            /** Format: int64 */
+            open_issues: number;
+            /** Format: int64 */
+            people: number;
+            /** @description Its name in an address. */
+            slug: string;
+            /** Format: uuid */
+            workspace_id: string;
+            workspace_name: string;
+        };
         Question: {
             /** @description What was asked before, oldest first. We don't keep it. */
             before?: components["schemas"]["Exchange"][];
@@ -1476,6 +1777,575 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    my_issues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_projects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProject"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_issues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueSummary"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewIssue"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    assign_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Assignment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    add_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewEvent"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                number: number;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

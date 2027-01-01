@@ -1,4 +1,4 @@
-import type { Camera, Drawing, Edits, Mask } from "./edits";
+import { type Camera, type Drawing, type Edits, type Mask, pictureTime } from "./edits";
 
 type Paper = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Face = { source: CanvasImageSource; width: number; height: number };
@@ -9,9 +9,14 @@ const MARGIN = 1 / 30;
 const PATCH = 0.03;
 const MOST_PATCHES = 12;
 const DIM = 0.6;
+/** Video is stored in blocks of this many pixels. An edge just inside one can smear into a line down the picture. */
+const BLOCK = 4;
 
-export const masksAt = (edits: Edits, time: number) =>
-  edits.masks.filter(({ start, end }) => time >= start - MARGIN && time <= end + MARGIN);
+/** A frozen picture keeps what was hidden in it, however long it's held. */
+export const masksAt = (edits: Edits, time: number) => {
+  const moments = [time, pictureTime(edits, time)];
+  return edits.masks.filter(({ start, end }) => moments.some((at) => at >= start - MARGIN && at <= end + MARGIN));
+};
 
 /** The drawings on screen at a moment, as far as they had been drawn by then. */
 export const drawingsAt = (drawings: Drawing[], time: number) =>
@@ -22,8 +27,8 @@ export const drawingsAt = (drawings: Drawing[], time: number) =>
   });
 
 /**
- * Draws one finished frame. The preview and the exported video both use this,
- * which is what makes them match.
+ * Draws one finished frame. `screen` is the picture from `pictureTime`. The preview and
+ * the exported video both use this, which is what makes them match.
  */
 export function makePainter() {
   const small = new OffscreenCanvas(1, 1).getContext("2d")!;
@@ -73,7 +78,6 @@ export function makePainter() {
   };
 }
 
-/** The small window uses this too, so a drawing looks the same while it's made. */
 export function paintDrawings(paper: Paper, drawings: Drawing[]) {
   const { width, height } = paper.canvas;
   const thick = Math.max(2, width * 0.005);
@@ -117,12 +121,12 @@ export function outputSize(width: number, height: number) {
   return { width: even(width), height: even(height) };
 }
 
-/** Whole pixels, rounded outwards, so that an edge never shows through. */
+/** Whole blocks, rounded outwards, so that an edge never shows through. */
 function pixels({ x, y, width: w, height: h }: Mask, width: number, height: number) {
-  const left = Math.max(0, Math.floor(x * width));
-  const top = Math.max(0, Math.floor(y * height));
-  const right = Math.min(width, Math.ceil((x + w) * width));
-  const bottom = Math.min(height, Math.ceil((y + h) * height));
+  const left = Math.max(0, Math.floor((x * width) / BLOCK) * BLOCK);
+  const top = Math.max(0, Math.floor((y * height) / BLOCK) * BLOCK);
+  const right = Math.min(width, Math.ceil(((x + w) * width) / BLOCK) * BLOCK);
+  const bottom = Math.min(height, Math.ceil(((y + h) * height) / BLOCK) * BLOCK);
   return [left, top, right - left, bottom - top];
 }
 

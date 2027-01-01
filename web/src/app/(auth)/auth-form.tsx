@@ -5,6 +5,7 @@ import { Button } from "@/components/button";
 import { PasswordField, TextField } from "@/components/text-field";
 import { api } from "@/lib/api";
 import type { components } from "@/lib/api-types";
+import { useLoaded } from "@/lib/use-loaded";
 
 type Problem = Pick<components["schemas"]["ErrorBody"], "message" | "field">;
 
@@ -16,6 +17,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
   const form = useRef<HTMLFormElement>(null);
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
+  const loaded = useLoaded();
   const isNew = mode === "sign-up";
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -83,7 +85,7 @@ export function AuthForm({ mode, next }: AuthFormProps) {
         hint={isNew ? "At least 10 characters. Passwords can’t be reset yet, so keep it somewhere safe." : undefined}
         onEdit={clear}
       />
-      <Button type="submit" variant="primary" className="mt-1 h-11 w-full" aria-disabled={sending}>
+      <Button type="submit" variant="primary" className="mt-1 h-11 w-full" disabled={!loaded} aria-disabled={sending}>
         {isNew ? (sending ? "Creating account…" : "Create account") : sending ? "Signing in…" : "Sign in"}
       </Button>
     </form>

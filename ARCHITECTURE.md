@@ -89,9 +89,7 @@ WebM is safest for saving. H.264 inside it means we can turn it into MP4 later w
 
 **Floating controls** use Document Picture-in-Picture. In Chrome and Edge one click opens both, and only in this order: controls first, then the screen picker. Afterwards the click is too old and the browser refuses. Firefox makes that window large and shows it empty first, so there it opens only with its own button. The same controls are always at the bottom of our page. They do appear in whole-screen recordings, and we say so.
 
-**Drawings** made while recording are stored as timed edits, like bookmarks, and painted by the same code in the editor and in the exported copy. A website can't draw over other apps, so people draw on the live picture, in the floating window or in our page.
-
-**Hiding while recording** stores an ordinary mask that starts when the box is started. It has no end until it's cleared or the recording stops, so a crash can't uncover it. The recording itself isn't changed, because browsers slow down pages in the background and a wrong box couldn't be undone.
+**Drawings** are timed edits, like bookmarks, painted by the same code in the preview and the exported copy. While recording they're made on a still picture (`lib/recorder/board.ts`), and a `freeze` edit makes the shared copy hold that picture while the sound goes on. So a recording of the whole screen never shows the window someone draws in.
 
 **Sound.** The tab and the mic are mixed into one track. That track exists even with neither, because without it a screen where nothing moves loses its last second. Tab sound has the browser's phone-call processing turned off: by default Chrome records a tab in mono with noise removal.
 
@@ -174,7 +172,10 @@ api/src/
   auth/          sessions, GitHub, passwords
   videos/        library, uploads, share page, clean-up
   notes/         transcripts, plans and the background jobs that make them
-  access.rs      the only place that decides who can watch
+  workspaces.rs  teams and their invite links. On the website they're called organizations
+  projects.rs    a team's products, their areas and people
+  issues.rs      issues and what happened to them
+  access.rs      the only place that decides who can watch a video or open a project
   storage.rs     S3-compatible storage
 ```
 
@@ -192,6 +193,9 @@ api/src/
 | `transcripts`, `transcript_lines` | state; start, end and text of each line |
 | `plans` | structured result, model, tokens used |
 | `jobs` | work that is waiting or being done |
+| `workspaces`, `workspace_members` | an organization and who's in it |
+| `projects`, `project_people`, `areas` | a product, who it's for when that isn't everyone, and its parts |
+| `issues`, `issue_events` | number, title, area, assignee, video; then comments, completions and moves, in order |
 | `usage` | minutes and plans used this month |
 | `views` | daily view records |
 
@@ -219,6 +223,11 @@ POST   /v1/videos/:id/transcript               POST /v1/videos/:id/transcript/st
 GET    /v1/share/:shareId/screen               PUT, DELETE /v1/videos/:id/screen
 PATCH  /v1/videos/:id/transcript/:line         DELETE /v1/videos/:id/transcript
 POST | PUT | DELETE /v1/videos/:id/plan
+GET/POST /v1/projects                         GET/PUT/DELETE /v1/projects/:slug
+GET/POST /v1/projects/:slug/issues             GET/PATCH/DELETE /v1/projects/:slug/issues/:number
+PUT    /v1/projects/:slug/issues/:number/assignee
+POST   /v1/projects/:slug/issues/:number/events (comment, complete or open again)
+GET    /v1/issues                              (assigned to you)
 GET    /healthz | /readyz
 ```
 
@@ -232,6 +241,7 @@ The bucket is private. To play a video, the page asks our API, which checks visi
 
 - A visitor who enters the right password gets a cookie that works for 7 days, for that video only. Changing the password makes all of them useless.
 - An expired video is gone at once for everyone, its owner too. The next clean-up, within 30 seconds, deletes its row, files, transcript and plan.
+- A video in an issue can be watched by everyone in its project, whatever its visibility. Two database views say who is in a project (`project_access`) and which videos are in it (`project_videos`), and only `access.rs` reads them to decide. Membership is never copied, so leaving the organization always ends it.
 - A link lasts **10 minutes or until the video expires, whichever is sooner**.
 - The player fetches a new one when needed and keeps its position.
 - So making a video private takes full effect within 10 minutes. This is a known trade-off. Instant cut-off would mean checking every video request ourselves.

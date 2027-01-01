@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { openSidebar } from "./tools/sidebar";
 
 const password = "correct horse battery";
 // Next.js keeps earlier pages in the document, hidden.
@@ -21,9 +22,10 @@ test("sign up, sign out, and sign in return to the page that asked", async ({ pa
   await page.getByRole("link", { name: "Create an account" }).click();
   await signUp(page, email);
   await expect(page).toHaveURL("/library");
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account, Priya Shah" }).click();
+  await openSidebar(page);
+  await page.getByRole("button", { name: "Account, Priya Shah" }).click();
+  await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page.getByRole("main").getByText(email)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Account, Priya Shah" })).toBeVisible();
 
   const session = (await context.cookies()).find((cookie) => cookie.name === "session");
   expect(session?.httpOnly).toBe(true);
@@ -116,18 +118,18 @@ test("very long names fit", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(content).toBeLessThanOrEqual(screen);
-  // The name is cut off in the sidebar, which stays as wide as it is.
-  await page.setViewportSize({ width: 1440, height: 700 });
-  const sidebar = page.getByRole("navigation", { name: "Main" });
-  expect((await sidebar.boundingBox())!.width).toBe(224);
-  const name = (await sidebar.getByRole("link", { name: /^Account, W/ }).boundingBox())!;
-  expect(name.x + name.width).toBeLessThanOrEqual(224);
+  // In the sidebar the name is cut off, and the sidebar keeps its width.
+  await openSidebar(page);
+  await page.getByRole("button", { name: /^Account, W/ }).click();
+  const [menu, name] = [page.getByRole("button", { name: /^Account, W/ }), page.getByText(/^W+$/).filter({ visible: true }).last()];
+  const [outside, inside] = [(await menu.boundingBox())!, (await name.boundingBox())!];
+  expect(inside.x + inside.width).toBeLessThanOrEqual(outside.x + outside.width);
 });
 
 test("the landing page leads into the app, where everything is in the sidebar", async ({ page, isMobile }, info) => {
   await page.goto("/");
   const bar = page.getByRole("banner");
-  const sidebar = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
+  const main = page.getByRole("navigation", { name: "Main" }).filter({ visible: true });
   const shot = async (name: string) => {
     await page.waitForTimeout(400);
     await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
@@ -136,10 +138,9 @@ test("the landing page leads into the app, where everything is in the sidebar", 
   await expect(bar.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
   await shot("landing-guest");
   if (!isMobile) {
-    const [inside, links] = [(await bar.boundingBox())!, (await sidebar.boundingBox())!];
+    const [inside, links] = [(await bar.boundingBox())!, (await main.boundingBox())!];
     expect(Math.abs(links.x + links.width / 2 - (inside.x + inside.width / 2))).toBeLessThan(6);
-    await bar.getByRole("link", { name: "Privacy" }).click();
-    await expect(page.getByRole("heading", { name: "What leaves your computer" })).toBeInViewport();
+    await bar.getByRole("link", { name: "Try it" }).click();
     await expect(bar).not.toBeInViewport();
     await page.goto("/");
   }
@@ -147,19 +148,14 @@ test("the landing page leads into the app, where everything is in the sidebar", 
   // Guests can go in without an account.
   await page.getByRole("link", { name: "Start recording" }).first().click();
   await expect(page).toHaveURL("/record");
-  await sidebar.getByRole("link", { name: "Recordings" }).click();
+  await (await openSidebar(page)).getByRole("link", { name: "Videos" }).click();
   await expect(page).toHaveURL("/library");
-  await expect(page.getByRole("banner").filter({ visible: true })).toHaveCount(0);
-  await expect(sidebar.getByRole("link", { name: "Recordings" })).toHaveAttribute("aria-current", "page");
+  await openSidebar(page);
+  await expect(main.getByRole("link", { name: "Videos" })).toHaveAttribute("aria-current", "page");
   await shot("inside-guest");
-  await sidebar.getByRole("link", { name: "Record", exact: true }).click();
-  await expect(page).toHaveURL("/record");
-  await expect(sidebar.getByRole("link", { name: "Record", exact: true })).toHaveAttribute("aria-current", "page");
-  await sidebar.getByRole("link", { name: "Recordings" }).click();
-  await expect(page).toHaveURL("/library");
-
+  if (isMobile) await page.keyboard.press("Escape");
   // Signing in or up from a page comes back to it.
-  await sidebar.getByRole("link", { name: "Sign in" }).click();
+  await bar.getByRole("link", { name: "Sign in" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   await signUp(page, `test-${randomUUID()}@example.com`);
   await expect(page).toHaveURL("/library");
@@ -170,13 +166,17 @@ test("the landing page leads into the app, where everything is in the sidebar", 
   await shot("landing-signed-in");
   await bar.getByRole("link", { name: "Dashboard" }).click();
   await expect(page).toHaveURL("/library");
-  await sidebar.getByRole("link", { name: "Account, Priya Shah" }).click();
+  const account = page.getByRole("button", { name: "Account, Priya Shah" });
+  await openSidebar(page);
+  await account.click();
+  await shot("account-menu");
+  await page.getByRole("menuitem", { name: "Account" }).click();
   await expect(page).toHaveURL("/account");
-  // It stays in view on a long page.
-  await page.mouse.wheel(0, 2000);
-  await expect(sidebar.getByRole("link", { name: "Record", exact: true })).toBeInViewport();
   await shot("inside-account");
-  await (isMobile ? page.getByRole("main") : sidebar).getByRole("button", { name: "Sign out", exact: true }).click();
+  // Recording is one click away from everywhere. A phone can't record.
+  await expect((await openSidebar(page)).getByRole("link", { name: "Record" })).toBeVisible({ visible: !isMobile });
+  await account.click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/");
   await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible();
 });

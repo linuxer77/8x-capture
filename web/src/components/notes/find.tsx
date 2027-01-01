@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, ScanText, Search, X } from "lucide-react";
+import { ClosedCaptioningIcon, MagnifyingGlassIcon, ScanIcon, XIcon } from "@phosphor-icons/react/ssr";
 import { useMemo } from "react";
 import type { Line, ScreenLine } from "@/lib/api";
 import { clock } from "@/lib/format";
@@ -22,7 +22,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
   return (
     <search className="block shrink-0 border-b border-line px-5 py-4">
       <div className="relative">
-        <Search aria-hidden size={16} strokeWidth={1.5} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-2" />
+        <MagnifyingGlassIcon aria-hidden size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-text-2" />
         <input
           type="text"
           enterKeyHint="search"
@@ -52,7 +52,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
             aria-label="Clear"
             className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-control text-text-2 hover:text-text"
           >
-            <X aria-hidden size={16} strokeWidth={1.5} />
+            <XIcon aria-hidden size={16} />
           </button>
         )}
       </div>
@@ -63,7 +63,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
         (matches.length ? (
           <ol aria-label="Matches" className="-mx-2 mt-2 max-h-[min(16.5rem,36dvh)] lg:max-h-[min(16.5rem,24dvh)] overflow-y-auto overscroll-contain">
             {matches.map((match, index) => {
-              const Icon = match.shown ? ScanText : Captions;
+              const Icon = match.shown ? ScanIcon : ClosedCaptioningIcon;
               return (
                 <li key={index}>
                   <button
@@ -76,7 +76,7 @@ export function Find({ query, onQuery, said, shown, onShow }: FindProps) {
                       <Marked text={match.text} wanted={wanted} />
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 text-small font-normal text-text-2">
-                      <Icon aria-hidden size={14} strokeWidth={1.5} />
+                      <Icon aria-hidden size={14} />
                       {match.shown ? "Shown" : "Said"}
                     </span>
                   </button>

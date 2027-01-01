@@ -38,7 +38,7 @@ test("two people talk at 00:14, one without an account", async ({ page, browser 
   await expect(sam.getByRole("listitem").filter({ hasText: "Got it." })).toContainText("00:14", {
     timeout: 10_000,
   });
-  await expect(sam.getByText(", owner")).toBeVisible();
+  await expect(sam.getByText("Owner, ")).toBeVisible();
   await info.attach("owner", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   await info.attach("guest", { body: await sam.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(await sam.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -46,10 +46,12 @@ test("two people talk at 00:14, one without an account", async ({ page, browser 
   // A guest can delete only their own.
   await expect(sam.getByRole("button", { name: /^Delete/ })).toHaveCount(2);
   await sam.reload();
+  await sam.getByLabel(/^Comment at/).fill("One more");
   await expect(sam.getByLabel("Your name")).toHaveValue("Sam");
   await sam.getByRole("button", { name: "Delete comment by Sam at 00:14" }).click();
   await expect(sam.getByText(script)).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Sharing" }).click();
   await page.getByRole("switch", { name: "Allow comments" }).click();
   await expect(page.getByText("Comments are off.")).toBeVisible();
   await sam.reload();

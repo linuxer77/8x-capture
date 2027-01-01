@@ -35,7 +35,7 @@ It is a small sample tallied by one reader, so treat it as direction and not as 
 
 ### Not building
 
-Team workspaces, mobile recording, a desktop app, a browser extension, meeting bots, avatars, or a full multi-track video editor.
+Mobile recording, a desktop app, a browser extension, meeting bots, avatars, or a full multi-track video editor.
 
 ## 2. Priorities at a glance
 
@@ -148,8 +148,8 @@ Sign in with GitHub, or with email and password.
 - **AC4** Pressing the browser's own "Stop sharing" ends the recording normally and keeps it.
 - **AC5** Works with our tab in the background for at least 10 minutes.
 - **AC6** Audio and video stay within 100 ms of each other after 10 minutes.
-- **AC7** A small bar has pause, stop, bookmarks and drawing tools: pen, arrow and box in three colours, undo and clear. It's at the bottom of our page, and in Chrome and Edge also in a window of one line above other apps. Firefox opens that window only when asked. The live picture appears only while drawing.
-- **AC8** Drawings show in the shared copy from the moment they're drawn until they're cleared. They're stored as edits, so each can be removed afterwards and the original stays clean.
+- **AC7** A small bar has pause, stop and bookmarks. It's at the bottom of our page, and in Chrome and Edge also in a window of one line above other apps. Firefox opens that window only when asked.
+- **AC8** Drawing while recording freezes the picture while the sound goes on. Hiding happens in the editor. Both are edits, so the original stays clean. A drawing made in the editor shows for 4 seconds unless changed.
 
 **Limits:** 30 minutes per recording, with a warning at 25. Up to 1080p at 30 frames per second.
 
@@ -308,6 +308,20 @@ The text in the picture becomes something you can search, copy and hand over, al
 - **Views:** a view counts after 3 seconds of playing, once per viewer per day, and never for the owner. No IP addresses are stored for this.
 - **Search:** finds words in titles and transcripts and jumps to the moment.
 
+### P1-9. Projects and issues
+
+An organization has projects. A project is one product, divided into areas, such as Frontend and Backend.
+
+- **AC1** A project is for everyone in the organization, or for the people its manager chooses. To anyone else it doesn't exist.
+- **AC2** Recording from a project makes an issue when it stops, in the chosen area. Its title is the one typed, else the note at the first bug, else the goal AI writes.
+- **AC3** Everyone in the project can watch the videos in its issues, also private ones, and nobody else gets access through it. Deleting the issue ends that.
+- **AC4** Anyone in the project can comment, assign, move, complete and open again. Everything is kept in order, with who did it.
+- **AC5** Completing can carry a video of the fix, beside the video of the problem.
+- **AC6** Leaving the organization ends access at once and unassigns what was still open.
+- **AC7** An issue can also be written without a video, which is how it works on a phone.
+
+**Not built:** emails or notifications, labels, more than two states, and closing from a commit.
+
 ## 6. P2 requirements
 
 ### P2-1. Bookmarks while recording
@@ -354,13 +368,7 @@ Turns a walkthrough into: goal, ordered steps, acceptance checks, and open quest
 
 ### P2-4. Live masks while recording
 
-**Built, by hand:** pick Hide in the recording controls and drag over the live picture.
-
-- **AC1** The area is blurred in the shared copy from the moment the box was started until **Show everything again**, or until the end.
-- **AC2** It stays hidden after the tool is closed, and the controls show that something is hidden.
-- **AC3** In the editor it's an ordinary hidden area: it can be moved, made longer, turned into a solid box or removed.
-
-**Honest limits:** the box stays where it was drawn and doesn't follow a page that scrolls. What was visible before it was drawn stays visible, unless the recording was paused first or the area is made longer in the editor. The original on the owner's computer isn't covered.
+**Built by hand, then removed:** covering the screen from the recording controls. Hiding after recording does the same with less to watch.
 
 **Later:** an area that is never written to disk, and hiding that finds things by itself. Both need live processing that keeps working in a background tab, so they start with an experiment.
 
@@ -440,3 +448,5 @@ One run on the live site, from a clean browser profile:
 | 3 | Can viewers comment without an account? | Yes, with a name. Can still change |
 | 4 | Can viewers download by default? | No, the owner turns it on. Can still change |
 | 5 | Free limits | As listed in section 7. Can still change |
+| 6 | Hide and draw while recording? | Draw, yes: on a frozen picture, from the controls. Hide, no: it needed watching a second window, so it's in the editor |
+| 7 | Call them repositories? | **Projects.** They hold no code, so "repository" would promise something else |

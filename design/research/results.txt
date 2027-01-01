@@ -1,6 +1,0 @@
-12 black 1178 ms False False False
-12 white 916 ms False False False
-16 black 933 ms True True False
-16 white 993 ms True True False
-22 black 1116 ms True True True
-22 white 997 ms True True True

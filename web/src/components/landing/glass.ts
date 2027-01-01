@@ -1,6 +1,6 @@
-/* Two play triangles of cut glass, ray traced in WebGL2.
+/* Cut glass, ray traced in WebGL2: two play triangles, or a pyramid.
    Every wavelength bends by its own amount, so the colour in the edges is
-   real dispersion of white lamps. */
+   real dispersion of the lamps around it. */
 
 const TRACE = `#version 300 es
 precision highp float;
@@ -18,6 +18,23 @@ vec4 plane[PLANES];
 
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx)*.1031); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec4 bevel(vec4 a, float side){ vec3 n = normalize(a.xyz*.62+vec3(0.,0.,side)*.78); float k = 1./length(a.xyz*.62+vec3(0.,0.,side)*.78); return vec4(n, (a.w*.62+DEPTH*.78)*k-.052); }
+#ifdef PRISM
+const float FOOT = -.54, TOP = .72, HALF = .60;
+const int STONES = 1;
+const vec4 AROUND = vec4(0.,-.05,0.,.98);
+void cut(){
+  vec3 side[4] = vec3[](vec3(1.,0.,0.),vec3(0.,0.,1.),vec3(-1.,0.,0.),vec3(0.,0.,-1.)), tip = vec3(0.,TOP,0.);
+  for(int i=0;i<4;i++) side[i] = normalize(side[i]*(TOP-FOOT)+vec3(0.,HALF,0.));
+  for(int i=0;i<4;i++){
+    vec3 rib = normalize(side[i]+side[(i+1)%4]), rim = normalize(side[i]+vec3(0.,-1.,0.));
+    plane[i] = vec4(side[i],dot(side[i],tip)); plane[4+i] = vec4(rib,dot(rib,tip)-.017);
+    vec3 foot = normalize(vec3(side[i].x,0.,side[i].z))*HALF+vec3(0.,FOOT,0.); plane[8+i] = vec4(rim,dot(rim,foot)-.022);
+  }
+  plane[12] = vec4(0.,-1.,0.,-FOOT);
+}
+#else
+const int STONES = 2;
+const vec4 AROUND = vec4(-.62,0.,0.,.50);
 void cut(){
   vec4 l = vec4(-1.,0.,0.,1.), u = vec4(normalize(vec3(SLOPE,1.,0.)),0.), d = vec4(normalize(vec3(SLOPE,-1.,0.)),0.);
   plane[0]=l; plane[1]=u; plane[2]=d; plane[3]=vec4(0.,0.,1.,DEPTH); plane[4]=vec4(0.,0.,-1.,DEPTH);
@@ -26,6 +43,7 @@ void cut(){
   vec3 a = normalize(vec3(-1.,1.5,0.)), b = vec3(a.x,-a.y,0.);
   plane[11]=vec4(a,dot(a,vec3(-1.,SLOPE,0.))-.045); plane[12]=vec4(b,dot(b,vec3(-1.,-SLOPE,0.))-.045);
 }
+#endif
 // Where a ray enters the cut stone, and through which face.
 bool enter(vec3 o, vec3 d, out float t, out vec3 n){
   float a = -1e9, b = 1e9; n = vec3(0.);
@@ -40,17 +58,19 @@ float leave(vec3 o, vec3 d, out vec3 n){
   return max(b,0.);
 }
 float bar(float x, float at, float w, float soft){ return smoothstep(w+soft,w,abs(x-at)); }
-// A black studio with a few white lamps. They are never seen directly.
-float studio(vec3 o, vec3 d){
+// A black studio with a few lamps, violet on one side and blue on the other. They are never seen directly.
+const vec3 WHITE = vec3(1.), VIOLET = vec3(1.05,.42,1.75), BLUE = vec3(.22,.85,1.75), AMBER = vec3(1.7,.85,.18);
+vec3 studio(vec3 o, vec3 d){
   const float R = 5.;
-  vec3 k = (sign(d)*R-o)/(d+vec3(1e-7)); float t = min(k.x,min(k.y,k.z)); vec3 p = o+d*t; float v = 0., s = uLamp;
+  vec3 k = (sign(d)*R-o)/(d+vec3(1e-7)); float t = min(k.x,min(k.y,k.z)); vec3 p = o+d*t, v = vec3(0.); float s = uLamp;
+  vec3 side = mix(VIOLET,BLUE,smoothstep(-2.6,2.6,p.x));
   if(t==k.z){
-    if(d.z<0.){ float ring = max(abs(p.x)*.8,abs(p.y)); v += .34*smoothstep(1.5,4.4,ring); v += 2.6*bar(p.x,-3.1+s*1.3,.16,.12)*bar(p.y,.6,2.8,.9); v += 2.6*bar(p.x,3.2+s*1.1,.16,.12)*bar(p.y,.6,2.8,.9);
-      v += 1.7*bar(p.y,2.5+.4*s,.10,.10)*bar(p.x,0.,3.4,1.2); }
-    else { v += .10*smoothstep(-1.,4.,p.y); v += .75*bar(p.x,-2.6+s*2.,.55,.5)*bar(p.y,1.8,1.4,1.); v += 1.5*bar(p.x,2.5+s*2.,.10,.12)*bar(p.y,1.,2.,1.); }
+    if(d.z<0.){ float ring = max(abs(p.x)*.8,abs(p.y)); v += .40*smoothstep(1.5,4.4,ring)*side; v += 2.6*bar(p.x,-3.1+s*1.3,.16,.12)*bar(p.y,.6,2.8,.9)*VIOLET; v += 2.6*bar(p.x,3.2+s*1.1,.16,.12)*bar(p.y,.6,2.8,.9)*BLUE;
+      v += 1.7*bar(p.y,2.5+.4*s,.10,.10)*bar(p.x,0.,3.4,1.2)*WHITE; }
+    else { v += .12*smoothstep(-1.,4.,p.y)*side; v += .75*bar(p.x,-2.6+s*2.,.55,.5)*bar(p.y,1.8,1.4,1.)*VIOLET; v += 1.5*bar(p.x,2.5+s*2.,.10,.12)*bar(p.y,1.,2.,1.)*AMBER; }
   } else if(t==k.x){
-    v += .42*smoothstep(3.6,-.5,abs(p.z+1.2-s))*smoothstep(-3.,3.,p.y); v += 2.2*bar(p.z,-1.4+s*1.2,.22,.2)*bar(p.y,.8,2.4,.8); v += 1.6*bar(p.z,2.1-s,.12,.12)*bar(p.y,.8,2.8,.8);
-  } else if(d.y>0.){ v += .38*smoothstep(4.,.5,abs(p.z+.8)); v += 3.*bar(p.z,-.9+s*.6,.20,.16)*bar(p.x,0.,3.6,1.); v += 1.2*bar(p.x,s*2.4,.24,.2); }
+    v += .46*smoothstep(3.6,-.5,abs(p.z+1.2-s))*smoothstep(-3.,3.,p.y)*side; v += 2.2*bar(p.z,-1.4+s*1.2,.22,.2)*bar(p.y,.8,2.4,.8)*WHITE; v += 1.6*bar(p.z,2.1-s,.12,.12)*bar(p.y,.8,2.8,.8)*AMBER;
+  } else if(d.y>0.){ v += .38*smoothstep(4.,.5,abs(p.z+.8))*side; v += 3.*bar(p.z,-.9+s*.6,.20,.16)*bar(p.x,0.,3.6,1.)*WHITE; v += 1.2*bar(p.x,s*2.4,.24,.2)*VIOLET; }
   return v*uPower;
 }
 vec3 picture(vec3 o, vec3 d, out bool hit){
@@ -63,12 +83,23 @@ vec3 picture(vec3 o, vec3 d, out bool hit){
   // Undo the film curve applied at the end, so the recording keeps its own colours.
   vec3 y = min(pow(c,vec3(2.2)),.93), a = 2.51-2.43*y, b = .03-.59*y; return (-b+sqrt(b*b+.56*y*a))/(2.*a)*uScreen.w;
 }
+// The pyramid stands on light, which leaks out around its foot.
+vec3 glow(vec3 p){
+#ifdef PRISM
+  float c = cos(uTurn), s = sin(uTurn); vec2 q = abs(mat2(c,s,-s,c)*p.xz); float edge = max(q.x,q.y)-HALF;
+  vec3 tint = mix(vec3(.62,.16,1.7),vec3(1.5,.22,1.5),.5+.5*sin(p.x*2.2));
+  // Inside, only a strip along the edge is lit, so the faces stay dark.
+  return edge<0. ? tint*.9*exp(edge*34.)+mix(BLUE,VIOLET,smoothstep(-.5,.5,p.x-p.z))*.028 : tint*(.6*exp(-edge*26.)+.035*exp(-edge*3.4));
+#else
+  return vec3(0.);
+#endif
+}
 vec3 around(vec3 o, vec3 d, vec3 w){
   bool hit; vec3 c = picture(o,d,hit); if(hit) return c*w;
   // The meeting point is a lamp of its own once it is lit.
   float along = dot(-o,d); float miss = length(o+d*along);
   float spark = along>0. ? uStar*(1.1*exp(-miss*miss*260.)+.09*exp(-miss*6.)) : 0.;
-  if(d.y<0.){ float t = (FLOOR-o.y)/d.y; vec3 p = o+d*t; if(max(abs(p.x),abs(p.z))<5.) { return w*(studio(p,reflect(d,vec3(0.,1.,0.)))*.10+spark); } }
+  if(d.y<0.){ float t = (FLOOR-o.y)/d.y; vec3 p = o+d*t; if(max(abs(p.x),abs(p.z))<5.) { return w*(studio(p,reflect(d,vec3(0.,1.,0.)))*.10+glow(p)*2.4+spark); } }
   return w*(studio(o,d)+spark);
 }
 float fresnel(float c, float n){ float r = (1.-n)/(1.+n); r*=r; return r+(1.-r)*pow(1.-c,5.); }
@@ -80,9 +111,9 @@ mat3 yaw(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.
 // Colour carried by one ray. False when it meets nothing.
 bool stone(vec3 o, vec3 d, float phase, out vec3 colour, out float dist){
   colour = vec3(0.); dist = 1e9; int which = -1; vec3 n, no;
-  for(int s=0;s<2;s++){ float side = s==0?1.:-1.; mat3 m = yaw(-uTurn*side);
+  for(int s=0;s<STONES;s++){ float side = s==0?1.:-1.; mat3 m = yaw(-uTurn*side);
     vec3 oo = o; oo.x = oo.x*side+uGap; vec3 dd = d; dd.x*=side; oo = m*oo; dd = m*dd; float t;
-    vec3 mid = vec3(-.62,0.,0.)-oo; float near = dot(mid,dd); if(dot(mid,mid)-near*near>.50) continue;
+    vec3 mid = AROUND.xyz-oo; float near = dot(mid,dd); if(dot(mid,mid)-near*near>AROUND.w) continue;
     if(enter(oo,dd,t,no) && t<dist){ dist = t; which = s; n = no; } }
   if(which<0) return false;
   float side = which==0?1.:-1.; mat3 m = yaw(-uTurn*side), back = transpose(m);
@@ -125,7 +156,7 @@ void main(){
       float F = .26+.60*pow(1.-max(-d.y,0.),6.);
       if(stone(p,r,h3,g,w)) c = g*F*exp(-max(w-.1,0.)*.5);
       else { c = picture(p,r,shown); float rise = (p.z+.42)*-r.y; c *= F*.30*exp(-abs(p.z+.42)*1.1); }
-      c += vec3(.0016,.0017,.0022)*exp(-dot(p.xz,p.xz)*.35);
+      c += mix(VIOLET,BLUE,smoothstep(-1.6,1.6,p.x))*.011*exp(-dot(p.xz,p.xz)*.5)+glow(p);
     }
   }
   result = vec4(min(c,vec3(8.)),1.);
@@ -157,6 +188,13 @@ type Program = { p: WebGLProgram; at: (name: string) => WebGLUniformLocation | n
 
 const TRIANGLE = "#version 300 es\nvoid main(){ gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.); }";
 
+/** Some browsers draw this with the processor instead, which would hold up the whole page. */
+export function hasChip(gl: WebGL2RenderingContext) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip);
+}
+
 export class Glass {
   /** What can change from picture to picture. */
   scene = {
@@ -187,7 +225,7 @@ export class Glass {
   }
 
   /** Fails where there's no graphics chip to do it: there the page shows a still. */
-  static async create(canvas: HTMLCanvasElement) {
+  static async create(canvas: HTMLCanvasElement, shape: "x" | "prism" = "x") {
     const gl = canvas.getContext("webgl2", {
       ...{ antialias: false, alpha: false, preserveDrawingBuffer: true },
       ...{ powerPreference: "high-performance", failIfMajorPerformanceCaveat: true },
@@ -195,11 +233,8 @@ export class Glass {
     if (!gl?.getExtension("EXT_color_buffer_float") || !gl.getExtension("EXT_float_blend")) {
       throw new Error("WebGL2 with float targets is not available");
     }
-    // Some browsers draw this with the processor instead, which would hold up the whole page.
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const chip = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(chip)) throw new Error("No graphics chip");
-    const [trace, show] = await Promise.all([build(gl, TRACE), build(gl, SHOW)]);
+    if (!hasChip(gl)) throw new Error("No graphics chip");
+    const [trace, show] = await Promise.all([build(gl, shape === "prism" ? TRACE.replace("\n", "\n#define PRISM\n") : TRACE), build(gl, SHOW)]);
     return new Glass(canvas, gl, trace, show);
   }
 
@@ -219,7 +254,7 @@ export class Glass {
   }
 
   /** The recording, seen through the glass and in the floor. */
-  setPicture(source: HTMLCanvasElement) {
+  setPicture(source: TexImageSource) {
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.picture);

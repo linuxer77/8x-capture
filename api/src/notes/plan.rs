@@ -529,6 +529,7 @@ pub async fn work(state: &AppState, job: &Job) -> Result<(), Failure> {
     let (moments, times) = moments_of(&state.db, video.id).await?;
     let walkthrough = serde_json::json!({ "title": video.title, "moments": moments }).to_string();
     let written = write(planner, walkthrough, &times).await?;
+    let goal = written.plan.goal.trim().trim_end_matches('.').to_owned();
 
     let mut change = state.db.begin().await?;
     if job.finish(&mut change).await? {
@@ -541,6 +542,15 @@ pub async fn work(state: &AppState, job: &Job) -> Result<(), Failure> {
         .bind(written.model)
         .bind(written.input_tokens)
         .bind(written.output_tokens)
+        .execute(&mut *change)
+        .await?;
+        // An issue that nobody named gets its name from what was said and shown.
+        sqlx::query(
+            "UPDATE issues SET title = left($2, 200), named = true
+             WHERE video_id = $1 AND NOT named AND $2 <> ''",
+        )
+        .bind(video.id)
+        .bind(goal)
         .execute(&mut *change)
         .await?;
         change.commit().await?;

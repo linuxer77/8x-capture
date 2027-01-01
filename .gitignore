@@ -11,7 +11,5 @@ playwright-report/
 next-env.d.ts
 *.tsbuildinfo
 
-# Screenshots of other companies' sites: kept locally for reference, not republished.
-/design/screen-studio*.png
-/design/raycast*.png
-/design/vercel*.png
+# Sources and references for the design: kept on our computer.
+/design/

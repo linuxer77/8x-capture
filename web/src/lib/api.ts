@@ -17,6 +17,12 @@ export type Workspace = components["schemas"]["Workspace"];
 export type WorkspaceVideo = components["schemas"]["WorkspaceVideo"];
 export type AgentKey = components["schemas"]["AgentKey"];
 
+export type Project = components["schemas"]["Project"];
+export type ProjectSummary = components["schemas"]["ProjectSummary"];
+export type IssueSummary = components["schemas"]["IssueSummary"];
+export type Issue = components["schemas"]["Issue"];
+export type IssueEvent = components["schemas"]["IssueEvent"];
+
 export const NO_CONNECTION = "That didn’t reach the server. Check your connection, then try again.";
 
 export const api = createClient<paths>({ baseUrl: "/api" });

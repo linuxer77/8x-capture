@@ -4,7 +4,9 @@ import { useSyncExternalStore } from "react";
 import { api, type OwnVideo, type Visibility } from "@/lib/api";
 import {
   type Exported,
+  type ForIssue,
   getRecording,
+  makeRoom,
   type LocalRecording,
   openShared,
   removeShared,
@@ -20,10 +22,10 @@ export type Sharing =
   | { phase: "preparing"; share: number; toSave?: boolean }
   | { phase: "uploading"; share: number; video: OwnVideo; offline: boolean }
   /** The video is online. Its screen and sound are being read, for the transcript and the plan. */
-  | { phase: "notes"; share: number; video: OwnVideo }
+  | { phase: "notes"; share: number; video: OwnVideo; issue?: string }
   | { phase: "stopped"; reason: Stop; message: string; share?: number; video?: OwnVideo; toSave?: boolean }
-  /** `open`: they asked for everything at once, so show them the result. */
-  | { phase: "ready"; video: OwnVideo; open?: boolean };
+  /** `issue` is where it went. `open`: they asked for everything at once, so show them the result. */
+  | { phase: "ready"; video: OwnVideo; open?: boolean; issue?: string };
 
 /** What to offer next: sign in, try again, or nothing until something is deleted. */
 type Stop = "signed-out" | "retry" | "limit" | "busy";
@@ -63,6 +65,19 @@ export function useSharing(id: string) {
   );
 }
 
+/** How far the screen and sound of a shared video have been read, while that happens in this tab. */
+export function useReading(shareId?: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => {
+      for (const state of states.values()) {
+        if (state.phase === "notes" && state.video.share_id === shareId) return state.share;
+      }
+    },
+    () => undefined,
+  );
+}
+
 export const isSharing = (id: string) => active.has(id);
 
 /** Starts sharing, or carries on from wherever it stopped. */
@@ -75,7 +90,7 @@ export async function share(id: string, choice: { title: string; visibility: Vis
     await navigator.locks.request(`sharing:${id}`, { ifAvailable: true }, async (lock) => {
       if (!lock) throw new Stopped("busy", "This is already being shared in another tab.");
       const open = (await getRecording(id))?.shareWhenDone;
-      set(id, { phase: "ready", video: await run(id, choice, stop.signal), open });
+      set(id, { phase: "ready", ...(await run(id, choice, stop.signal)), open });
     });
   } catch (error) {
     if (stop.signal.aborted) set(id, undefined);
@@ -87,7 +102,7 @@ export async function share(id: string, choice: { title: string; visibility: Vis
 }
 
 /** Makes the finished video, with every edit, and saves it as a file. Nothing is uploaded. False if it was cancelled. */
-export async function saveFile(id: string, title: string) {
+export async function saveFile(id: string, title: string, sample?: LocalRecording) {
   if (active.has(id)) return false;
   const stop = new AbortController();
   active.set(id, stop);
@@ -96,7 +111,8 @@ export async function saveFile(id: string, title: string) {
     await navigator.locks.request(`sharing:${id}`, { ifAvailable: true }, async (lock) => {
       if (!lock) throw new Stopped("busy", "This is already being prepared in another tab.");
       set(id, { phase: "preparing", share: 0, toSave: true });
-      let recording = await getRecording(id);
+      if (sample) await makeRoom(id);
+      let recording = sample ?? (await getRecording(id));
       if (!recording) return;
       if (recording.exported && recording.exported.edits !== fingerprint(editsOf(recording))) {
         await discard(recording);
@@ -141,7 +157,7 @@ export async function cancelSharing(id: string) {
 
 /** Lets go of the shared video, which stays online, so this recording can be changed again. */
 export async function editAgain(id: string) {
-  await updateRecording(id, { shared: undefined });
+  await updateRecording(id, { shared: undefined, issue: undefined });
   set(id, undefined);
 }
 
@@ -176,7 +192,7 @@ async function run(
   id: string,
   choice: { title: string; visibility: Visibility },
   signal: AbortSignal,
-): Promise<OwnVideo> {
+): Promise<{ video: OwnVideo; issue?: string }> {
   let recording = await getRecording(id);
   if (!recording) throw new Stopped("limit", "This recording isn’t in this browser any more.");
 
@@ -229,14 +245,48 @@ async function run(
     }),
   );
   if (video.status !== "ready") video = await upload(id, video, file, exported, signal);
-  if (recording.shareWhenDone) await askForNotes(id, video, file);
+  const issue = recording.issue && (await report(id, recording.issue, video, signal));
+  // A fix needs no steps. A new issue does, and a name.
+  if (recording.issue ? !recording.issue.number : recording.shareWhenDone) await askForNotes(id, video, file, issue);
   await updateRecording(id, {
     exported: undefined,
     shareWhenDone: undefined,
     shared: { id: video.id, shareId: video.share_id, ready: true },
   });
   await removeShared(id);
-  return video;
+  return { video, issue };
+}
+
+/** Makes the issue this was recorded for, or shows that it's fixed. Returns its address. */
+async function report(id: string, about: ForIssue, video: OwnVideo, signal: AbortSignal) {
+  const { project: slug } = about;
+  let { number } = about;
+  if (!about.sent) {
+    const sent = number
+      ? await api.POST("/v1/projects/{slug}/issues/{number}/events", {
+          params: { path: { slug, number } },
+          body: { kind: "completed", body: "", video_id: video.id },
+          signal,
+        })
+      : await api.POST("/v1/projects/{slug}/issues", {
+          params: { path: { slug } },
+          body: {
+            title: about.title,
+            details: about.details ?? "",
+            area_id: about.areaId!,
+            assignee_id: about.assigneeId,
+            video_id: video.id,
+          },
+          signal,
+        });
+    if (sent.response.status === 404) {
+      throw new Stopped("limit", "You can’t open that project any more. The video is uploaded, and it’s in Videos.");
+    }
+    if (!sent.data) throw problem(sent.response.status, sent.error.message);
+    number = sent.data.number;
+    await updateRecording(id, { issue: { ...about, number, sent: true } });
+  }
+  return `/projects/${slug}/${number}`;
 }
 
 /** The transcript waits for the screen, but not longer than this. */
@@ -246,8 +296,8 @@ const LONGEST_READ_MS = 5 * 60_000;
  * Reads the screen and sends the sound, and the server does the rest. The video is already online, so
  * a problem here stops nothing: its page still offers to make them.
  */
-async function askForNotes(id: string, video: OwnVideo, file: File) {
-  const tell = (share: number) => set(id, { phase: "notes", share, video });
+async function askForNotes(id: string, video: OwnVideo, file: File, issue?: string) {
+  const tell = (share: number) => set(id, { phase: "notes", share, video, issue });
   tell(0);
   try {
     // First, so that the plan is made from what was shown too.

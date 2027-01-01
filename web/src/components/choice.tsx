@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui-sdk/react/select";
-import { Check, ChevronDown } from "lucide-react";
+import { CaretDownIcon, CheckIcon } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
 type ChoiceProps<T extends string> = {
@@ -19,21 +19,27 @@ type ChoiceProps<T extends string> = {
   icon?: ReactNode;
   /** Without a border, for use inside a row of quiet controls. */
   quiet?: boolean;
+  /** A value at the end of a line, which can be changed. */
+  plain?: boolean;
   disabled?: boolean;
 };
 
-export function Choice<T extends string>({ label, value, items, onChange, icon, quiet, disabled }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, value, items, onChange, icon, quiet, plain, disabled }: ChoiceProps<T>) {
   return (
     <Select items={items} value={value} disabled={disabled} onValueChange={(next) => onChange(next as T)}>
       <SelectTrigger
         aria-label={label}
-        className={`press flex h-10 max-w-full items-center gap-2 rounded-control px-3 text-left whitespace-nowrap pointer-coarse:h-11 ${
-          quiet ? "font-mono text-small hover:bg-raised" : "bg-surface ring-1 ring-inset ring-control-line hover:ring-text-2"
+        className={`press flex max-w-full items-center gap-2 rounded-control text-left whitespace-nowrap pointer-coarse:h-11 ${
+          plain
+            ? "relative left-2 h-8 min-w-0 gap-1.5 px-2 hover:bg-raised"
+            : quiet
+              ? "h-10 px-3 font-mono text-small hover:bg-raised"
+              : "h-10 bg-surface px-3 ring-1 ring-inset ring-control-line hover:ring-text-2"
         }`}
       >
         {icon}
         <SelectValue className="min-w-0 truncate" />
-        {!quiet && <ChevronDown aria-hidden size={16} strokeWidth={1.5} className="ml-auto shrink-0 text-text-2" />}
+        {!quiet && <CaretDownIcon aria-hidden size={plain ? 14 : 16} className="ml-auto shrink-0 text-text-2" />}
       </SelectTrigger>
       <SelectContent className="popup z-40 max-h-72 max-w-[calc(100vw-2rem)] min-w-(--anchor-width) overflow-y-auto rounded-control bg-raised p-1 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong">
         {items.map((item) => (
@@ -44,7 +50,7 @@ export function Choice<T extends string>({ label, value, items, onChange, icon, 
           >
             {item.label}
             <SelectItemIndicator>
-              <Check aria-hidden size={16} strokeWidth={1.5} />
+              <CheckIcon aria-hidden size={16} />
             </SelectItemIndicator>
           </SelectItem>
         ))}

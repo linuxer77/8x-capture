@@ -5,10 +5,12 @@ import { type FormEvent, useState, useTransition } from "react";
 import { Button } from "@/components/button";
 import { PasswordField } from "@/components/text-field";
 import { api } from "@/lib/api";
+import { useLoaded } from "@/lib/use-loaded";
 
 /** Asks for the password. Says nothing about the video. */
 export function Locked({ shareId }: { shareId: string }) {
   const router = useRouter();
+  const loaded = useLoaded();
   const [problem, setProblem] = useState<string>();
   const [checking, setChecking] = useState(false);
   const [opening, open] = useTransition();
@@ -41,7 +43,7 @@ export function Locked({ shareId }: { shareId: string }) {
           onEdit={() => setProblem(undefined)}
         />
       </div>
-      <Button type="submit" variant="primary" aria-disabled={busy} className="mt-5 w-full">
+      <Button type="submit" variant="primary" disabled={!loaded} aria-disabled={busy} className="mt-5 w-full">
         {busy ? "Opening…" : "Watch video"}
       </Button>
     </form>

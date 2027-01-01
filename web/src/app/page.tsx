@@ -1,15 +1,14 @@
 import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { Compare } from "@/components/landing/compare";
+import { Demo } from "@/components/landing/demo";
 import { Hero } from "@/components/landing/hero";
-import { PrismLight } from "@/components/prism-light";
+import { Spectrum } from "@/components/landing/spectrum";
+import { TryIt } from "@/components/landing/try-it";
 import { SiteHeader } from "@/components/site-header";
-import { StartRecording } from "@/components/start-recording";
 import { Unfinished } from "@/components/unfinished";
 
-const wide = "mx-auto w-[min(1200px,100%-2*var(--side))]";
-const gap = "mt-24 sm:mt-40";
+const wide = "mx-auto w-[min(1320px,100%-2*var(--side))]";
+const heading = "text-[clamp(1.875rem,3.4vw,3rem)] leading-[1.1] font-semibold tracking-[-0.018em] text-balance";
 
 export default function Home() {
   return (
@@ -21,211 +20,96 @@ export default function Home() {
         </div>
         <Hero />
 
-        <section id="how" className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-20`}>
-          <div className="relative w-full lg:order-first max-lg:order-last">
-            <PrismLight kind="fan" className="prism-drift -inset-x-[40%] -inset-y-[30%] opacity-60" />
-            <div className="prism-rim overflow-hidden rounded-video">
-              <Image
-                src="/demo/screen.webp"
-                alt="A paused video of a checkout page with a thin outline around its text. The TypeError line was tapped, and a bar says it was copied"
-                width={1560}
-                height={1078}
-                unoptimized
-                className="w-full"
+        <div id="how" className={`${wide} mt-24 grid gap-24 sm:mt-36 sm:gap-36`}>
+          <Tool
+            title="Hide what’s private"
+            demo={
+              <Demo
+                src="find"
+                label="The editor finds the names, emails and keys in a recording and covers them. One is switched back on."
               />
-            </div>
-          </div>
-          <div>
-            <Words title="Pause the video." rest="Copy what’s on it.">
-              An error, a command, a link. Tap it in the picture, and it’s copied.
-            </Words>
-            <dl className="mt-8 border-t border-line-strong">
-              <Point term="No more retyping">Tap a line, drag over a part, or copy all of it.</Point>
-              <Point term="Works for anyone">Whoever has the link can do it, without an account.</Point>
-              <Point term="Search it too">Type TypeError and land on the second it appeared.</Point>
-            </dl>
-          </div>
-        </section>
-
-        <section className={`${wide} ${gap} grid items-center gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-20`}>
-          <Words title="Point at the bug." rest="Mark the moment.">
-            Draw on the picture while you record, and mark a bug, change or decision.
-          </Words>
-          <div className="relative w-full max-w-[600px] justify-self-center">
-            <PrismLight kind="pool" className="prism-drift -inset-x-[45%] -inset-y-[40%] opacity-70" />
-            <div className="prism-rim overflow-hidden rounded-video">
-              <Image
-                src="/demo/record.webp"
-                alt="The recording window at 00:14: a red arrow drawn to the message of a failed export, above one row of controls and drawing tools"
-                width={1200}
-                height={753}
-                unoptimized
-                className="w-full"
+            }
+          >
+            Names, emails and keys are found and covered on your own computer.
+          </Tool>
+          <Tool
+            title="Hand it to someone"
+            demo={
+              <Demo
+                src="assign"
+                label="A recording is opened from a project’s list of issues, and given to a teammate called Sam."
               />
-            </div>
-          </div>
-        </section>
-
-        <section className={`${wide} ${gap}`}>
-          <Words title="Keep the original." rest="Share a clean copy.">
-            Hide things as you record, or turn off “Share when I stop” and edit first.
-          </Words>
-          <div className="relative">
-            <PrismLight kind="beam" className="prism-drift -inset-x-[14%] -top-[34%] h-[90%] opacity-60" />
-            <Compare />
-          </div>
-        </section>
-
-        <section className={`${wide} ${gap} grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20`}>
-          <Words title="Send a link." rest="Get answers back.">
-            Anyone can watch and comment without an account. Add a password or expiry.
-          </Words>
-          <div className="relative w-full max-w-[340px] justify-self-center">
-            <PrismLight kind="fan" className="prism-drift -inset-x-[130%] inset-y-[4%] opacity-70" />
-            <div className="prism-rim overflow-hidden rounded-[36px]">
-              <Image
-                src="/demo/phone.webp"
-                alt="The shared video on a phone, with the emails blurred, the key covered and a comment from Sam at 00:15"
-                width={780}
-                height={1840}
-                unoptimized
-                className="w-full"
+            }
+          >
+            The recording becomes an issue, with the video on top and one person to fix it.
+          </Tool>
+          <Tool
+            title="Watch the fix"
+            demo={
+              <Demo
+                src="fix"
+                label="Sam records the export working, which completes the issue. The person who reported it watches the fix."
               />
-            </div>
+            }
+          >
+            They record it working, and that completes the issue.
+          </Tool>
+          <div className="grid gap-x-8 gap-y-24 lg:grid-cols-2">
+            <Tool
+              small
+              title="Copy text from the video"
+              demo={
+                <Demo
+                  src="copy"
+                  label="Someone pauses a shared video, taps the error in the picture, and pastes it into a comment."
+                />
+              }
+            >
+              Tap the error in the picture and paste it anywhere.
+            </Tool>
+            <Tool
+              small
+              title="Ask instead of rewatching"
+              demo={
+                <Demo
+                  src="ask"
+                  label="A question about the video gets an answer with the times it’s about. A click on one goes there."
+                />
+              }
+            >
+              Ask what broke, and go to the second it happened.
+            </Tool>
           </div>
-        </section>
-
-        <section className={`${wide} ${gap} grid items-start gap-12 lg:grid-cols-[1fr_1.4fr] lg:gap-20`}>
-          <Words title="Say it once." rest="Hand over a plan.">
-            What you said, or only showed, becomes steps linked to the video.
-          </Words>
-          <picture>
-            <source media="(max-width: 640px)" srcSet="/demo/plan-phone.webp" />
-            <img
-              src="/demo/plan.webp"
-              alt="A plan with one step, fix Export all so it includes every customer, links to its moments, and checks for when it’s done"
-              loading="lazy"
-              className="w-full"
-            />
-          </picture>
-        </section>
-
-        <section id="privacy" className={`${wide} ${gap} relative`}>
-          <PrismLight
-            kind="fan"
-            className="prism-drift -top-[45%] -right-[30%] h-[110%] w-[95%] -scale-x-100 opacity-20"
-          />
-          <h2 className={heading}>What leaves your computer</h2>
-          <dl className="mt-11 border-t border-line-strong">
-            <Row term="Never">The original recording, and everything you trimmed or hid.</Row>
-            <Row term="When you share">
-              The finished copy, its title, bookmarks and the text on screen, stored in Mumbai until it expires or you delete it. By default, sent when you stop.
-            </Row>
-            <Row term="For the transcript">
-              The sound of the shared copy goes to Deepgram, which writes it down and doesn’t keep it.
-            </Row>
-            <Row term="For the handoff plan">
-              The title, transcript, bookmarks and text on screen go to DeepSeek through OpenDesign. Never the video.
-            </Row>
-            <Row term="For Ask AI">
-              The question goes to DeepSeek the same way, with the same text. We don’t keep the answer.
-            </Row>
-          </dl>
-        </section>
-
-        <section id="questions" className={`${wide} ${gap} grid gap-8 lg:grid-cols-[1fr_1.4fr] lg:gap-16`}>
-          <h2 className={heading}>What to know first</h2>
-          <div>
-            <Question title="Is the hidden part really gone?" open>
-              Yes, the shared copy is made again without it. For passwords and keys, use the solid box instead of the
-              blur.
-            </Question>
-            <Question title="Can I hide something while I’m recording?">
-              Yes. Pick Hide in the recording controls and drag over it. It’s covered in the shared copy from that
-              moment on. Pause first if it shouldn’t be seen at all.
-            </Question>
-            <Question title="Will it find private details for me?">
-              Yes, on your own computer: emails, keys, passwords and names. It can miss some, so check before you share.
-            </Question>
-            <Question title="What happens if my browser crashes?">
-              It’s saved every second. Open this site in the same browser to recover it, unless you cleared the
-              browser’s data.
-            </Question>
-            <Question title="Can the video be downloaded?">
-              By you, always, even without an account. By viewers, only if you turn that on.
-            </Question>
-            <Question title="What are the limits?">
-              30 minutes for each recording, and 25 shared videos or 2 GB in total. Each month, transcripts for 60 minutes of video, and 10 plans.
-            </Question>
-            <Question title="Which browsers work?">
-              Record in Chrome, Edge or Firefox on a computer. Firefox can’t record a single tab or the computer’s
-              sound.
-            </Question>
-          </div>
-        </section>
-
-        <section className={`${wide} ${gap} relative py-16 text-center`}>
-          <PrismLight kind="pool" className="prism-drift -inset-x-[12%] -inset-y-[70%] opacity-55" />
-          <h2 className={`${heading} mx-auto`}>Your next bug report can be a link.</h2>
-          <div className="mt-8">
-            <StartRecording className="h-12 px-6 text-[1.0625rem] pointer-coarse:h-12" />
-          </div>
-        </section>
-      </main>
-      <footer className="mt-24 border-t border-line text-small font-normal text-text-2 sm:mt-40">
-        <div className={`${wide} flex items-center justify-between gap-6 py-6`}>
-          <Image src="/logo.svg" alt="8x Capture" width={144} height={31} unoptimized />
-          <Link href="/status" className="text-link flex min-h-11 items-center">
-            See what’s running
-          </Link>
         </div>
+
+        <section id="try" className={`${wide} mt-24 sm:mt-36`}>
+          <h2 className={heading}>Try it here</h2>
+          <p className="mt-3 mb-8 max-w-[62ch] text-[1.125rem] leading-[1.7rem] text-text-2">
+            This is the real editor. Hide the emails, cut the start, or let it find what’s private.
+          </p>
+          <TryIt />
+        </section>
+
+        <Spectrum />
+      </main>
+      <footer className={`${wide} flex items-center justify-between gap-6 border-t border-line py-7 text-small text-text-2`}>
+        <Image src="/logo.svg" alt="8x Capture" width={144} height={31} unoptimized />
+        <p>Chrome, Edge and Firefox on a computer</p>
       </footer>
     </div>
   );
 }
 
-const heading = "max-w-[20ch] text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.03em]";
+type ToolProps = { title: string; demo: ReactNode; children: ReactNode; small?: boolean };
 
-function Words({ title, rest, children }: { title: string; rest: string; children: ReactNode }) {
+function Tool({ title, demo, children, small }: ToolProps) {
   return (
-    <div>
-      <h2 className={heading}>
-        {title} <span className="block text-text-2">{rest}</span>
-      </h2>
-      <p className="mt-6 max-w-[52ch] text-[1.1875rem] leading-[1.875rem] text-text-2">{children}</p>
-    </div>
-  );
-}
-
-function Point({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="border-b border-line py-4">
-      <dt className="font-medium">{term}</dt>
-      <dd className="mt-1 text-text-2">{children}</dd>
-    </div>
-  );
-}
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-x-16 gap-y-1 border-b border-line-strong py-5 text-[1.0625rem] leading-[1.6] lg:grid-cols-[1fr_1.4fr]">
-      <dt className="font-semibold">{term}</dt>
-      <dd className="max-w-[62ch] text-text-2">{children}</dd>
-    </div>
-  );
-}
-
-function Question({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
-  return (
-    <details open={open} className="group border-t border-line-strong last:border-b">
-      <summary className="flex cursor-pointer list-none justify-between gap-6 py-5 text-[1.125rem] font-semibold [&::-webkit-details-marker]:hidden">
-        {title}
-        <span aria-hidden className="text-2xl leading-none font-normal text-text-2">
-          <span className="group-open:hidden">+</span>
-          <span className="hidden group-open:inline">−</span>
-        </span>
-      </summary>
-      <p className="max-w-[62ch] pr-10 pb-6 text-[1.0625rem] leading-[1.6] text-text-2">{children}</p>
-    </details>
+    <section>
+      <div className={small ? "mb-6 grid gap-2" : "mb-8 grid gap-3"}>
+        <h2 className={small ? "text-[1.625rem] leading-[1.2] font-semibold tracking-[-0.015em]" : heading}>{title}</h2>
+        <p className="max-w-[62ch] text-[1.125rem] leading-[1.7rem] text-text-2">{children}</p>
+      </div>
+      {demo}
+    </section>
   );
 }

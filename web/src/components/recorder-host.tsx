@@ -50,5 +50,5 @@ export function RecorderHost() {
 
 /** The editor has its own use for the same keys. */
 function OnPage({ live }: { live: Live }) {
-  return <PageControls live={live} keys={usePathname() === "/record"} />;
+  return <PageControls live={live} keys={/^\/(record|projects\/[^/]+\/(new|\d+\/fix))$/.test(usePathname())} />;
 }

@@ -1,19 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoadingMark } from "@/components/loading-mark";
-import { StartRecording } from "@/components/start-recording";
 import { getVideos } from "@/lib/server-api";
 import { Library, type Shared } from "./library";
 
-export const metadata: Metadata = { title: "Recordings" };
+export const metadata: Metadata = { title: "Videos" };
 
 export default function LibraryPage({ searchParams }: PageProps<"/library">) {
   return (
-    <main className="mx-auto w-full max-w-[90rem] flex-1 px-5 pt-6 pb-24 sm:px-10 sm:pt-10">
-      <div className="mb-10 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mb-14">
-        <h1 className="page-title">Recordings</h1>
-        <StartRecording />
-      </div>
+    <main className="shell flex-1 pt-3 pb-24">
       <Suspense fallback={<LoadingMark />}>
         <Content searchParams={searchParams} />
       </Suspense>

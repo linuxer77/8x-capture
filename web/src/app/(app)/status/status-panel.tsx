@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, CircleX } from "lucide-react";
+import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/button";
 import { api, type Status } from "@/lib/api";
@@ -48,7 +48,7 @@ export function StatusPanel() {
         {!result && <p className="text-text-2">Checking…</p>}
         {result?.kind === "error" && (
           <p className="flex gap-3 text-danger" role="alert">
-            <CircleX aria-hidden size={20} strokeWidth={1.5} className="mt-px shrink-0" />
+            <XCircleIcon aria-hidden size={20} className="mt-px shrink-0" />
             {result.message}
           </p>
         )}
@@ -87,10 +87,10 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function HealthLabel({ health }: { health: Status["database"] }) {
   const ok = health === "ok";
-  const Icon = ok ? CircleCheck : CircleX;
+  const Icon = ok ? CheckCircleIcon : XCircleIcon;
   return (
     <span className={`inline-flex items-center gap-2 ${ok ? "text-success" : "text-danger"}`}>
-      <Icon aria-hidden size={16} strokeWidth={1.5} />
+      <Icon aria-hidden size={16} />
       {ok ? "Connected" : "Not reachable"}
     </span>
   );

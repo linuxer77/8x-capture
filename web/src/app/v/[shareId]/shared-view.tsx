@@ -2,18 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Download } from "lucide-react";
-import { AllowDownloads } from "@/components/allow-downloads";
+import { DownloadSimpleIcon } from "@phosphor-icons/react/ssr";
 import { shape, variants } from "@/components/button";
 import { CopyLink } from "@/components/copy-link";
-import { Expiry } from "@/components/expiry";
 import { LocalTime, useLocal } from "@/components/local-time";
 import { Notes, NotesLoading } from "@/components/notes";
 import { useComments } from "@/components/notes/use-comments";
 import { useNotes } from "@/components/notes/use-notes";
 import { useScreen } from "@/components/notes/use-screen";
-import { OwnVisibility } from "@/components/own-visibility";
 import { Player, type PlayerHandle } from "@/components/player";
+import { Sharing } from "@/components/sharing";
 import { VideoActions } from "@/components/video-actions";
 import { until } from "@/lib/format";
 import { api, type OwnVideo, type SharedVideo } from "@/lib/api";
@@ -71,7 +69,7 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   }
 
   // As large as fits with the title and the settings still in view.
-  const width = `max(30rem, calc((100dvh - 20rem) * ${video.width / video.height}))`;
+  const width = `max(30rem, calc((100dvh - 21.5rem) * ${video.width / video.height}))`;
   return (
     <div
       className="grid grid-cols-[minmax(0,var(--video))] justify-center gap-x-6 gap-y-10 lg:has-[>aside]:grid-cols-[minmax(0,var(--video))_minmax(20rem,1fr)] xl:gap-x-8 xl:has-[>aside]:grid-cols-[minmax(0,var(--video))_minmax(25rem,1fr)]"
@@ -122,12 +120,12 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
             </p>
           </div>
           {own ? (
-            <OwnerControls video={own} />
+            <OwnerControls video={own} commentsOn={comments?.on} onComments={loadComments} />
           ) : (
             video.downloads_on &&
             url && (
               <a href={`/api/v1/share/${shareId}/download`} className={`${shape} ${variants.secondary}`}>
-                <Download aria-hidden size={16} strokeWidth={1.5} />
+                <DownloadSimpleIcon aria-hidden size={16} />
                 Download
               </a>
             )
@@ -147,7 +145,16 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
           onQuery={setQuery}
           onShow={show}
           noDiscussion={noComments}
-          discussion={comments && { signedIn, data: comments, second, onChanged: loadComments }}
+          onRetry={() => void loadComments()}
+          discussion={
+            comments && {
+              signedIn,
+              data: comments,
+              second,
+              onWrite: () => player.current?.pause(),
+              onChanged: loadComments,
+            }
+          }
           getUrl={refresh}
           onSeek={seek}
           onChanged={async () => {
@@ -160,17 +167,15 @@ export function SharedView({ signedIn, shareId, video, startAt }: SharedViewProp
   );
 }
 
-function OwnerControls({ video }: { video: OwnVideo }) {
+type OwnerControlsProps = { video: OwnVideo; commentsOn?: boolean; onComments: () => Promise<void> };
+
+function OwnerControls({ video, commentsOn, onComments }: OwnerControlsProps) {
   const router = useRouter();
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <OwnVisibility video={video} onChanged={() => router.refresh()} />
-      <Expiry video={video} onChanged={() => router.refresh()} />
-      <AllowDownloads video={video} onChanged={() => router.refresh()} />
-      <div className="flex gap-3 max-sm:order-first max-sm:w-full max-sm:[&>button:first-child]:flex-1">
-        <CopyLink shareId={video.share_id} />
-        <VideoActions video={video} onRenamed={() => router.refresh()} onDeleted={() => router.push("/library")} />
-      </div>
+    <div className="flex items-center gap-2 max-sm:w-full max-sm:[&>button:first-child]:flex-1">
+      <CopyLink variant="primary" shareId={video.share_id} />
+      <Sharing video={video} commentsOn={commentsOn} onChanged={() => router.refresh()} onComments={onComments} />
+      <VideoActions video={video} onRenamed={() => router.refresh()} onDeleted={() => router.push("/library")} />
     </div>
   );
 }

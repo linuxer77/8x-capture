@@ -7,11 +7,9 @@ import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
 import { CopyText } from "@/components/copy-text";
 import { LocalTime } from "@/components/local-time";
-import { PrismLight } from "@/components/prism-light";
 import { TextField } from "@/components/text-field";
 import { type AgentKey, api, NO_CONNECTION } from "@/lib/api";
 
-const panel = "prism-rim relative isolate overflow-hidden rounded-video bg-surface";
 const code =
   "block rounded-control bg-canvas p-4 font-mono text-small font-normal whitespace-pre-wrap wrap-anywhere ring-1 ring-inset ring-line-strong";
 
@@ -45,11 +43,8 @@ export function Connect({ keys, url }: { keys: AgentKey[]; url: string }) {
 
   return (
     <>
-      <section aria-label="Connect an agent" className={panel}>
-        {!keys.length && !made && (
-          <PrismLight kind="fan" className="-top-[10%] -right-[20%] left-[35%] h-[60%] mask-b-from-50% opacity-45 max-sm:hidden" />
-        )}
-        <Step number={1} title="Create a key">
+      <section aria-label="Connect an agent" className="card">
+        <Step title="1. Create a key">
           {made ? (
             <div role="status">
               <p className="mb-4 text-text-2">Your key is ready. Copy it now, we can’t show it again.</p>
@@ -78,18 +73,18 @@ export function Connect({ keys, url }: { keys: AgentKey[]; url: string }) {
           )}
         </Step>
         <div className="border-t border-line">
-          <Step number={2} title="Add it to your agent">
+          <Step title="2. Add it to your agent">
             <Clients url={url} secret={made} />
           </Step>
         </div>
       </section>
 
       {keys.length > 0 && (
-        <section aria-labelledby="keys" className={panel}>
-          <h2 id="keys" className="border-b border-line px-5 py-4 text-title-3 sm:px-8">
+        <section aria-labelledby="keys">
+          <h2 id="keys" className="mb-3 font-medium">
             Your keys
           </h2>
-          <ul className="divide-y divide-line px-5 sm:px-8">
+          <ul className="card divide-y divide-line px-4">
             {keys.map(({ id, name, used_at }) => (
               <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <span className="min-w-0 flex-1 basis-40 wrap-anywhere">{name}</span>
@@ -114,16 +109,11 @@ export function Connect({ keys, url }: { keys: AgentKey[]; url: string }) {
   );
 }
 
-function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-5 gap-y-4 p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:p-8">
-      <span aria-hidden className="prism-rim grid size-8 place-items-center rounded-control bg-canvas font-mono text-small max-sm:hidden">
-        {number}
-      </span>
-      <div className="min-w-0">
-        <h2 className="mb-5 text-title-3 sm:mt-1">{title}</h2>
-        {children}
-      </div>
+    <div className="p-5">
+      <h2 className="mb-4 font-medium">{title}</h2>
+      {children}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 # 8x Capture: design system
 
 Status: agreed on 30 December 2026. This file wins over any installed skill.
-Based on `design/PROMPT.md`, `design/brand/README.md`, and a visual review of every image in `design/`.
+Based on a brief, the brand's own notes, and a visual review of every reference image. Those sources, in `design/`, are kept on our computer and aren't in the repository.
 Where those two disagree, the brand README wins: the symbol is **two opposing triangles forming an X**, not a single prism.
 
 ## 1. The idea
@@ -23,7 +23,7 @@ Where those two disagree, the brand README wins: the symbol is **two opposing tr
 
 ### The balance
 
-**Prism light belongs to the landing page.** Inside, the spectrum is only a thin edge on a few panels, and the light is only where someone starts: the first workspace, an invite, and connecting an agent. It never sits next to a picture as a wash, so that a recording keeps its own colours.
+**One set of colours, everywhere.** Blue, violet, magenta and coral: the light of the glass X. The landing page shows it at full strength. Inside, it's an edge, a line or a switch, and pictures of light are only where someone starts something. It never sits next to a recording as a wash, so that the recording keeps its own colours.
 
 ### Never
 
@@ -48,28 +48,29 @@ Gradient headlines, rainbow buttons, purple fog, cards inside cards, icon-and-te
 
 ### Spectrum
 
-Taken from the logo, always in this order:
+The light of the glass X, always in this order. The logo and the tab icon use the same four:
 
 ```css
 --spectrum: linear-gradient(100deg,
-  #fff 0%, #7deaff 16%, #9171ff 32%, #fff 50%, #ffb447 72%, #ff8cae 86%, #fff 100%);
+  #3f9dff, #8b5cff 34%, #e03cf2 68%, #ff5f7e);  /* blue, violet, magenta, coral */
 ```
 
-**On the landing page**, in four places:
-1. glass artwork
-2. prism light: pictures of white light split by glass, traced ray by ray (`design/demo/light.py`), always behind the content
-3. glass edges: pictures have a fine line that turns to colour at two corners
-4. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not. This one is also on shared videos
+**On the landing page:**
+1. the glass X at the top, with its beam
+2. the prism, once, at the end, where scrolling sends a white beam through it (`spectrum.tsx`). It's dark until the beam arrives, and the glass stays clear: all the colour is in the light. People can turn it (`prism.tsx`). Without a graphics chip it's a picture (`design/demo/art.py`) and the light is flat shapes
+   - The light is our own spectrum in seven shades, one for each step: coral at the top to blue at the bottom, the same as the glass X. The light is drawn as light: dense at the glass, thinner with distance, with shafts, haze and soft sides. Never flat bands. Each step's name is white, inside its colour. This is the one place where words stand on the spectrum
+   - Pointing at a colour widens and lights it, and shows its step. A click scrolls there
+   - It takes about two screens of scrolling. One small recording beside it goes through the same seven steps. At the end all seven are bright, and the white button is below the prism
+3. the outline of the header's button, a flat white box: Dashboard when signed in, Sign in when not
+4. the edge around the editor people can try
 
-**Inside**, on the notes beside a video and on the team screens:
-1. a glass edge around the panel or card
-2. the line under the open tab
-3. the outline of the one thing to do in a panel, on a dark button (`glass`)
-4. prism light where someone starts something: the first workspace, an invite, and connecting an agent. Never in an empty list, tab or card. Those get an icon or a first letter on a glass tile
+**Inside**, only as a small accent:
+1. the line under the open tab
+2. switches that are on, the played part of a video, and progress
 
-The logo keeps its colours everywhere. Progress and the played part of a video are white. On the other screens, glass artwork is grey.
+No pictures of light inside. The glass X is beside the sign-in form, and nowhere after it.
 
-Never on text, never as the fill of a button, and never as a flat gradient behind a page. Text over prism light has to stay as readable as on black.
+Never on text, never as the fill of a button, and never as a flat gradient behind a page. A person who opens a shared video sees a quiet **Sign in**, because they came to watch.
 
 Text selection is white at 24%. The text cursor, checkboxes and scrollbars use the neutrals above, never browser blue.
 
@@ -82,11 +83,12 @@ Always a colour **and** a word or icon.
 | `record` | `#FF5A52` | recording dot | 6.2 |
 | `danger` | `#FF8A84` | error text, delete | 8.4 |
 | `warning` | `#FFB447` | needs attention, expiring soon | 10.7 |
-| `success` | `#3DD68C` | uploaded, copied | 10.1 |
+| `success` | `#3DD68C` | uploaded, copied, an open issue | 10.1 |
+| `done` | `#A98BFF` | the icon of a completed issue, nothing else | 7.3 |
 
 White text on solid red was tested at 4.3:1, below the 4.5 minimum. So there are no solid red buttons: recording and delete use red on a dark surface.
 
-**Bookmark labels** are told apart by shape first: Bug ●, Change ◆, Decision ■. All are drawn in white so they do not compete with the timeline.
+**Bookmark labels** are told apart by shape first: a bug, two arrows that swap, and a tick in a circle. All are drawn in white so they do not compete with the timeline.
 
 ## 3. Type
 
@@ -95,9 +97,9 @@ White text on solid red was tested at 4.3:1, below the 4.5 minimum. So there are
 
 | Style | Size / line | Weight | Letter spacing | Use |
 |---|---|---|---|---|
-| `display` | clamp(44px, 6vw, 80px) / 1.0 | 600 | -0.04em | landing headline |
-| `title-1` | clamp(32px, 4vw, 52px) / 1.05 | 600 | -0.03em | landing sections |
-| `page-title` | clamp(28px, 3vw, 40px) / 1.1 | 600 | -0.03em | page titles inside the app |
+| landing headline | clamp(40px, 5.4vw, 80px) / 1.05 | 600 | -0.02em | one line on a computer |
+| landing sections | clamp(30px, 3.4vw, 48px) / 1.1 | 600 | -0.018em | one short line |
+| `page-title` | 26px / 1.2 | 600 | -0.025em | page titles inside the app |
 | `title-2` | 24 / 30 | 600 | -0.02em | section titles, sign-in and message pages |
 | `title-3` | 17 / 24 | 600 | -0.01em | panels, dialogs |
 | `body-lg` | 19 / 30 | 400 | 0 | landing text |
@@ -153,14 +155,13 @@ Heights: 32 small, 40 normal, 48 landing. On touch screens everything can be tap
 
 ```
 ┌────────────────────────────────────────┐
-│ ● 02:14 │ ⏸  ●  ◆  ■  ✎  ⊘ │ (■)       │
+│ ● 02:14  │  ⏸  │  bug  ⇄  tick  │  (■)  │
 └────────────────────────────────────────┘
 ```
 
-- One line, 366 by 52, icons only, each with its name on hover. The white circle stops.
+- One line, 372 by 52, icons only, each with its name on hover. The white circle stops.
 - The same bar sits at the bottom of our own page, on dark glass. In Chrome and Edge it is also a window above other apps. In Firefox that window only opens when asked for.
-- ✎ adds the tools to the same line, and the live picture above it: ✎ ↗ ▭, three colours, undo, clear and close. Closing clears the drawings and shrinks the window again.
-- ⊘ hides: drag over the live picture. Closing keeps it hidden, and the button stays white while anything is.
+- Pressing a bookmark saves the moment and puts a note field in the bar. It closes by itself after 6 seconds if nobody types.
 - A website can't make a window see-through or remove its title bar.
 - Red, yellow and blue are ink, chosen to stand out on any page. They aren't used anywhere else in the interface.
 
@@ -170,7 +171,7 @@ Heights: 32 small, 40 normal, 48 landing. On touch screens everything can be tap
 
 ### Timeline
 
-One shared component for the player and the editor.
+One shared component for the player and the editor. In the editor it's directly under the video, however long the list on the right gets.
 
 ```
  ●        ◆                   ■              bookmarks
@@ -187,17 +188,19 @@ One shared component for the player and the editor.
 ### Editor masks
 
 - **Paused:** the text in the picture gets a thin outline and can be tapped. The picture stays as it is.
+- **Draw while recording:** the pencil in the controls freezes the picture and the small window grows to show it, with pen, arrow, box, three colours, undo and Done. `Esc` is Done too. Where the desktop keeps that window small, the picture opens in our tab. The voice goes on, and the shared video holds the same picture meanwhile.
 - **Copy text:** the picture goes dark except for its text, which gets a thin white outline. A bar at the bottom says what to do and what was copied. On a phone the bar is under the picture.
 - **Hide:** the real blur or box in the preview, with a thin white outline while selected.
 - **Highlight:** everything outside is dimmed by 60%.
+- **Right-click or long press on the video** opens our own menu. On a hidden spot or the camera it's about that; anywhere else it hides, highlights, marks or trims right there, and copies the frame as it will be shared.
 - Handles look 10px and respond at 24px. Arrow keys move by 1px, or 10px with Shift.
 - Each mask has a named bar on the timeline: "Hide 1", "Highlight 1". Boxes that follow one thing share a row, and show their ends once selected.
 - **Find private details:** the result is a list with a switch for each thing, on at first. Private text is shown in mono, so that it can be compared letter by letter.
 
-### Top bar
+### Top bar of the landing page
 
-- Only on the landing page and on shared videos. No box around it, and it scrolls away with the page.
-- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. It's a flat white box outlined in the spectrum, on both pages.
+- On the landing page, and on a shared video for people who aren't signed in. No box around it, and it scrolls away with the page.
+- **Left:** the logo. **Centre:** the landing page's own sections. **Right:** one button, the way into the app: **Sign in**, or **Dashboard** when signed in. On the landing page it's a flat white box outlined in the spectrum. On a shared video it's plain text.
 
 ### Size inside
 
@@ -208,16 +211,33 @@ From 1340 wide, everything inside and on a shared video grows with the window, u
 - From 1024 wide: a panel on the right, at least 320 or 400 wide, as tall as the window and always in view. It scrolls inside, so the video never leaves. Below that it's under the video.
 - **Top:** search, then the tabs. **Bottom:** for the owner, reading the screen. The question and comment fields stay at the bottom of their tabs.
 
-### Sidebar
+### Sidebar inside
 
-- On every page inside, from the left edge, always in view. It replaces the top bar.
-- **Top:** the logo and the pages. **Bottom:** the person's name, which opens their account, and Sign out. Guests see Sign in and Sign up.
-- 224 wide with names. Below 1024 it's 64 wide with icons only. On a phone it's a bar along the bottom with four places.
-- Signing in from a page comes back to it. Sign-in pages have no sidebar.
+Calm like Notion: one quiet surface, and colour only where it says which thing is which. Built from shadcn's Sidebar (`components/shell`).
+
+- The sidebar is on black, and the page is a sheet beside it, one step lighter (`#0E0E10`) with a hairline.
+- **Top:** the logo, then **Search** (`Ctrl K`), which finds every video, project, issue and page by name.
+- **Middle:** **Record** with a red dot (not on a phone), Videos, Projects and MCP, then every project under its organization.
+- **Bottom:** the person, with Account, Organizations and Sign out. Guests see **Sign in** at the top right of the page.
+- The button at the top left, or `Ctrl B`, hides it, and that's remembered. Beside a video it starts hidden, because the video needs the width. On a phone it slides over the page.
+- A page is 76rem wide at most (`shell`). Only the page of a video is wider.
+
+### Small colours
+
+- A project has a tile with its first letter, a person has their initials, and an area is a tag. Each has one of our four colours, chosen by its name, so it's always the same one (`lib/tint.ts`).
+- They're flat and quiet, with light letters. Never the gradient, and never on a whole card.
+
+### Panels
+
+One kind: near black, a hairline around it, 12 round (`card`). Inside are quiet lines with the name in grey on the left and its value in white on the right. Between rows there is a hairline or only space, never a second box.
+
+### Nothing here yet
+
+A marker on a recording's timeline, a heading, one sentence, and the page's white button. The button isn't at the top as well.
 
 ### Video row or card
 
-Image, title, length, date, and a visibility label with icon: Private, Anyone with link, Password, or "Expires in 3h". Titles take up to two lines, then cut off, with the full title on hover and for screen readers.
+As a gallery or as a list, whichever they chose last. Image, title, length, date, and a visibility label with icon: Private, Anyone with link, Password, or "Expires in 3h". Titles take up to two lines, then cut off, with the full title on hover and for screen readers.
 
 ### Everything else
 
@@ -226,8 +246,8 @@ Image, title, length, date, and a visibility label with icon: Private, Anyone wi
 - **Toasts:** bottom centre, one at a time, never the only place an error appears.
 - **Tooltips:** only for icon buttons, with the shortcut as a keycap.
 - **Loading:** still placeholders shaped like the content. A spinner only for waits under 2 seconds, otherwise real progress.
-- **Behaviour** (focus, keyboard, dismissal) comes from UI SDK (`@ui-sdk/react`, exact version pinned because it is in beta). We only write the styling. Do not hand-build dialogs, menus, sliders or selects.
-- **Icons:** Lucide, 1.5px lines, 16 or 20px. No emoji as icons (reactions are the exception).
+- **Behaviour** (focus, keyboard, dismissal) comes from UI SDK (`@ui-sdk/react`, exact version pinned because it is in beta). The sidebar and the search come from shadcn (`components/ui`), in our colours. Do not hand-build dialogs, menus, sliders or selects.
+- **Icons:** Phosphor, 16 to 20px. Two-tone for places and states, filled for what's open and for play, plain lines inside buttons. No emoji as icons (reactions are the exception).
 
 ## 6. Motion
 
@@ -255,7 +275,7 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 - Dragging a mask or a trim handle follows the pointer exactly, with no easing.
 - Hover movement only on devices that can really hover.
 
-**The signature moment:** on the landing page, scrolling pulls the glass X apart. The real recording starts playing between the halves and grows until it fills the screen, then the page moves on. Scrolling back reverses it. With reduced motion it is simply open, and waits for Play.
+**The signature moment:** the landing page opens with the glass X closed. Within a second it opens by itself, and a film of the real app plays between its halves: a recording with its red dot and its time. Scrolling makes it bigger. Its four parts, Record, Hide, Assign and Fix, are buttons under it. With reduced motion it's simply open, and waits for Play.
 
 **Recording dot:** a slow 2-second pulse. It stays solid when paused.
 
@@ -270,55 +290,22 @@ Before adding motion, answer two questions. If either answer is weak, do not ani
 - The form is placed from the top, so it stays still when errors appear.
 - GitHub comes first, and only when it is set up. Errors sit under their field, and the first one gets focus.
 - `loading.svg` appears only when a wait passes 300ms.
-- `design/motion/prism.mp4` is saved for the landing page.
 
 ### Landing
 
-```
-┌───────────────────────────────────────────────────────────┐
-│ 8X Capture                         Sign in  [Start rec.]  │
-│                                                           │
-│                   Show the bug.                           │
-│              Keep the rest private.                       │
-│    Record in your browser. Blur what's private.           │
-│         The original never leaves your computer.          │
-│                    [ Start recording ]                    │
-│      Chrome, Edge and Firefox. No account to record.      │
-│   ┌───────────────────────────────────────────────────┐   │
-│   │             glass X, then the real demo           │   │
-└───┴───────────────────────────────────────────────────┴───┘
-```
+1. **Bug reports you can watch.** The glass X, which opens on a film of the whole flow without any scrolling.
+2. **The story, one film for each step:** hide what's private, hand it to someone, watch the fix. Then two smaller films beside each other: copying text from the video, and asking about it. Each has one heading and one short description.
+3. The real editor, on a ten-second sample, to try without an account. Nothing it does is saved or uploaded. Then the prism, the seven steps, and one last button where the light ends.
 
-Then one continuous story using the same recording, each step shown with the real interface:
+The films are the real app with an invented customer list (`design/demo/film.mjs`). `design/demo/cut.py` adds the pointer and the zooms, skips the waiting, and puts the controls where they are in a recording of a whole screen. Nobody's face is in them. Every film shows its first picture until it can play, and goes back to it if it can't.
 
-1. **Catch the bug.** The recording controls, with Bug pressed at 00:14.
-2. **Hide the email.** The editor, with a blur box over a customer's address.
-3. **Send the link.** The share page on a phone.
-4. **Hear back at 00:14.** A comment on that exact moment.
-5. **Hand it over.** The plan, with a step linked to 00:14.
+Descriptions are two lines at most on a computer.
 
-Headings are two short lines, and descriptions two lines at most on a computer.
-
-Then: a short, plain explanation of what stays on your computer and what is sent; common questions with honest limits; one final button.
-
-**Rule:** a section appears only when its feature is live. "Keep the rest private" can be used only once masks work. Until then the headline is **"Show the bug. Send the link."**
+**Rule:** a section appears only when its feature is live, and every film is the real product.
 
 ### Record
 
-One centred panel, nothing else on the page.
-
-```
-        ┌───────────── camera preview ────────────┐
-        └─────────────────────────────────────────┘
-        Mic      [MacBook microphone      ▾]  ▮▮▮▮▯▯
-        Camera   [Off                     ▾]
-        Tab audio                             [ on ]
-
-                 [ Choose what to record ]
-        You'll pick a tab, window or screen next.
-```
-
-After stopping, it goes straight to the editor.
+A large preview, and one row under it: the microphone, the camera, **Options**, and the white **Choose what to record**. The preview shows the camera, or says that only the screen is recorded. The microphone and camera are one button each, and name the device while they're on. Options holds what most people set once: sound from the tab, sharing and saving a file on Stop. One line under the row says what happens on Stop.
 
 ### Editor
 
@@ -341,37 +328,41 @@ After stopping, it goes straight to the editor.
 
 A permanent note by the title: "Only on this computer until you share."
 
-### Library
+### Videos
 
-- Unfinished local recordings first, in their own row, with **Recover** or **Continue upload**.
-- Then a grid: 3 columns, 2 on tablet, a simple list on phones.
-- As wide as the share page: 1440 at most.
-- The title and **Start recording** stay in the same place, with or without recordings.
-- "On this computer" and "Uploaded" are separate lists. A private recording offers **Manage access** first, the others **Copy link**. The rest is in the menu.
-- **Empty:** the glass X and what to expect. The one button is still at the top.
+- Unfinished recordings first, with **Recover** or **Continue upload**.
+- Then one grid, newest first: 3 columns, 2 on a tablet, 1 on a phone. Each video says under its title whether it's only on this computer, or who can see it. People look for a video, not for where it's stored.
+- A link icon copies the link. Everything else is in the menu. A private video has no link icon.
+- One line at the end says what would be lost by clearing the site's data.
 
-### Account
+### Account and organizations
 
-Name and email, then one row each for sign-in details, this browser and every device. Signing out everywhere asks first.
+- **Account:** lines of name and value, then signing out. Signing out everywhere asks first.
+- **Organization:** its projects, videos and people, as tabs. **Copy invite link** is its white button.
 
 ### Share page
 
-```
-┌───────────────────────────────────────┬──────────────────┐
-│                                       │ Comments         │
-│                video                  │ Transcript       │
-│                                       │ Plan             │
-├───────────────────────────────────────┤                  │
-│ Checkout total is wrong               │ 00:14  Sam       │
-│ Priya, 2 hours ago    Expires in 22h  │ Happens for me   │
-│ 👍 👀 🎉                              │ too, on Firefox  │
-│                                       │ [ Comment at… ]  │
-└───────────────────────────────────────┴──────────────────┘
-```
+- **Comments first**, open, with one box that says which second it's for. Writing pauses the video. The name is asked for only once someone writes.
+- **Transcript** beside it. Handoff, Ask AI and bookmarks are under **More**.
+- The owner has one white button, **Copy link**. Who can watch, expiry, downloads and comments are together under **Sharing**.
+- Pausing never puts anything over the picture. **Copy text** does, because it was asked for.
 
 On phones the video stays at the top and the tabs go below it. Branding is limited to the small mark. No popup asking viewers to sign up.
 
 Other states: still uploading, password needed, and unavailable. "Unavailable" uses the same words for private, expired, deleted and wrong links.
+
+### Projects and issues
+
+Built like GitHub, because the people using it already know where things are there.
+
+- **A project is like a repository:** `organization / project`, then Issues, Videos and Settings as tabs. The heading stays on every page of the project.
+- **The list:** find, then open and completed on the left and the filters on the right. One line per issue: its state, title and area, then its number, when and who. An issue with a video has a small picture of it at the end of its line.
+- **A new issue is one form:** title and details, what to record with, and the assignee and area at the side. It's sent with a recording, a video they have, or neither. On a phone the recording part isn't there.
+- **An issue:** title, number and state, then the video, and everything that happened on one line under it, with the box for a comment at the end. Comments are panels, everything else is a small line. Assignee and area are at the side.
+- **Complete** is the one white button. It asks how to show the fix: record it, use a video, or neither.
+- Open is green and completed is violet, only in the icon and always with a word.
+- Areas are tags in their own quiet colour.
+- Projects are cards: the tile, the name, its areas, and how much is open.
 
 ## 8. Words
 
@@ -395,8 +386,8 @@ Avoid: "Oops", "Something went wrong", exclamation marks, "seamless", "effortles
 ## 9. Image use
 
 - `hero.webp` (75 KB): demo poster and social image. Keep `hero.png` as the master and do not ship it.
-- `design/light/mark.svg`: tab icon and compact spaces. In a light theme the tab icon sits on a black tile, because the mark is white. The full logo is never narrower than 144px.
-- `prism.png`, `cube.png` and the screenshots are **reference only** and never appear on the site.
+- `mark.svg`: tab icon and compact spaces. In a light theme the tab icon sits on a black tile, because the mark is white. The full logo is never narrower than 144px.
+- `prism.png` ends the landing page, cut by `design/demo/art.py`. `cube.png` and the screenshots are **reference only**.
 - The demo must be a real 8x Capture recording with invented data.
 
 ## 10. What each resource adds

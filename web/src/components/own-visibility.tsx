@@ -20,7 +20,7 @@ export function OwnVisibility({ video, onChanged }: OwnVisibilityProps) {
   const [asking, setAsking] = useState(false);
   const value = wanted ?? video.visibility;
   const items: { value: Visibility | "change"; label: string }[] = [
-    ...(["link", "password", "private"] as const).map((value) => ({ value, label: visibilityLabels[value] })),
+    ...(["link", "password", "private"] as const).map((value) => ({ value, label: value === "private" && video.in_issue ? "Only you and its project" : visibilityLabels[value] })),
     ...(video.visibility === "password" ? [{ value: "change" as const, label: "Change password…" }] : []),
   ];
 

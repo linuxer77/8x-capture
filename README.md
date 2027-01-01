@@ -8,9 +8,9 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 ## What it does
 
 - **Record** a tab, window or screen with your microphone and camera, up to 30 minutes. Saved on your computer every second, and recovered after a crash
-- **Hide while recording.** Drag over something private, and the shared copy covers it from that moment
-- **Draw and mark** while recording. A one-line bar has a pen, arrows, boxes, and buttons for a bug, change or decision. In Chrome and Edge it also floats above other apps. Drawings can be removed afterwards
-- **Edit** in the browser: trim, blur or black out, highlight, move the camera
+- **Mark** a bug, change or decision while recording, with a note if you like. In Chrome and Edge the controls also float above other apps
+- **Projects and issues:** a project is one product, with areas like Frontend and Backend, for everyone in your organization or only some people. Record a bug in it and it becomes an issue: assign it, talk about it, and complete it with a video of the fix
+- **Edit** in the browser: trim, blur or black out, highlight, draw, move the camera
 - **Find private details:** one button looks for emails, keys, passwords and names on your own computer and hides them, also while the page scrolls. You then show what's fine
 - **Keep a copy:** download the finished video without an account, or have it saved every time you press Stop
 - **Press Stop and it's shared:** the link, transcript and handoff make themselves. Turn that off to edit first
@@ -24,9 +24,9 @@ A browser screen recorder for developers. Show the bug, hide what's private, sen
 ## Known limits
 
 - A recording lives in the browser until you download or share it. Clearing the browser's data deletes it
-- You draw on a live picture of the page, not on the page itself, because a website can't draw over other apps
 - Recording needs Chrome, Edge or Firefox on a computer. Firefox can't record a single tab or the computer's sound
 - Find private details can miss things, so watch the video before you share it. A busy recording takes about 1.5 times its length on a laptop
+- Nobody gets an email yet when an issue is assigned. It's at the top of their Projects page
 - A box you place yourself doesn't follow a page that scrolls, and nothing hides what you say
 - Preparing a video with a camera is slow: one minute can take 37 seconds on a laptop
 - Transcripts stop at 60 minutes of video a month per person, and plans at 10. Questions about a video stop at 40 an hour

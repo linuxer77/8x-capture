@@ -129,6 +129,29 @@ export function readFrames(video: Buffer, every = 1) {
   }
 }
 
+/** How much of each picture is red ink, from 0 to 1. */
+export function redness(video: Buffer, every = 1) {
+  const folder = mkdtempSync(join(tmpdir(), "capture-red-"));
+  const file = join(folder, "video.mp4");
+  const [width, height] = [320, 180];
+  try {
+    writeFileSync(file, video);
+    const pick = `select='not(mod(n,${every}))',scale=${width}:${height}`;
+    const output = ["-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"];
+    const raw = execFileSync("ffmpeg", ["-v", "error", "-ignore_editlist", "1", "-i", file, "-vf", pick, ...output], { maxBuffer: 1e9 });
+    const size = width * height * 3;
+    return Array.from({ length: raw.length / size }, (_, frame) => {
+      let red = 0;
+      for (let at = frame * size; at < (frame + 1) * size; at += 3) {
+        if (raw[at] > 180 && raw[at + 1] < 140 && raw[at + 2] < 140) red++;
+      }
+      return red / (width * height);
+    });
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
 /** Puts a finished recording in the browser, as if it had been made there. */
 export async function addRecording(page: Page, video: Buffer, durationMs: number, edits?: object) {
   await page.goto("/library");

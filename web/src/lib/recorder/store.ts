@@ -21,12 +21,32 @@ export type LocalRecording = {
   saveWhenDone?: boolean;
   /** They asked for a link, a transcript and a plan as soon as it's finished. */
   shareWhenDone?: boolean;
+  /** The issue it's recorded for. */
+  issue?: ForIssue;
   /** What to change in the shared copy. The recording itself is never changed. */
   edits?: Partial<Edits>;
   /** The finished copy waiting to be uploaded. Gone once the video is shared. */
   exported?: Exported;
+  /** Comes with the site, for people to try the editor on. Nothing about it is saved. */
+  sample?: string;
   /** The shared video made from this recording. */
   shared?: { id: string; shareId: string; ready: boolean };
+};
+
+/** A video becomes a new issue, or shows that an issue is fixed. */
+export type ForIssue = {
+  /** The project's name in an address. */
+  project: string;
+  projectName: string;
+  areaId?: string;
+  areaName?: string;
+  title?: string;
+  details?: string;
+  assigneeId?: string;
+  /** The issue's number, once there is one. */
+  number?: number;
+  /** It was sent, so it isn't sent again. */
+  sent?: boolean;
 };
 
 export type Exported = {
@@ -151,7 +171,12 @@ async function folder(id: string, create = false) {
 const fileName = (track: Track, codec: LocalRecording["codec"]) =>
   `${track}.${codec === "vp8" ? "webm" : "mp4"}`;
 
-export async function getFile({ id, codec }: LocalRecording, track: Track): Promise<File> {
+export async function getFile({ id, codec, sample }: LocalRecording, track: Track): Promise<File> {
+  if (sample) {
+    const reply = await fetch(sample);
+    if (!reply.ok) throw new Error(`The sample couldn't be loaded: ${reply.status}`);
+    return new File([await reply.blob()], fileName(track, codec));
+  }
   return (await (await folder(id)).getFileHandle(fileName(track, codec))).getFile();
 }
 
@@ -161,6 +186,9 @@ export type SharedFile = "export.mp4" | "poster.jpg";
 export async function openShared(id: string, name: SharedFile) {
   return (await folder(id)).getFileHandle(name, { create: true });
 }
+
+/** A sample was never recorded, so it has nowhere to put its finished copy yet. */
+export const makeRoom = (id: string) => folder(id, true);
 
 export async function removeShared(id: string) {
   const directory = await folder(id);

@@ -1,12 +1,17 @@
 "use client";
 
-import { Check, Link2 } from "lucide-react";
+import { CheckIcon, LinkSimpleIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState } from "react";
 import { Button, type variants } from "@/components/button";
 
-type CopyLinkProps = { shareId: string; variant?: keyof typeof variants };
+type CopyLinkProps = {
+  shareId: string;
+  variant?: keyof typeof variants;
+  /** Where there's only room for the picture of it. */
+  small?: boolean;
+};
 
-export function CopyLink({ shareId, variant }: CopyLinkProps) {
+export function CopyLink({ shareId, variant, small }: CopyLinkProps) {
   const [result, setResult] = useState<"copied" | "failed">();
 
   useEffect(() => {
@@ -24,11 +29,18 @@ export function CopyLink({ shareId, variant }: CopyLinkProps) {
     }
   }
 
-  const Icon = result === "copied" ? Check : Link2;
+  const Icon = result === "copied" ? CheckIcon : LinkSimpleIcon;
+  const text = result === "copied" ? "Link copied" : result === "failed" ? "Couldn’t copy" : "Copy link";
   return (
-    <Button variant={variant} onClick={() => void copy()} aria-live="polite">
-      <Icon aria-hidden size={16} strokeWidth={1.5} />
-      {result === "copied" ? "Link copied" : result === "failed" ? "Couldn’t copy" : "Copy link"}
+    <Button
+      variant={small ? "bare" : variant}
+      title={small ? text : undefined}
+      onClick={() => void copy()}
+      aria-live="polite"
+      className={small && result === "copied" ? "text-success!" : ""}
+    >
+      <Icon aria-hidden size={16} />
+      <span className={small ? "sr-only" : undefined}>{text}</span>
     </Button>
   );
 }

@@ -12,7 +12,7 @@ export type User = components["schemas"]["User"];
 const api = createClient<paths>({ baseUrl: process.env.API_URL });
 
 /** The signed-in person, or null. Throws when the API can't be reached. */
-export async function getUser(): Promise<User | null> {
+export const getUser = cache(async (): Promise<User | null> => {
   await connection();
   const cookie = (await cookies()).toString();
   if (!cookie) return null;
@@ -23,7 +23,7 @@ export async function getUser(): Promise<User | null> {
   if (data) return data;
   if (response.status === 401) return null;
   throw new Error(`The API answered ${response.status}`);
-}
+});
 
 /** GitHub sign-in is offered only when the server has it set up. */
 export async function hasGithub(): Promise<boolean> {
@@ -101,3 +101,32 @@ export async function getVideos(cursor?: string): Promise<VideoPage | null> {
   if (response.status === 401) return null;
   throw new Error(`The API answered ${response.status}`);
 }
+
+type Answer<T> = { data?: T; response: Response };
+
+/** What the API says to the signed-in person. "signed-out", or null when it doesn't exist for them. */
+async function asked<T>(ask: (options: { headers: { cookie: string }; cache: "no-store" }) => Promise<Answer<T>>) {
+  await connection();
+  const { data, response } = await ask({ headers: { cookie: (await cookies()).toString() }, cache: "no-store" });
+  if (data) return data;
+  if (response.status === 401) return "signed-out";
+  if (response.status === 404 || response.status === 400) return null;
+  throw new Error(`The API answered ${response.status}`);
+}
+
+export const getProjects = cache(() => asked((options) => api.GET("/v1/projects", options)));
+
+/** Open issues assigned to them, in every project. */
+export const getMyIssues = () => asked((options) => api.GET("/v1/issues", options));
+
+export const getProject = cache((slug: string) =>
+  asked((options) => api.GET("/v1/projects/{slug}", { params: { path: { slug } }, ...options })),
+);
+
+export const getIssues = cache((slug: string) =>
+  asked((options) => api.GET("/v1/projects/{slug}/issues", { params: { path: { slug } }, ...options })),
+);
+
+export const getIssue = cache((slug: string, number: number) =>
+  asked((options) => api.GET("/v1/projects/{slug}/issues/{number}", { params: { path: { slug, number } }, ...options })),
+);

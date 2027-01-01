@@ -23,6 +23,7 @@ use crate::{
     auth::{CurrentUser, Limit, hash_token, random_token},
     comments,
     error::{ApiError, ApiJson, ErrorBody},
+    issues::{self, EventKind},
     notes,
     videos::{Video, bookmarks_of},
 };
@@ -219,6 +220,17 @@ fn tools() -> Value {
         "required": ["video"],
         "additionalProperties": false,
     });
+    let project = json!({
+        "type": "object",
+        "properties": { "project": { "type": "string", "description": "A project's link, or the last part of it. Leave it out for the issues assigned to this person." } },
+        "additionalProperties": false,
+    });
+    let issue = json!({
+        "type": "object",
+        "properties": { "issue": { "type": "string", "description": "The issue's link, or its id from list_issues." } },
+        "required": ["issue"],
+        "additionalProperties": false,
+    });
     let search = json!({
         "type": "object",
         "properties": { "search": { "type": "string", "description": "Only videos with this in the title, the transcript or the text on screen." } },
@@ -234,7 +246,7 @@ fn tools() -> Value {
         tool(
             "list_videos",
             "List videos",
-            "The newest 50 videos of the person and their workspaces, and whether each has a transcript, text on screen and a handoff.",
+            "The newest 50 videos of the person and their teams, and whether each has a transcript, text on screen and a handoff.",
             &search
         ),
         tool(
@@ -261,6 +273,18 @@ fn tools() -> Value {
             "What people wrote about a video, with the moment each comment is about.",
             &video
         ),
+        tool(
+            "list_issues",
+            "List issues",
+            "Open issues: the ones assigned to this person, or all in one project.",
+            &project
+        ),
+        tool(
+            "get_issue",
+            "Get issue",
+            "One issue: what was reported, who has it, the comments, and the video that shows it. Use get_handoff and get_screen_text on its video for the steps and the exact error text.",
+            &issue
+        ),
     ])
 }
 
@@ -282,6 +306,12 @@ async fn run(state: &AppState, user: Uuid, tool: &str, input: &Value) -> Result<
     if tool == "list_videos" {
         let search = input["search"].as_str().map(str::trim).filter(|text| !text.is_empty());
         return list(state, user, search, site).await;
+    }
+    if tool == "list_issues" {
+        return list_issues(state, user, input["project"].as_str(), site).await;
+    }
+    if tool == "get_issue" {
+        return get_issue(state, user, input["issue"].as_str().unwrap_or_default(), site).await;
     }
     if !matches!(tool, "get_handoff" | "get_transcript" | "get_screen_text" | "get_comments") {
         return Err(Trouble::NoSuchTool);
@@ -353,6 +383,110 @@ async fn run(state: &AppState, user: Uuid, tool: &str, input: &Value) -> Result<
                     writeln!(text, "- {} {who}: {}", moment(&link, comment.at_ms), comment.body);
             }
         }
+    }
+    Ok(text)
+}
+
+const NO_PROJECT: Trouble =
+    Trouble::Tell("There's no such project or issue, or this person can't open it.");
+
+/// The parts of a project's or an issue's address after `/projects/`.
+fn place(given: &str) -> Vec<&str> {
+    let end = given.trim().rsplit("/projects/").next().unwrap_or_default();
+    end.split(['?', '#']).next().unwrap_or_default().split('/').collect()
+}
+
+async fn open(state: &AppState, slug: &str, user: Uuid) -> Result<access::InProject, Trouble> {
+    access::project(&state.db, slug, user).await.map_err(|error| match error {
+        ApiError::NotFound => NO_PROJECT,
+        other => Trouble::Api(other),
+    })
+}
+
+async fn list_issues(
+    state: &AppState,
+    user: Uuid,
+    project: Option<&str>,
+    site: &str,
+) -> Result<String, Trouble> {
+    let all = match project.filter(|given| !given.trim().is_empty()) {
+        Some(given) => {
+            let project = open(state, place(given)[0], user).await?;
+            access::issues_in(&state.db, &project).await?
+        }
+        None => access::issues_of(&state.db, user).await?,
+    };
+    let mut text = String::new();
+    for issue in all.iter().filter(|issue| !issue.done) {
+        let _ = writeln!(
+            text,
+            "- {} ({} #{}, {}, {})\n  id: {}/{}\n  {site}/projects/{}/{}",
+            issue.title,
+            issue.project_name,
+            issue.number,
+            issue.area_name.as_deref().unwrap_or("no area"),
+            issue.assignee_name.as_deref().unwrap_or("nobody has it"),
+            issue.project,
+            issue.number,
+            issue.project,
+            issue.number,
+        );
+    }
+    Ok(if text.is_empty() { "No open issues.".into() } else { text })
+}
+
+async fn get_issue(
+    state: &AppState,
+    user: Uuid,
+    given: &str,
+    site: &str,
+) -> Result<String, Trouble> {
+    let [slug, number] = place(given)[..] else { return Err(NO_PROJECT) };
+    let number = number.parse().map_err(|_| NO_PROJECT)?;
+    let project = open(state, slug, user).await?;
+    let issue =
+        issues::read(&state.db, &project, number, user).await.map_err(|error| match error {
+            ApiError::NotFound => NO_PROJECT,
+            other => Trouble::Api(other),
+        })?;
+    let about = &issue.summary;
+    let mut text = format!(
+        "# {} (#{number})\n\n{}, {}. Reported by {}. {}.\n{site}/projects/{slug}/{number}\n",
+        about.title,
+        about.project_name,
+        about.area_name.as_deref().unwrap_or("no area"),
+        about.reporter_name,
+        match (&about.assignee_name, about.done) {
+            (_, true) => "Completed".into(),
+            (Some(name), _) => format!("Open, assigned to {name}"),
+            (None, _) => "Open, assigned to nobody".into(),
+        },
+    );
+    let video = about.share_id.as_ref().map(|id| format!("{site}/v/{id}"));
+    if let Some(link) = &video {
+        let _ = writeln!(text, "Video: {link}");
+    }
+    if !issue.details.is_empty() {
+        let _ = writeln!(text, "\n{}", issue.details);
+    }
+    let written: Vec<_> = issue
+        .events
+        .iter()
+        .filter(|event| !matches!(event.kind, EventKind::Assigned | EventKind::Moved))
+        .collect();
+    if !written.is_empty() {
+        text.push_str("\n## What happened\n\n");
+    }
+    for event in written {
+        let at = event.at_ms.zip(video.as_ref()).map(|(ms, link)| format!("{} ", moment(link, ms)));
+        let did = match event.kind {
+            EventKind::Completed => " completed it",
+            EventKind::Reopened => " opened it again",
+            _ => "",
+        };
+        let proof = event.share_id.as_ref().map(|id| format!(" Video: {site}/v/{id}"));
+        let (at, proof) = (at.unwrap_or_default(), proof.unwrap_or_default());
+        let _ = writeln!(text, "- {at}{}{did}: {}{proof}", event.author_name, event.body);
     }
     Ok(text)
 }

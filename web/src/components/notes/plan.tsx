@@ -9,7 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@ui-sdk/react/dialog";
-import { ListChecks, Trash2 } from "lucide-react";
+import { ListChecksIcon, TrashIcon } from "@phosphor-icons/react/ssr";
 import { type ReactNode, useState } from "react";
 import { Blank } from "@/components/blank";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
@@ -51,7 +51,7 @@ export function Plan(props: PlanProps) {
     await onChanged();
   }
 
-  const ask = (label: string, first = false) => <Ask {...props} label={label} first={first} onSend={() => void start()} />;
+  const ask = (label: string) => <Ask {...props} label={label} onSend={() => void start()} />;
   if (status === "ready" && plan) return <Ready {...props} plan={plan} again={ask("Create again")} />;
   if (status === "working") {
     return <p role="status">DeepSeek is writing the plan. You can leave this page.</p>;
@@ -59,7 +59,7 @@ export function Plan(props: PlanProps) {
   const enough = notes.lines.length > 0 || !!notes.screen_lines || bookmarks.some(({ note }) => note);
   return (
     <Blank
-      icon={ListChecks}
+      icon={ListChecksIcon}
       title={
         status === "refused"
           ? "DeepSeek declined to write a plan"
@@ -67,7 +67,7 @@ export function Plan(props: PlanProps) {
             ? "The plan couldn’t be made"
             : "Turn this into steps"
       }
-      action={enough && ask(status ? "Try again" : "Create a plan", true)}
+      action={enough && ask(status ? "Try again" : "Create a plan")}
     >
       <p>
         {status
@@ -87,7 +87,7 @@ export function Plan(props: PlanProps) {
 }
 
 /** Shows exactly what will be sent, before anything is. */
-function Ask({ title, notes, bookmarks, screen, label, first, onSend }: PlanProps & { label: string; first: boolean; onSend: () => void }) {
+function Ask({ title, notes, bookmarks, screen, label, onSend }: PlanProps & { label: string; onSend: () => void }) {
   const moments = [
     ...notes.lines.map(({ start_ms, text }) => ({ at: start_ms, what: text as ReactNode })),
     ...told(screen).map(({ at, text }) => ({
@@ -101,8 +101,10 @@ function Ask({ title, notes, bookmarks, screen, label, first, onSend }: PlanProp
     ...bookmarks.map(({ at_ms, label, note }) => ({
       at: at_ms,
       what: (
-        <span className="inline-flex items-baseline gap-2">
-          <BookmarkMark label={label} size={10} />
+        <span className="inline-flex items-start gap-2">
+          <span className="grid h-lh place-items-center">
+            <BookmarkMark label={label} size={16} />
+          </span>
           {bookmarkLabels[label]}
           {note && `: ${note}`}
         </span>
@@ -111,7 +113,7 @@ function Ask({ title, notes, bookmarks, screen, label, first, onSend }: PlanProp
   ].sort((a, b) => a.at - b.at);
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant={first ? "glass" : "secondary"} />}>{label}</DialogTrigger>
+      <DialogTrigger render={<Button />}>{label}</DialogTrigger>
       <DialogBackdrop className="fixed inset-0 z-20 bg-black/70 transition-opacity duration-(--dur-base) data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <DialogContent className="popup fixed top-1/2 left-1/2 z-30 flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(35rem,calc(100vw-2rem))] -translate-1/2 flex-col rounded-panel bg-surface p-6 shadow-[0_16px_48px_rgb(0_0_0/0.6)] ring-1 ring-line-strong outline-none">
         <DialogTitle className="text-title-3">Send this to DeepSeek?</DialogTitle>
@@ -172,6 +174,31 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
 
   return (
     <article className="max-w-[70ch]">
+      <PlanText plan={plan} onSeek={onSeek} />
+      <div className="mt-8 flex flex-wrap gap-3">
+        <MarkdownButtons
+          name={`${title} handoff`}
+          write={() => toMarkdown(title, plan, `${location.origin}/v/${shareId}`)}
+        />
+        {videoId && (
+          <>
+            <Button onClick={() => setEditing(true)}>Edit</Button>
+            {again}
+            <Confirm action="Remove" label="Remove plan" title="Remove the plan?" onConfirm={remove}>
+              Your changes to it are lost too.
+            </Confirm>
+          </>
+        )}
+      </div>
+      <p className="mt-4 text-small font-normal text-text-2">Written by AI from what was said and shown. Check it before you build.</p>
+    </article>
+  );
+}
+
+/** What to do, and where in the video to see why. */
+export function PlanText({ plan, onSeek }: { plan: PlanBody; onSeek: (ms: number) => void }) {
+  return (
+    <>
       <p className="text-title-3 wrap-anywhere">{plan.goal}</p>
       {plan.steps.length > 0 && (
         <ol className="mt-6 grid gap-6">
@@ -195,23 +222,7 @@ function Ready(props: PlanProps & { plan: PlanBody; again: ReactNode }) {
       )}
       <List heading="Done when" items={plan.acceptance_checks} />
       <List heading="Open questions" items={plan.open_questions} />
-      <div className="mt-8 flex flex-wrap gap-3">
-        <MarkdownButtons
-          name={`${title} handoff`}
-          write={() => toMarkdown(title, plan, `${location.origin}/v/${shareId}`)}
-        />
-        {videoId && (
-          <>
-            <Button onClick={() => setEditing(true)}>Edit</Button>
-            {again}
-            <Confirm action="Remove" label="Remove plan" title="Remove the plan?" onConfirm={remove}>
-              Your changes to it are lost too.
-            </Confirm>
-          </>
-        )}
-      </div>
-      <p className="mt-4 text-small font-normal text-text-2">Written by AI from what was said and shown. Check it before you build.</p>
-    </article>
+    </>
   );
 }
 
@@ -282,7 +293,7 @@ function Edit({ videoId, plan, onDone }: EditProps) {
             className="justify-self-start"
             onClick={() => setSteps(steps.filter(({ key }) => key !== step.key))}
           >
-            <Trash2 aria-hidden size={16} strokeWidth={1.5} />
+            <TrashIcon aria-hidden size={16} />
             Remove step {index + 1}
           </Button>
         </fieldset>

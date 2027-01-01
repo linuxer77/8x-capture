@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  redirects: async () => [
+    { source: "/workspaces/:path*", destination: "/organizations/:path*", permanent: true },
+  ],
   // The browser only ever talks to our own address, so sign-in cookies stay
   // first-party and the API needs no cross-site setup.
   rewrites: async () => [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }],

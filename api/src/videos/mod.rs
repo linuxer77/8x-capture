@@ -63,6 +63,9 @@ pub struct Video {
     pub comments_on: bool,
     pub downloads_on: bool,
     pub workspace_id: Option<Uuid>,
+    /// Only known where it was asked for.
+    #[sqlx(default)]
+    pub in_issue: bool,
 }
 
 impl Video {
@@ -130,6 +133,8 @@ pub struct OwnVideo {
     /// Its members can watch it too.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace_id: Option<Uuid>,
+    /// Everyone in that issue's project can watch it too.
+    pub in_issue: bool,
 }
 
 fn status(name: &str) -> VideoStatus {
@@ -159,6 +164,7 @@ impl From<Video> for OwnVideo {
             created_at: video.created_at,
             expires_at: video.expires_at,
             workspace_id: video.workspace_id,
+            in_issue: video.in_issue,
         }
     }
 }
@@ -166,7 +172,7 @@ impl From<Video> for OwnVideo {
 /// Someone else's video, or an expired one, looks exactly like one that doesn't exist.
 pub async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<Video, ApiError> {
     sqlx::query_as(
-        "SELECT * FROM videos WHERE id = $1 AND owner_id = $2
+        "SELECT *, videos.in_issue FROM videos WHERE id = $1 AND owner_id = $2
          AND (expires_at IS NULL OR expires_at > now())",
     )
     .bind(id)
@@ -178,7 +184,10 @@ pub async fn owned(db: &PgPool, id: Uuid, owner: Uuid) -> Result<Video, ApiError
 
 /// For work that isn't done on anyone's request.
 pub async fn by_id(db: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Video, sqlx::Error> {
-    sqlx::query_as("SELECT * FROM videos WHERE id = $1").bind(id).fetch_one(db).await
+    sqlx::query_as("SELECT *, videos.in_issue FROM videos WHERE id = $1")
+        .bind(id)
+        .fetch_one(db)
+        .await
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -209,7 +218,7 @@ pub async fn list(
     Query(page): Query<Page>,
 ) -> Result<Response, ApiError> {
     let mut videos: Vec<Video> = sqlx::query_as(
-        "SELECT * FROM videos WHERE owner_id = $1 AND ($2::uuid IS NULL OR id < $2)
+        "SELECT *, videos.in_issue FROM videos WHERE owner_id = $1 AND ($2::uuid IS NULL OR id < $2)
              AND (expires_at IS NULL OR expires_at > now())
          ORDER BY id DESC LIMIT $3",
     )
@@ -280,7 +289,7 @@ pub async fn change(
     };
     let mut change = state.db.begin().await?;
     let before: Video = sqlx::query_as(
-        "SELECT * FROM videos WHERE id = $1 AND owner_id = $2
+        "SELECT *, videos.in_issue FROM videos WHERE id = $1 AND owner_id = $2
          AND (expires_at IS NULL OR expires_at > now()) FOR UPDATE",
     )
     .bind(id)
@@ -311,7 +320,7 @@ pub async fn change(
              password_hash = CASE WHEN $3 = 'password' THEN coalesce($4, password_hash) END,
              comments_on = coalesce($5, comments_on),
              downloads_on = coalesce($6, downloads_on)
-         WHERE id = $1 RETURNING *",
+         WHERE id = $1 RETURNING *, videos.in_issue",
     )
     .bind(id)
     .bind(title)
@@ -362,7 +371,7 @@ pub async fn set_expiry(
     let video: Option<Video> = sqlx::query_as(
         "UPDATE videos SET expires_at = $3
          WHERE id = $1 AND owner_id = $2 AND (expires_at IS NULL OR expires_at > now())
-         RETURNING *",
+         RETURNING *, videos.in_issue",
     )
     .bind(id)
     .bind(user)
@@ -454,7 +463,7 @@ fn attachment(title: &str) -> String {
     format!("attachment; filename=\"video.mp4\"; filename*=UTF-8''{encoded}")
 }
 
-fn valid_title(title: &str) -> Result<String, ApiError> {
+pub fn valid_title(title: &str) -> Result<String, ApiError> {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() {
         return Err(ApiError::Invalid {

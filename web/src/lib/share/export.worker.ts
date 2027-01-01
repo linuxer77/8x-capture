@@ -16,7 +16,7 @@ import {
   type VideoSample,
   VideoSampleSink,
 } from "mediabunny";
-import { type Edits, editsOf, fingerprint, isTrimmed } from "../edits";
+import { type Edits, editsOf, fingerprint, isTrimmed, pictureTime } from "../edits";
 import { drawingsAt, makePainter, masksAt, outputSize } from "../paint";
 import { type Exported, getFile, type LocalRecording, openShared } from "../recorder/store";
 
@@ -50,6 +50,10 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
   const whole = await screen.computeDuration();
   const made = fingerprint(edits);
   const trimmed = isTrimmed(edits, recording.durationMs / 1000);
+  // The file can be a little longer than the time that was counted. What was hidden
+  // or frozen until the end is held through that too.
+  const counted = recording.durationMs / 1000;
+  for (const item of [...edits.masks, ...edits.freezes]) if (item.end >= counted - 0.001) item.end = whole + 1;
   if (!trimmed) edits.end = whole;
   edits.end = Math.min(edits.end, whole);
   const duration = edits.end - edits.start;
@@ -65,7 +69,8 @@ async function exportVideo(recording: LocalRecording): Promise<Exported> {
   try {
     // H.264 with no changes is copied as it is. Everything else is redrawn. A trim
     // has to be: copying it would leave the frames before the cut inside the file.
-    const plain = recording.codec === "h264" && !face && !trimmed && !edits.masks.length && !edits.drawings.length;
+    const changed = [edits.masks, edits.drawings, edits.freezes].some(({ length }) => length);
+    const plain = recording.codec === "h264" && !face && !trimmed && !changed;
     const picture = plain ? await copied(video) : await redrawn(video, face, recording, edits);
     output.addVideoTrack(picture.source, { maximumPacketCount: picture.most });
 
@@ -170,14 +175,14 @@ async function redrawn(
     most: steps + 1,
     async write(before: Before) {
       const delay = recording.cameraDelayMs / 1000;
-      const screens = follow(video, edits.start);
+      const screens = follow(video, pictureTime(edits, edits.start));
       const faces = face ? follow(face, Math.max(0, edits.start - delay)) : undefined;
       let last = -Infinity;
       let lastDrawn = "";
       for (let index = 0; index < steps; index++) {
         const time = index * FRAME;
         const original = edits.start + time;
-        const screen = await screens.at(original);
+        const screen = await screens.at(pictureTime(edits, original));
         const person = await faces?.at(original - delay);
         const drawn = [
           ...masksAt(edits, original).map(({ id }) => id),

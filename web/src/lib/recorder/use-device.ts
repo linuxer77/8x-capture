@@ -146,8 +146,8 @@ export function useDevice(kind: Kind) {
       if (track.current) return;
       if (permission?.state !== "granted") return patch({ state: "unasked" });
       const last = remembered(kind);
-      // A camera starts only for someone who chose one before.
-      if (last === OFF || (kind === "camera" && !last)) {
+      // A camera never starts by itself. It's turned on for each recording.
+      if (last === OFF || kind === "camera") {
         await list();
       } else {
         await open(last);
@@ -171,7 +171,8 @@ export function useDevice(kind: Kind) {
     async (id: string) => {
       if (id === OFF) {
         close();
-        remember(kind, OFF);
+        // Which camera it was is still worth knowing next time.
+        if (kind === "microphone") remember(kind, OFF);
         patch({ selected: OFF, track: undefined, problem: undefined });
         return;
       }
@@ -183,7 +184,8 @@ export function useDevice(kind: Kind) {
 
   const turnOn = useCallback(async () => {
     patch({ state: "asking", problem: undefined });
-    const opened = await open();
+    const last = remembered(kind);
+    const opened = await open(last === OFF ? undefined : last);
     if (opened) remember(kind, opened);
   }, [kind, open, patch]);
 

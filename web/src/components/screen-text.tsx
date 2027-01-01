@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { XIcon } from "@phosphor-icons/react/ssr";
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useId, useMemo, useState } from "react";
 import type { ScreenLine } from "@/lib/api";
 
@@ -109,10 +109,11 @@ export function CopyFromPicture({ looked: { lines, failed, quiet }, ratio, full,
 
   const none = failed || lines?.length === 0;
   if (quiet && !lines?.length) return null;
-  const over = full || quiet;
+  // Pausing alone shows only the outlines. The bar would cover what people paused to see.
+  const silent = quiet && !copied;
   return (
     <>
-      <OverPicture ratio={ratio} above={over ? undefined : "max-sm:bottom-12"}>
+      <OverPicture ratio={ratio} above={full || silent ? undefined : "bottom-12"}>
         {!quiet && <svg aria-hidden viewBox="0 0 1 1" preserveAspectRatio="none" className="text-lit absolute inset-0 size-full">
           <mask id={hole}>
             <rect width="1" height="1" fill="#fff" />
@@ -153,12 +154,12 @@ export function CopyFromPicture({ looked: { lines, failed, quiet }, ratio, full,
           </div>
         )}
       </OverPicture>
-      {/* Under the picture on a phone, where it would cover too much of it. */}
+      {/* Under the picture, so that it never covers what someone wants to copy. */}
       <div
-        className={`pointer-events-none flex justify-center ${quiet && !copied ? "max-sm:hidden" : ""} ${over ? "absolute inset-x-2 bottom-4" : "max-sm:h-12 max-sm:border-t max-sm:border-line sm:absolute sm:inset-x-2 sm:bottom-4"}`}
+        className={`pointer-events-none justify-center ${silent ? "hidden" : "flex"} ${full ? "absolute inset-x-2 bottom-4" : "h-12 border-t border-line"}`}
       >
         <div
-          className={`pointer-events-auto flex min-h-11 max-w-full items-center gap-1 text-small ${over ? "" : "max-sm:w-full max-sm:bg-transparent max-sm:ring-0"} rounded-control bg-black/85 pl-4 ring-1 ring-white/20`}
+          className={`pointer-events-auto flex min-h-11 max-w-full items-center gap-1 text-small pl-4 ${full ? "rounded-control bg-black/85 ring-1 ring-white/20" : "w-full"}`}
         >
           <p role="status" className="min-w-0 flex-1 truncate py-2 pr-2">
             {failed
@@ -188,7 +189,7 @@ export function CopyFromPicture({ looked: { lines, failed, quiet }, ratio, full,
             aria-label="Stop copying text"
             className="press grid size-11 shrink-0 place-items-center rounded-control hover:bg-raised"
           >
-            <X aria-hidden size={16} strokeWidth={1.5} />
+            <XIcon aria-hidden size={16} />
           </button>
         </div>
       </div>

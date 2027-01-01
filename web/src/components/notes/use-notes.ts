@@ -3,7 +3,8 @@ import { api, type Notes } from "@/lib/api";
 
 const NONE: Notes = { lines: [], can_ask: false };
 
-async function getNotes(shareId: string) {
+async function getNotes(shareId?: string) {
+  if (!shareId) return;
   const { data } = await api
     .GET("/v1/share/{share_id}/notes", { params: { path: { share_id: shareId } } })
     .catch(() => ({ data: undefined }));
@@ -11,7 +12,7 @@ async function getNotes(shareId: string) {
 }
 
 /** A video's transcript and plan. Looks again by itself while one is being made. */
-export function useNotes(shareId: string) {
+export function useNotes(shareId?: string) {
   const [notes, setNotes] = useState<Notes>();
   const working = notes?.transcript === "working" || notes?.plan === "working";
 

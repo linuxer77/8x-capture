@@ -1,114 +1,113 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-// The glass needs a real graphics chip. Without one the page shows a still, and that test is skipped.
-test.use({ launchOptions: { args: ["--enable-gpu"] } });
-
-test("scrolling opens the demo, and a cover replaces what is under it", async ({ page }, info) => {
+test("the film plays as the page opens, and its parts can be chosen", async ({ page }, info) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(String(error)));
   page.on("response", (reply) => reply.status() >= 400 && problems.push(`${reply.status()} ${reply.url()}`));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Show the bug.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bug reports you can watch");
 
-  const view = page.getByRole("img", { name: /invented customer list/, includeHidden: true });
-  const at = () => page.locator("video[loop]").evaluate((video: HTMLVideoElement) => video.currentTime);
-  const scroll = (top: number) => page.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), top);
-  await expect(view).toBeHidden();
-  // The first bit of scrolling starts it, small. More scrolling makes it grow.
-  await scroll(150);
-  await expect.poll(at).toBeGreaterThan(0.2);
-  await page.waitForTimeout(600);
-  const small = (await view.boundingBox())!.width;
-  await scroll(await page.evaluate(() => document.querySelector("[aria-label=Demo]")!.getBoundingClientRect().top + scrollY + innerHeight * 0.55));
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
-  await expect.poll(async () => (await view.boundingBox())!.width).toBeGreaterThan(small * 1.3);
-  /** How many different colours there are where the emails are. */
-  const colours = () =>
-    view.evaluate((canvas: HTMLCanvasElement) => {
-      const { data } = canvas.getContext("2d")!.getImageData(600, 250, 200, 350);
-      return new Set(new Uint32Array(data.buffer)).size;
-    });
-  await expect.poll(colours).toBeGreaterThan(20);
-  await page.getByRole("button", { name: "Cover the private parts" }).click();
-  await expect.poll(colours).toBe(1);
-  await page.getByRole("button", { name: "Look underneath" }).click();
-  await expect(page.getByRole("status")).toContainText("Nothing there");
-  expect(await colours()).toBe(1);
+  const demo = page.getByRole("region", { name: "Demo" });
+  const film = demo.locator("video");
+  const time = () => film.evaluate((now: HTMLVideoElement) => now.currentTime);
+  // Nobody has scrolled yet.
+  await expect(demo.getByRole("button", { name: /^Hide/ })).toBeInViewport();
+  await expect.poll(time).toBeGreaterThan(0.2);
+  await info.attach("hero", { body: await page.screenshot(), contentType: "image/png" });
 
-  const covers = page.getByRole("group", { name: /^Cover/ });
-  await expect(covers).toHaveCount(2);
-  const before = (await covers.first().boundingBox())!;
-  await covers.first().focus();
-  await page.keyboard.press("Shift+ArrowRight");
-  await expect.poll(async () => (await covers.first().boundingBox())!.x).toBeGreaterThan(before.x);
-  await page.keyboard.press("Delete");
-  await expect(covers).toHaveCount(1);
-
-  if (info.project.name === "desktop") {
-    const box = (await view.boundingBox())!;
-    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.4);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.6, { steps: 5 });
-    await page.mouse.up();
-    await expect(covers).toHaveCount(2);
-  }
-  await info.attach("open", { body: await page.screenshot(), contentType: "image/png" });
-  // Paused by hand, it stays paused. Scrolling back closes it.
-  await page.getByRole("button", { name: "Pause" }).click();
-  await scroll(0);
-  await expect(view).toBeHidden();
-  await scroll(200);
-  await page.waitForTimeout(400);
-  expect(await page.locator("video[loop]").evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+  await demo.getByRole("button", { name: /^Assign/ }).click();
+  await expect(demo.getByRole("button", { name: /^Assign/ })).toHaveAttribute("aria-current", "step");
+  await demo.getByRole("button", { name: "Pause" }).click();
+  await expect.poll(() => film.evaluate((now: HTMLVideoElement) => now.paused)).toBe(true);
   expect(problems).toEqual([]);
 });
 
-test("with less motion, the demo is open and waits for you", async ({ page }) => {
+test("with less motion, the films wait for you", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-  expect(await page.locator("video[loop]").evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+  for (const film of await page.locator("video").all()) {
+    await film.scrollIntoViewIfNeeded();
+    expect(await film.evaluate((now: HTMLVideoElement) => now.paused)).toBe(true);
+  }
+  // The editor further down has its own.
+  const plays = (inside: string) => page.locator(inside).getByRole("button", { name: "Play", exact: true }).count();
+  await expect.poll(async () => (await plays("body")) - (await plays("#try"))).toBe(6);
 });
 
-test("the page fits, and its pictures load", async ({ page }) => {
+test("the page fits, and each tool's film plays", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("slider", { name: /Compare/ }).fill("20");
-  await expect(page.getByRole("slider", { name: /Compare/ })).toHaveAttribute("aria-valuetext", "20% your recording");
-  for (const picture of await page.locator("main img").all()) {
-    await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  for (const film of await page.locator("#how video").all()) {
+    await film.scrollIntoViewIfNeeded();
+    await expect.poll(() => film.evaluate((now: HTMLVideoElement) => now.currentTime)).toBeGreaterThan(0.2);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
-test("the glass returns after the graphics restart", async ({ page }) => {
+test("the editor on the page is the real one, and saves nothing", async ({ page, isMobile }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
-  const glass = page.locator("canvas[data-live]");
-  test.skip(!(await glass.waitFor({ timeout: 8000 }).then(() => true, () => false)), "No graphics chip here.");
-  await glass.evaluate(async (canvas: HTMLCanvasElement) => {
-    const restart = canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
-    restart.loseContext();
-    setTimeout(() => restart.restoreContext(), 500);
-  });
-  await expect(glass).toHaveCount(0);
-  await expect(glass).toHaveCount(1);
+  const editor = page.locator("#try");
+  await editor.scrollIntoViewIfNeeded();
+  await editor.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(editor.getByRole("button", { name: /^Hide 2, .*Move with/ }).first()).toBeAttached();
+  await editor.getByRole("button", { name: "Undo" }).click();
+  await expect(editor.getByRole("button", { name: /^Hide 2, .*Move with/ })).toHaveCount(0);
+  // Phones can't always make the file, and the other test covers how it looks there.
+  if (isMobile) return;
+  const saved = page.waitForEvent("download");
+  await editor.getByRole("button", { name: "Download your version" }).click();
+  expect((await saved).suggestedFilename()).toBe("My edit.mp4");
+  await page.goto("/library");
+  await expect(page.getByText("Record your first video")).toBeVisible();
 });
 
-test("a slow computer keeps the glass after scrolling down and back", async ({ page }) => {
-  // Every frame seems to take three times as long.
+/** As many screens into the seven steps. */
+const scrollInto = (page: Page, screens: number) =>
+  page.getByRole("region", { name: "How it works" }).evaluate((track, far) => {
+    scrollTo(0, scrollY + track.getBoundingClientRect().top + far * innerHeight);
+  }, screens);
+
+test("scrolling goes through the seven steps, and ends at the button", async ({ page, isMobile }) => {
+  await page.goto("/");
+  const steps = page.getByRole("region", { name: "How it works" });
+  const step = (name: string) => steps.getByRole("button", { name: new RegExp(`^\\d ${name}`) });
+  await scrollInto(page, 0.1);
+  await expect(steps.getByRole("heading", { name: "One recording." })).toBeVisible();
+  await expect(step("Record")).toBeHidden();
+
+  await scrollInto(page, 0.7);
+  await expect(step("Record")).toHaveAttribute("aria-current", "step");
+  // Each button is as big as the stage and cut to its colour, so aim at the name inside.
+  const name = (of: string) => step(of).locator("[data-name]");
+  await name("Share").click();
+  await expect(step("Share")).toHaveAttribute("aria-current", "step");
+  await expect(steps.locator("p", { hasText: "Send one link" })).toBeInViewport();
+
+  // Pointing at a colour shows its step, without going there.
+  if (!isMobile) {
+    await name("Trim").hover();
+    await expect(steps.locator("p", { hasText: "Cut the wait" })).toBeVisible();
+    await expect(step("Share")).toHaveAttribute("aria-current", "step");
+  }
+
+  await scrollInto(page, 2.15);
+  await expect(steps.getByRole("heading", { name: "Show someone the bug" })).toBeVisible();
+  await expect(step("Share")).not.toHaveAttribute("aria-current");
+  await expect(steps.getByRole("link", { name: "Start recording" })).toBeInViewport();
+});
+
+test("without a graphics chip, the prism is a picture and the light is flat", async ({ page }) => {
   await page.addInitScript(() => {
-    const real = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (step) => real((time) => step(time * 3));
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === "webgl2" ? null : Reflect.apply(get, this, [kind, ...rest]);
+    } as typeof get;
   });
   await page.goto("/");
-  const glass = page.locator("canvas[data-live]");
-  test.skip(!(await glass.waitFor({ timeout: 8000 }).then(() => true, () => false)), "No graphics chip here.");
-  const width = () => glass.evaluate((canvas: HTMLCanvasElement) => canvas.width);
-  await expect.poll(width).toBeGreaterThan(300);
-  for (const top of [300, 700, 0]) {
-    await page.evaluate((to) => scrollTo({ top: to, behavior: "instant" }), top);
-    await page.waitForTimeout(3500);
-  }
-  await expect(glass).toBeVisible();
-  await expect(page.locator('img[src="/demo/glass.webp"]')).toHaveCount(0);
+  await scrollInto(page, 1);
+  const steps = page.getByRole("region", { name: "How it works" });
+  await expect(steps.locator("img[src='/art/prism.webp']")).toBeVisible();
+  await expect(steps.getByRole("img", { name: /glass prism/ })).toBeHidden();
+  await expect(steps.locator("canvas:visible")).toHaveCount(0);
+  await expect(steps.getByRole("button", { name: /Mark/ })).not.toHaveCSS("background-image", "none");
 });

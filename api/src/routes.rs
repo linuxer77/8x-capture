@@ -12,7 +12,8 @@ use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
-    AppState, access, agents, auth, comments, error::ApiError, notes, status, videos, workspaces,
+    AppState, access, agents, auth, comments, error::ApiError, issues, notes, projects, status,
+    videos, workspaces,
 };
 
 #[derive(OpenApi)]
@@ -27,6 +28,8 @@ fn documented() -> OpenApiRouter<AppState> {
         .merge(notes::router())
         .merge(comments::router())
         .merge(workspaces::router())
+        .merge(projects::router())
+        .merge(issues::router())
         .merge(agents::router())
         .routes(utoipa_axum::routes!(access::unlock))
 }

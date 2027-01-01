@@ -27,10 +27,10 @@ The repository is public: check the logs for keys before every commit (`./check`
 
 ## Design
 
-`DESIGN.md` wins over every installed skill. The brand wins over `design/PROMPT.md`.
+`DESIGN.md` wins over every installed skill. The brand wins over `design/PROMPT.md`. The `design/` folder is only on this computer: it's not in git.
 
 - Screen Studio for product storytelling, Raycast for light and depth, Vercel for precision, our glass X for identity.
-- Mostly black. The spectrum is an edge, never a fill: `DESIGN.md` lists where. Prism light is on the landing page, and inside the app only where someone starts something, never in an empty list or tab. Neither is ever on text. The logo keeps its colours.
+- Mostly black. The spectrum is an edge, never a fill: `DESIGN.md` lists where. It's one set of colours everywhere: blue, violet, magenta, coral. The landing page opens with the glass X and ends with a prism people can turn: once each. Inside the app there are none. Neither is ever on text. The logo keeps its colours.
 - One white primary button per screen. The header's button is white too.
 - Build every significant screen with the seven steps in `DESIGN.md` section 11, including real desktop and phone screenshots.
 
@@ -40,6 +40,7 @@ The repository is public: check the logs for keys before every commit (`./check`
 |---|---|
 | Planning a new screen | `frontend-design`, only to check the plan is specific to us |
 | Dialogs, menus, sliders, selects | `ui-sdk` |
+| Sidebar, search | shadcn, in `web/src/components/ui` |
 | Any animation | `emil-design-eng` |
 | Timeline, trim and mask dragging | `gestures` |
 | Buttons, errors, empty states | `taste-copywriting` |

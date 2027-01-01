@@ -41,8 +41,7 @@ test("record, sign up, share, and a stranger watches", async ({ page, browser },
   await page.context().grantPermissions(["microphone", "camera"]);
   await somethingToRecord(await page.context().newPage());
   await page.goto("/record");
-  await page.getByRole("combobox", { name: "Camera" }).click();
-  await page.getByRole("option", { name: /fake/ }).click();
+  await page.getByRole("button", { name: "Turn on camera" }).click();
   await expect(page.getByLabel("Your camera")).toBeVisible();
   await page.getByRole("button", { name: "Choose what to record" }).click();
   await expect(page.getByRole("timer")).toHaveText("00:06", { timeout: 15_000 });
@@ -227,6 +226,7 @@ test("private, renamed and deleted", async ({ page, browser }, info) => {
   await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   await info.attach("owner", { body: await page.screenshot(), contentType: "image/png" });
 
+  await page.getByRole("button", { name: "Sharing" }).click();
   await page.getByRole("combobox", { name: "Who can watch" }).click();
   await page.getByRole("option", { name: "Only you" }).click();
   await expect(page.getByRole("combobox", { name: "Who can watch" })).toBeEnabled();
@@ -255,7 +255,7 @@ test("private, renamed and deleted", async ({ page, browser }, info) => {
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByRole("link", { name: long })).toHaveCount(0);
   // The original is still here, and can be shared again.
-  await expect(page.getByRole("heading", { name: "Only on this computer" })).toBeVisible();
+  await expect(page.getByText("Only on this computer", { exact: true })).toBeVisible();
   await other.goto(path);
   await expect(hidden).toBeVisible();
 });

@@ -23,6 +23,19 @@ const savedEdits = (page: Page, id: string) =>
     id,
   );
 
+type Place = { text: string; x: number; y: number; width: number; height: number };
+
+/** The places that enough can be seen of to read. */
+const readable = (places: Place[], masks: Edits["masks"]) =>
+  places.filter(({ x, y, width, height }) => {
+    // Counted in points across the words, since two boxes can cover them together.
+    const points = Array.from({ length: 40 }, (_, at) => [x + (width * (at + 0.5)) / 40, y + height / 2]);
+    const seen = points.filter(
+      ([px, py]) => !masks.some((m) => px >= m.x && px <= m.x + m.width && py >= m.y && py <= m.y + m.height),
+    );
+    return seen.length > 4;
+  });
+
 test("finds private details, hides them, and shows the ones that are fine", { tag: "@scan" }, async ({ page, browser }, info) => {
   const { video, durationMs, at } = await makePrivateVideo(browser);
   const id = await addRecording(page, video, durationMs);
@@ -44,20 +57,13 @@ test("finds private details, hides them, and shows the ones that are fine", { ta
   const open = new Map<string, number[]>();
   for (let time = 0.05; time < durationMs / 1000; time += 0.1) {
     const now = masks.filter(({ start, end }) => start <= time && end >= time);
-    for (const { text, x, y, width, height } of at(time)) {
-      // Counted in points across the words, since two boxes can cover them together.
-      const points = Array.from({ length: 40 }, (_, at) => [x + (width * (at + 0.5)) / 40, y + height / 2]);
-      const seen = points.filter(
-        ([px, py]) => !now.some((m) => px >= m.x && px <= m.x + m.width && py >= m.y && py <= m.y + m.height),
-      );
-      if (seen.length > 4) open.set(text, [...(open.get(text) ?? []), Number(time.toFixed(2))]);
-    }
+    for (const { text } of readable(at(time), now)) open.set(text, [...(open.get(text) ?? []), Number(time.toFixed(2))]);
   }
   expect([...open]).toEqual([]);
   expect(elsewhere).toEqual([]);
 
   // One that's fine to show. Undo hides it again.
-  const list = page.getByRole("listitem");
+  const list = page.getByRole("main").getByRole("listitem");
   await expect(list).toHaveCount(7);
   const email = page.getByRole("switch", { name: "Hide maren.holt@northpier.example" });
   await email.click();
@@ -88,6 +94,23 @@ test("finds private details, hides them, and shows the ones that are fine", { ta
   expect(all).toContain("maren.holt");
   for (const hidden of [/tidewater/i, /7700/, /4242/, /harbor:|tR4w/, /hb_live|9fQ2/, /copper|lantern/i]) {
     expect(all).not.toMatch(hidden);
+  }
+});
+
+test("what's private in a frozen picture is hidden for as long as it's held", { tag: "@scan" }, async ({ page, browser }) => {
+  const { video, durationMs, at } = await makePrivateVideo(browser);
+  // Frozen while the page scrolls, between two of the moments that are looked at.
+  const [start, end] = [3.75, 6];
+  const id = await addRecording(page, video, durationMs, { freezes: [{ start, end }] });
+  await page.goto(`/edit/${id}`);
+  await page.getByRole("button", { name: "Find private details" }).click();
+  await expect(page.getByText(/^Found \d+ and hid/)).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(300);
+  const { masks } = await savedEdits(page, id);
+  expect(at(start).length).toBeGreaterThan(2);
+  for (let time = start; time < end; time += 0.1) {
+    const now = masks.filter((mask) => [start, time].some((moment) => mask.start <= moment && mask.end >= moment));
+    expect(readable(at(start), now), `at ${time.toFixed(2)}`).toEqual([]);
   }
 });
 

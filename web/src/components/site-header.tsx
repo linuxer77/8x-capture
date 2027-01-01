@@ -6,15 +6,14 @@ import { SignInLink } from "./sign-in-link";
 
 const sections = [
   { href: "#how", label: "How it works" },
-  { href: "#privacy", label: "Privacy" },
-  { href: "#questions", label: "Questions" },
+  { href: "#try", label: "Try it" },
 ];
 
 /** For the two pages outside the app: a shared video, and the landing page, which links to its own sections. */
 export function SiteHeader({ home }: { home?: boolean }) {
   return (
     <header
-      className={`relative z-20 mx-auto flex h-16 items-center justify-between gap-4 sm:h-20 bar:grid bar:grid-cols-[1fr_auto_1fr] ${home ? "w-[min(75rem,100%-2*var(--side))]" : "w-full max-w-[100rem] px-4 sm:px-6"}`}
+      className={`relative z-20 mx-auto flex h-16 items-center justify-between gap-4 sm:h-20 bar:grid bar:grid-cols-[1fr_auto_1fr] ${home ? "w-[min(1320px,100%-2*var(--side))]" : "w-full max-w-[100rem] px-4 sm:px-6"}`}
     >
       <span className="justify-self-start">
         <Logo />
@@ -34,16 +33,16 @@ export function SiteHeader({ home }: { home?: boolean }) {
       )}
       <div className="col-start-3 flex h-11 items-center gap-1 justify-self-end sm:gap-2">
         <Suspense>
-          <WayIn />
+          <WayIn home={home} />
         </Suspense>
       </div>
     </header>
   );
 }
 
-/** One button: the dashboard for people who are signed in, and signing in for everyone else. */
-async function WayIn() {
-  const look = { variant: "prism", className: "h-9! px-3.5! pointer-coarse:h-10!" } as const;
+/** One button: the dashboard for people who are signed in, and signing in for everyone else. Beside a video it stays quiet. */
+async function WayIn({ home }: { home?: boolean }) {
+  const look = { variant: home ? "prism" : "quiet", className: "h-9! px-3.5! pointer-coarse:h-10!" } as const;
   return (await getUser().catch(() => null)) ? (
     <LinkButton href="/library" {...look}>
       Dashboard

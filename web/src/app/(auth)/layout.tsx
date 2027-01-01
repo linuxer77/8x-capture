@@ -16,12 +16,12 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div aria-hidden className="relative hidden overflow-hidden mask-l-from-70% mix-blend-lighten lg:block">
         {/* Lighten drops the picture's black background into ours. */}
         <Image
-          src="/glass-x.webp"
+          src="/light/glass.webp"
           alt=""
           fill
           priority
           sizes="(min-width: 1024px) 60vw, 1px"
-          className="mask-b-from-60% mask-b-to-78% object-contain mix-blend-lighten grayscale"
+          className="mask-b-from-60% mask-b-to-78% object-contain mix-blend-lighten"
         />
       </div>
     </div>

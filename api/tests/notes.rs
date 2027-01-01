@@ -232,6 +232,12 @@ async fn a_plan_can_follow_the_transcript_by_itself(db: PgPool) {
     let both = "/transcript/start?then_plan=true";
 
     let video = ready_video(&app, &priya).await;
+    let team = post(&app, "/v1/workspaces", &priya, json!({ "name": "8x" })).await.body;
+    let new = json!({ "workspace_id": team["id"], "name": "Shop", "areas": ["Frontend"], "everyone": true });
+    let project = post(&app, "/v1/projects", &priya, new).await.body;
+    let issues = format!("/v1/projects/{}/issues", project["slug"].as_str().unwrap());
+    let report = json!({ "area_id": project["areas"][0]["id"], "video_id": video["id"] });
+    assert_eq!(post(&app, &issues, &priya, report).await.body["title"], "Frontend issue");
     send_sound(&app, &priya, &video).await;
     assert_eq!(start(&app, &priya, &video, both).await.status, 202);
     outside.will_answer(200, heard());
@@ -258,6 +264,9 @@ async fn a_plan_can_follow_the_transcript_by_itself(db: PgPool) {
     }
     let used: i32 = sqlx::query_scalar("SELECT plans FROM usage").fetch_one(&db).await.unwrap();
     assert_eq!(used, 10);
+
+    // The issue nobody named is called what the plan is about.
+    assert_eq!(get(&app, &issues, &priya).await.body[0]["title"], "The empty cart shows zero");
 }
 
 #[sqlx::test]

@@ -10,7 +10,7 @@ import {
 } from "@ui-sdk/react/alert-dialog";
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
-import { Ellipsis } from "lucide-react";
+import { DotsThreeIcon } from "@phosphor-icons/react/ssr";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "@/components/button";
 import { InWorkspace } from "@/components/in-workspace";
@@ -25,11 +25,13 @@ type VideoActionsProps = {
   /** After a new title or workspace. */
   onRenamed: (video: OwnVideo) => void;
   onDeleted: () => void;
+  /** Without an edge, in a list. */
+  bare?: boolean;
   /** More menu items, before the ones every video has. */
   children?: ReactNode;
 };
 
-export function VideoActions({ video, onRenamed, onDeleted, children }: VideoActionsProps) {
+export function VideoActions({ video, onRenamed, onDeleted, bare, children }: VideoActionsProps) {
   const [open, setOpen] = useState<"rename" | "delete" | "workspace">();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -84,17 +86,17 @@ export function VideoActions({ video, onRenamed, onDeleted, children }: VideoAct
   return (
     <>
       <Menu>
-        <MenuTrigger render={<Button variant="icon" aria-label={`More for ${video.title}`} />}>
-          <Ellipsis aria-hidden size={20} strokeWidth={1.5} />
+        <MenuTrigger render={<Button variant={bare ? "bare" : "icon"} aria-label={`More for ${video.title}`} />}>
+          <DotsThreeIcon aria-hidden size={bare ? 18 : 20} weight="bold" />
         </MenuTrigger>
-        <MenuContent className={menu}>
+        <MenuContent align="end" className={menu}>
           {children}
           <MenuItem className={item} onSelect={() => show("rename")}>
             Rename
           </MenuItem>
           {video.status === "ready" && (
             <MenuItem className={item} onSelect={() => show("workspace")}>
-              {video.workspace_id ? "Change workspace" : "Add to workspace"}
+              {video.workspace_id ? "Change organization" : "Add to organization"}
             </MenuItem>
           )}
           {video.status === "ready" && (

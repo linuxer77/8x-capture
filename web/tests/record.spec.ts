@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { somethingToRecord } from "./tools/chrome";
-import { frameColours, inspect, readFrames } from "./tools/recordings";
+import { inspect, readFrames, redness } from "./tools/recordings";
 import { signUp } from "./tools/share";
+import { openSidebar } from "./tools/sidebar";
 
 test.use({
   launchOptions: {
@@ -34,8 +35,9 @@ async function open(page: Page, allow: ("microphone" | "camera")[] = []) {
 test("record, pause, stop, watch and delete", async ({ page }, info) => {
   const { problems } = await open(page, ["microphone", "camera"]);
   await expect(page.getByRole("combobox", { name: "Microphone" })).toContainText("Fake");
-  await page.getByRole("combobox", { name: "Camera" }).click();
-  await page.getByRole("option", { name: /fake/ }).click();
+  // Allowed before, but it never starts by itself.
+  await expect(page.getByLabel("Your camera")).toHaveCount(0);
+  await page.getByRole("button", { name: "Turn on camera" }).click();
   await expect(page.getByLabel("Your camera")).toBeVisible();
 
   const floating = page.context().waitForEvent("page");
@@ -44,12 +46,12 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
   await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
   await expect(page).toHaveTitle(/● Recording 00:0/);
   await expect(controls.locator("video")).toHaveCount(0);
-  await controls.setViewportSize({ width: 366, height: 52 });
+  await controls.setViewportSize({ width: 416, height: 52 });
   // Everything is in it, on one line.
   for (const button of await controls.getByRole("button").all()) {
     const box = (await button.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(366);
+    expect(box.x + box.width).toBeLessThanOrEqual(416);
     expect(box.y + box.height).toBeLessThanOrEqual(52);
   }
   await info.attach("page", { body: await page.screenshot(), contentType: "image/png" });
@@ -96,7 +98,7 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
 
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByRole("heading", { name: "Your recordings will appear here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Record your first video" })).toBeVisible();
   const left = await page.evaluate(async () => {
     const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("recordings");
     const names = [];
@@ -107,121 +109,78 @@ test("record, pause, stop, watch and delete", async ({ page }, info) => {
   expect(problems).toEqual([]);
 });
 
-test("what's drawn while recording is in the shared video, until it's cleared", async ({ page }, info) => {
-  await open(page);
-  await signUp(page, "/record");
-  const floating = page.context().waitForEvent("page");
-  await choose(page).click();
-  const controls = await floating;
-  await controls.setViewportSize({ width: 800, height: 502 });
-  await expect(page.getByRole("timer")).toHaveText("00:01", { timeout: 10_000 });
-
-  const surface = controls.getByRole("img", { name: /Draw on it/ });
-  const stroke = async (from: [number, number], to: [number, number]) => {
-    const box = (await surface.boundingBox())!;
-    const at = ([x, y]: [number, number]) => [box.x + x * box.width, box.y + y * box.height] as const;
-    await controls.mouse.move(...at(from));
-    await controls.mouse.down();
-    await controls.mouse.move(...at(to), { steps: 12 });
-    await controls.mouse.up();
-  };
-  await controls.getByRole("button", { name: "Draw" }).click();
-  await controls.getByRole("button", { name: "Box", exact: true }).click();
-  await expect(controls.locator("video")).toBeVisible();
-  // Over the top left corner, which is the part of the shared file that's checked below.
-  await stroke([0.01, 0.01], [0.5, 0.5]);
-  await controls.getByRole("button", { name: "Pen" }).click();
-  await controls.getByRole("button", { name: "Blue" }).click();
-  await stroke([0.6, 0.6], [0.9, 0.9]);
-  await controls.getByRole("button", { name: "Undo drawing" }).click();
-  await controls.getByRole("button", { name: "Arrow" }).click();
-  await stroke([0.8, 0.8], [0.55, 0.55]);
-  await info.attach("drawing", { body: await controls.screenshot(), contentType: "image/png" });
-  await page.waitForTimeout(1500);
-  await controls.getByRole("button", { name: "Clear drawings" }).click();
-  await expect(controls.getByRole("button", { name: "Undo drawing" })).toBeDisabled();
-  await page.waitForTimeout(1500);
-  await controls.getByRole("button", { name: "Stop" }).click();
-  await expect(video(page)).toBeVisible();
-
-  // The one that was undone is gone. The others can still be removed.
-  const kept = page.getByRole("button", { name: /^Remove the/ });
-  await expect(kept).toHaveCount(2);
-  await page.getByRole("button", { name: /^Arrow/ }).click();
-  await info.attach("editor", { body: await page.screenshot(), contentType: "image/png" });
-  await kept.last().click();
-  await expect(kept).toHaveCount(1);
-
-  await page.getByRole("button", { name: "Share", exact: true }).click();
-  await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
-  const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
-  const { url } = await (await page.request.get(`/api/v1/share/${path.slice(3)}`)).json();
-  const frames = frameColours(await (await page.request.get(url)).body());
-  const red = frames.filter(({ colour: [r, g] }) => r - g > 40).map(({ time }) => time);
-  expect(red.length).toBeGreaterThan(20);
-  expect(red[0]).toBeGreaterThan(0.8);
-  // Cleared a while before the end.
-  expect(frames.at(-1)!.time - red.at(-1)!).toBeGreaterThan(1);
-});
-
-test("what's hidden while recording can't be seen in the shared video", async ({ page }, info) => {
+test("drawing while recording freezes the picture and keeps the sound", async ({ page }, info) => {
   test.setTimeout(60_000);
   const { source } = await open(page);
-  await source.evaluate(() =>
-    document.body.insertAdjacentHTML(
-      "beforeend",
-      '<p style="position:fixed;top:110px;left:40px;margin:0;font:700 90px sans-serif">SECRET 4417</p>',
-    ),
-  );
+  await source.setContent(`<title>Something to record</title><body style="margin:0;background:#fff;font:700 90px sans-serif">
+    <p id="count" style="position:fixed;top:300px;left:40px;margin:0"></p>
+    <script>let n = 100; setInterval(() => (count.textContent = "N" + n++), 200)</script>`);
   await signUp(page, "/record");
   const floating = page.context().waitForEvent("page");
   await choose(page).click();
   const controls = await floating;
-  await controls.setViewportSize({ width: 800, height: 502 });
+  await controls.setViewportSize({ width: 416, height: 52 });
   await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
 
-  await controls.getByRole("button", { name: "Hide" }).click();
-  const box = (await controls.getByRole("img", { name: /Drag over what to hide/ }).boundingBox())!;
-  const drag = async (toX: number, toY: number) => {
-    await controls.mouse.move(box.x + 1, box.y + 1);
+  await controls.getByRole("button", { name: "Freeze and draw" }).click();
+  const still = controls.getByRole("img", { name: "The frozen screen" });
+  await controls.setViewportSize({ width: 960, height: 592 });
+  await expect(still).toBeVisible();
+  // It stands still, so it can't show itself.
+  const before = await still.screenshot();
+  await page.waitForTimeout(700);
+  expect((await still.screenshot()).equals(before)).toBe(true);
+  const box = (await still.boundingBox())!;
+  const drag = async (from: number[], to: number[]) => {
+    await controls.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
     await controls.mouse.down();
-    await controls.mouse.move(box.x + toX * box.width, box.y + toY * box.height, { steps: 8 });
+    await controls.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 10 });
     await controls.mouse.up();
   };
-  // A click hides nothing, and undo takes one away altogether.
-  await controls.mouse.click(box.x + 200, box.y + 300);
-  await expect(controls.locator("[data-hidden]")).toHaveCount(0);
-  await drag(0.3, 0.9);
-  await controls.getByRole("button", { name: "Undo hiding" }).click();
-  await expect(controls.locator("[data-hidden]")).toHaveCount(0);
-  await drag(0.8, 0.4);
-  await expect(controls.locator("[data-hidden]")).toHaveCount(1);
-  await info.attach("hiding", { body: await controls.screenshot(), contentType: "image/png" });
-
-  // It stays hidden after the tool is closed, and the bar says so.
-  await controls.getByRole("button", { name: "Close, and keep it hidden" }).click();
-  await controls.setViewportSize({ width: 366, height: 52 });
-  await expect(controls.getByRole("button", { name: "Hide, 1 hidden now" })).toHaveAttribute("aria-pressed", "true");
-  await info.attach("hidden-mini", { body: await controls.screenshot(), contentType: "image/png" });
-  await page.waitForTimeout(3000);
+  await drag([0.85, 0.85], [0.6, 0.6]);
+  await drag([0.1, 0.1], [0.3, 0.2]);
+  await controls.getByRole("button", { name: "Undo" }).click();
+  await controls.screenshot({ path: info.outputPath("frozen.png") });
+  await page.waitForTimeout(1500);
+  await controls.getByRole("button", { name: "Done" }).click();
+  await controls.setViewportSize({ width: 416, height: 52 });
+  await page.waitForTimeout(2000);
   await controls.getByRole("button", { name: "Stop" }).click();
-  // It's an ordinary hidden area in the editor, so it can still be changed.
-  await expect(page.getByText("Hide 1", { exact: true })).toBeVisible();
-  await info.attach("hidden-editor", { body: await page.screenshot(), contentType: "image/png" });
 
+  // The preview holds the same picture, with the one drawing that was kept.
+  await expect(page.getByText("Arrow 1", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Arrow 2", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Arrow 1 / }).click();
+  await expect
+    .poll(() =>
+      page.getByRole("img", { name: "The video with your changes" }).evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+        let red = 0;
+        for (let at = 0; at < data.length; at += 4) if (data[at] > 200 && data[at + 1] < 100) red++;
+        return red;
+      }),
+    )
+    .toBeGreaterThan(500);
+  await page.screenshot({ path: info.outputPath("editor.png") });
+
+  const recorded = await length(page);
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
   const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
   const { url } = await (await page.request.get(`/api/v1/share/${path.slice(3)}`)).json();
-  const { texts } = readFrames(await (await page.request.get(url)).body(), 4);
-  const readable = texts.map((text) => /SECRET|4417/.test(text));
-  console.log("readable in every fourth frame:", readable.map((yes) => (yes ? "x" : "-")).join(""));
-  expect(readable[0]).toBe(true);
-  // From the moment it was hidden to the very end.
-  const from = readable.indexOf(false);
-  expect(from).toBeGreaterThan(0);
-  expect(readable.length - from).toBeGreaterThan(8);
-  expect(readable.slice(from)).not.toContain(true);
+  const file = await (await page.request.get(url)).body();
+  const { seconds, audio } = inspect(file);
+  expect(audio).toBeTruthy();
+  expect(Math.abs(seconds - recorded)).toBeLessThan(0.3);
+  // A still picture is stored as few frames. The arrow is there while it's frozen, and goes when it moves again.
+  const red = redness(file, 2).map((share) => (share > 0.001 ? "r" : "-")).join("");
+  console.log("arrow: ", red);
+  expect(red).toMatch(/^-+r{2,}-+$/);
+  const counts = readFrames(file, 2).texts.map((text) => text.match(/N(\d{3})/)?.[1]);
+  console.log("counts:", counts.join(" "));
+  // It held one picture, then moved on past everything that went by meanwhile.
+  const jump = Math.max(...counts.flatMap((n, at) => (n && counts[at - 1] ? [Number(n) - Number(counts[at - 1])] : [])));
+  expect(jump).toBeGreaterThan(8);
 });
 
 test("closing what's being recorded keeps the recording", async ({ page }) => {
@@ -241,7 +200,7 @@ test("looking around the site doesn't disturb a recording", async ({ page }) => 
   await choose(page).click();
   const controls = await floating;
   await expect(page.getByRole("timer")).toBeVisible();
-  await page.getByRole("link", { name: "Recordings" }).filter({ visible: true }).click();
+  await (await openSidebar(page)).getByRole("link", { name: "Videos" }).click();
   await expect(page.getByText("Recording now, started today")).toBeVisible();
   await expect(controls.getByText("00:04")).toBeVisible({ timeout: 10_000 });
   await controls.getByRole("button", { name: "Stop" }).click();
@@ -388,10 +347,14 @@ test("an unknown recording is explained", async ({ page }) => {
 test("a file is saved on Stop when that was asked for, and the choice is remembered", async ({ page }) => {
   await open(page);
   const choice = page.getByRole("switch", { name: /Save a file when I stop/ });
+  const options = page.getByRole("button", { name: "Options" });
+  await options.click();
   await expect(choice).not.toBeChecked();
   await choice.click();
   await page.reload();
+  await options.click();
   await expect(choice).toBeChecked();
+  await page.keyboard.press("Escape");
 
   await choose(page).click();
   await expect(page.getByRole("timer")).toHaveText("00:03", { timeout: 10_000 });

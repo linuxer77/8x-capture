@@ -3,7 +3,7 @@
 What works, what doesn't yet, and what we're waiting for. Updated after every milestone.
 The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
-**Last updated:** 30 December 2026, 22:15
+**Last updated:** 1 January 2027
 
 ## At a glance
 
@@ -26,16 +26,18 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - Sign up, sign in, sign out and the account page
 - Design system: colours, type, buttons, fields, logo
 - Home page with the headline and **Start recording**
-- Design study in `design/light/`: a page and a 14-second film. Open `preview.html` in Chrome or Edge
 
 ## M2: Record
 
-- [x] Choose a microphone and camera, and see that they work
+- [x] Choose a microphone and camera, and see that they work: a large preview, two buttons under it, and the rest behind Options
 - [x] Record a tab, with pause
 - [ ] Record a window and a whole screen (built, needs a person to choose one)
 - [x] A one-line bar with the controls, at the bottom of the page. In Chrome it's also a small window above other apps. Firefox opens no window unless you ask
-- [x] Draw while recording: pen, arrow and box in three colours, undo and clear. Drawings are in the shared video, and each can be removed in the editor
-- [x] Hide while recording: drag over something private and it's blurred in the shared copy from then on. It stays in place when the page scrolls, and can be changed in the editor
+- [x] Draw while recording, on a frozen picture. Your voice goes on, and the shared video holds the picture until you're done
+- [x] Hiding is in the editor, not while recording
+- [ ] Drawing tried by a person while recording the whole screen
+- [x] A note on a bug, change or decision, right after marking it
+- [x] The camera is a switch that's always off at first
 - [x] Save to this computer every second
 - [x] "Save a file when I stop", for people who don't want to depend on the browser's storage
 - [x] Recover a recording after the browser is killed: 10 of 10 in Chrome, and in Firefox
@@ -53,7 +55,7 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] The uploaded file is identical to the prepared one
 - [x] Anyone with the link, or only you. A private, deleted or wrong link all look the same
 - [x] Player with speed, volume, full screen, keyboard and `?t=` links
-- [x] Recordings page: what's on this computer and what's uploaded, each with its next step. Manage access, rename, copy link, download, delete
+- [x] Videos page: everything in one list, each saying where it is and who can see it. Manage access, rename, copy link, download, delete
 - [x] Download a recording without sharing it and without an account. Nothing is sent
 - [x] The owner decides whether viewers can download. Off at first
 - [x] Shares from Chrome and Firefox, and plays in both
@@ -93,12 +95,14 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 
 ## M6: Launch
 
-- [x] Landing page where scrolling opens the glass X into a real recording, and visitors hide something themselves
-- [x] Prism light on the landing page. Inside, thin glass edges on a few panels, and light only where someone starts something
+- [x] Landing page that opens with the glass X, and a film of the whole story playing inside it: record, hide, assign, watch the fix. A film for each step is below
+- [x] One set of colours everywhere, from the glass X: logo, tab icon, switches, progress and the open tab
+- [x] The real editor on the landing page, on a ten-second sample: hide, highlight, trim, find private details and download, without an account
+- [x] At the end of the landing page, scrolling sends a white beam through the glass prism. It splits into seven colours with a step in each, in about two screens of scrolling. Point at one to see it, click to go there. The button is below the prism. The prism still turns when it's dragged
 - [x] Everything inside grows with the window, so it isn't tiny on a big monitor
 - [x] The handoff, transcript, questions and comments sit on the right of the video, always in view, instead of under it
-- [x] **Sign in** (or **Dashboard** when signed in) in the landing page's bar leads into the app, where a sidebar replaces the bar
-- [x] Demo made with the app itself: `design/demo/make.mjs`
+- [x] **Sign in** (or **Dashboard** when signed in) in the landing page's bar leads into the app, where one bar has Videos, Projects and the rest
+- [x] Demo films made with the app itself
 - [x] README and the submission note
 - [ ] Online, and tested there
 
@@ -121,6 +125,26 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [x] On our demo: the key, 6 names and 6 emails, plus 2 things that aren't private
 - [ ] Faster. A busy recording takes about 1.5 times its own length here
 - [ ] Tried on your own recordings. It will miss some things
+
+## The dashboard
+
+- [x] A sidebar with your projects, and a search that finds every video, project and issue (`Ctrl K`)
+- [x] Videos as a gallery or a list, and it remembers which
+- [x] New icons, and a colour for each project, person and area
+- [x] Fits a phone and a tablet. Chrome and Firefox
+- [ ] Search with hundreds of videos
+
+## Projects and issues
+
+- [x] Each project is laid out like a repository: Issues, Videos and Settings, with one form for a new issue
+- [x] Create a project in an organization, choose its areas, and who can open it
+- [x] Record from a project: an issue opens when you stop, in the area you chose
+- [x] Comment, assign, move to another area, complete with a recorded fix, and open again. Two accounts, in Chrome
+- [x] A private video in an issue can be watched by the project and nobody else
+- [x] Fits a phone, where an issue can be written without a video
+- [ ] Naming an untitled issue from what AI wrote, with the real DeepSeek
+- [ ] Issues from Firefox, and on the live site
+- [ ] Telling someone that an issue was assigned to them
 
 ## Waiting for you
 

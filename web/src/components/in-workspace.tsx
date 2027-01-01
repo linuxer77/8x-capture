@@ -12,7 +12,7 @@ type InWorkspaceProps = { video: OwnVideo; onClose: () => void; onChanged: (vide
 
 const NONE = "none";
 
-/** Puts a video in a workspace, or takes it out. */
+/** Puts a video in an organization, or takes it out. */
 export function InWorkspace({ video, onClose, onChanged }: InWorkspaceProps) {
   const [all, setAll] = useState<WorkspaceSummary[]>();
   const [chosen, setChosen] = useState(video.workspace_id ?? NONE);
@@ -50,19 +50,19 @@ export function InWorkspace({ video, onClose, onChanged }: InWorkspaceProps) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogBackdrop className={backdrop} />
       <DialogContent className={panel}>
-        <DialogTitle className="text-title-3">{none ? "You’re not in a workspace yet" : "Choose a workspace"}</DialogTitle>
+        <DialogTitle className="text-title-3">{none ? "You’re not in an organization yet" : "Choose an organization"}</DialogTitle>
         <DialogDescription className="mt-2 text-text-2">
           {none
-            ? "A workspace keeps a team’s videos together. Create one and invite people with a link."
+            ? "An organization keeps a team’s videos together. Create one and invite people with a link."
             : "Everyone in it can watch this video, even when it’s private or has a password."}
         </DialogDescription>
         {!none && all && (
           <div className="mt-5">
             <Choice
-              label="Workspace"
+              label="Organization"
               value={chosen}
               onChange={setChosen}
-              items={[...all.map(({ id, name }) => ({ value: id, label: name })), { value: NONE, label: "No workspace" }]}
+              items={[...all.map(({ id, name }) => ({ value: id, label: name })), { value: NONE, label: "No organization" }]}
             />
           </div>
         )}
@@ -74,8 +74,8 @@ export function InWorkspace({ video, onClose, onChanged }: InWorkspaceProps) {
         <div className="mt-6 flex justify-end gap-3">
           <DialogClose render={<Button />}>Cancel</DialogClose>
           {none ? (
-            <LinkButton href="/workspaces" variant="primary">
-              Create a workspace
+            <LinkButton href="/organizations" variant="primary">
+              Create an organization
             </LinkButton>
           ) : (
             <Button variant="primary" aria-disabled={busy || !all} onClick={() => all && void save()}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/react/dialog";
-import { Timer } from "lucide-react";
+import { TimerIcon } from "@phosphor-icons/react/ssr";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/button";
 import { Choice } from "@/components/choice";
@@ -62,7 +62,7 @@ export function Expiry({ video, onChanged }: ExpiryProps) {
         items={items}
         onChange={choose}
         disabled={busy && !asking}
-        icon={<Timer aria-hidden size={16} strokeWidth={1.5} className="shrink-0 text-text-2" />}
+        icon={<TimerIcon aria-hidden size={16} className="shrink-0 text-text-2" />}
       />
       {problem && !asking && (
         <p role="alert" className="mt-2 text-small text-danger">

@@ -1,9 +1,12 @@
 "use client";
 
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover";
+import { MonitorArrowUpIcon, SlidersHorizontalIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/button";
 import { Level } from "@/components/level";
 import { LoadingMark } from "@/components/loading-mark";
+import { menu } from "@/components/menu";
 import { Toggle } from "@/components/toggle";
 import { Unfinished } from "@/components/unfinished";
 import { clock } from "@/lib/format";
@@ -11,22 +14,23 @@ import { canRecord, canRecordTabs, LIMIT_MS, recorder, WARN_MS } from "@/lib/rec
 import { minutesOfSpace } from "@/lib/recorder/store";
 import { useDevice } from "@/lib/recorder/use-device";
 import { type Live, RecordingState, Sound } from "@/components/recording-controls";
-import { DeviceRow } from "./device-row";
+import { DeviceControl, DeviceMessage } from "./device-control";
+import { emptyDraft, forIssue, NewIssue, type Target, UseVideo } from "./report";
 
 const noChange = () => () => {};
 const SAVE_FILE = "save-file";
 const SHARE = "share-when-done";
 
-export function RecordScreen() {
+export function RecordScreen({ target }: { target?: Target }) {
   const session = useSyncExternalStore(recorder.subscribe, recorder.get, recorder.getServer);
   const supported = useSyncExternalStore(noChange, canRecord, () => undefined);
 
   if (supported === undefined) return <LoadingMark />;
-  if (!supported) return <Unsupported />;
+  if (!supported) return target && !target.fixes ? <Write target={target} /> : <Unsupported />;
   if ("elapsedMs" in session) return <Recording live={session} />;
   if (session.phase === "done") return null;
   return (
-    <Setup choosing={session.phase === "choosing"} problem={"problem" in session ? session.problem : undefined} />
+    <Setup target={target} choosing={session.phase === "choosing"} problem={"problem" in session ? session.problem : undefined} />
   );
 }
 
@@ -42,7 +46,16 @@ function Unsupported() {
   );
 }
 
-function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
+/** An issue in words only, where the screen can't be recorded. */
+function Write({ target }: { target: Target }) {
+  const [draft, setDraft] = useState(() => emptyDraft(target));
+  return <NewIssue target={target} draft={draft} onChange={setDraft} />;
+}
+
+type SetupProps = { target?: Target; choosing: boolean; problem?: string };
+
+function Setup({ target, choosing, problem }: SetupProps) {
+  const [draft, setDraft] = useState(() => emptyDraft(target));
   const mic = useDevice("microphone");
   const camera = useDevice("camera");
   const tabs = canRecordTabs();
@@ -57,102 +70,147 @@ function Setup({ choosing, problem }: { choosing: boolean; problem?: string }) {
   }, []);
 
   const full = minutes !== undefined && minutes < 2;
-  return (
-    <div className="mx-auto w-full max-w-[27.5rem]">
-      <Unfinished />
-      <h1 className="page-title">New recording</h1>
-      {camera.track && <CameraPreview track={camera.track} />}
-      <div className="mt-6 divide-y divide-line border-y border-line">
-        <DeviceRow
-          label="Microphone"
-          device={mic}
-          live={mic.track && <Level analyser={analyser} />}
-          warning={silent ? "We can’t hear anything from this mic. Try speaking, or choose another." : undefined}
-        />
-        <DeviceRow label="Camera" device={camera} />
-        {tabs && (
-        <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
-          <span>
-            <span className="block text-small">Sound from the tab or screen</span>
-            <span className="mt-0.5 block text-small font-normal text-text-2">
-              Some browsers can’t record a window’s sound.
-            </span>
-          </span>
-          <Toggle checked={tabAudio} onChange={setTabAudio} />
-        </label>
-        )}
-        <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
-          <span>
-            <span className="block text-small">Share when I stop</span>
-            <span className="mt-0.5 block text-small font-normal text-text-2">
-              {shareWhenDone
-                ? "Makes a link anyone can open, then Deepgram and DeepSeek write up what you say and show. Needs an account. Turn off to edit first."
-                : "You edit first, then share it yourself."}
-            </span>
-          </span>
-          <Toggle
+  const begin = () => {
+    if (choosing || full) return;
+    void recorder.start({
+      mic: mic.track?.clone(),
+      camera: camera.track?.clone(),
+      tabAudio: tabs && tabAudio,
+      whenDone: {
+        save: saveWhenDone && !target,
+        share: shareWhenDone,
+        issue: target && forIssue(target, draft),
+        title: target?.fixes ? `Fix: ${target.fixes.title}`.slice(0, 200) : draft.title.trim() || undefined,
+      },
+    });
+  };
+  const start = (
+    <Button variant="primary" aria-disabled={choosing || full} onClick={begin}>
+      {choosing ? "Choosing…" : "Choose what to record"}
+    </Button>
+  );
+  const notes = (
+    <>
+      {problem && (
+        <p role="alert" className="text-danger">
+          {problem}
+        </p>
+      )}
+      {(full || !tabs || (minutes !== undefined && minutes < 30)) && (
+        <p className="text-small font-normal text-text-2">
+          {full
+            ? "This computer is almost out of space. Delete a recording or free some up first."
+            : [
+                !tabs && "This browser can’t record a single tab, or the computer’s sound.",
+                minutes !== undefined && minutes < 30 && `There’s space for about ${Math.floor(minutes)} minutes.`,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+        </p>
+      )}
+    </>
+  );
+  const controls = (
+    <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+      <DeviceControl name="microphone" device={mic} live={mic.track && <Level analyser={analyser} />} />
+      <DeviceControl name="camera" device={camera} />
+      <Popover>
+        <PopoverTrigger render={<Button className="shrink-0" />}>
+          <SlidersHorizontalIcon aria-hidden size={16} />
+          Options
+        </PopoverTrigger>
+        <PopoverContent align="start" className={`${menu} w-[min(21rem,calc(100vw-2rem))] px-4! py-1!`}>
+          <PopoverTitle className="sr-only">Options</PopoverTitle>
+          {tabs && <Setting name="Sound from the tab" checked={tabAudio} onChange={setTabAudio} />}
+          <Setting
+            name={target ? "Send when I stop" : "Share when I stop"}
             checked={shareWhenDone}
             onChange={(on) => {
               setShareWhenDone(on);
               localStorage.setItem(SHARE, on ? "yes" : "no");
             }}
           />
-        </label>
-        <label className="flex min-h-18 cursor-pointer items-center justify-between gap-4 py-4">
-          <span>
-            <span className="block text-small">Save a file when I stop</span>
-            <span className="mt-0.5 block text-small font-normal text-text-2">
-              {shareWhenDone
-                ? "An MP4 goes to your downloads."
-                : "An MP4 goes to your downloads. Without it, the recording is only in this browser until you download or share it."}
-            </span>
-          </span>
-          <Toggle
-            checked={saveWhenDone}
-            onChange={(on) => {
-              setSaveWhenDone(on);
-              localStorage.setItem(SAVE_FILE, on ? "yes" : "no");
-            }}
-          />
-        </label>
-      </div>
-
-      {problem && (
-        <p role="alert" className="mt-4 text-danger">
-          {problem}
-        </p>
-      )}
-      <Button
-        variant="primary"
-        className="mt-6 w-full"
-        aria-disabled={choosing || full}
-        onClick={() => {
-          if (choosing || full) return;
-          void recorder.start({
-            mic: mic.track?.clone(),
-            camera: camera.track?.clone(),
-            tabAudio: tabs && tabAudio,
-            whenDone: { save: saveWhenDone, share: shareWhenDone },
-          });
-        }}
-      >
-        {choosing ? "Choosing…" : "Choose what to record"}
-      </Button>
-      <p className="mt-3 text-center text-small font-normal text-text-2">
-        {full ? (
-          "This computer is almost out of space. Delete a recording or free some up first."
-        ) : (
-          <>
-            {tabs
-              ? "Next, pick a tab, a window or your screen."
-              : "Next, pick a window or your screen. This browser can’t record a single tab, or the computer’s sound."}{" "}
-            {minutes !== undefined && minutes < 30
-              ? `There’s space for about ${Math.floor(minutes)} minutes.`
-              : "Up to 30 minutes."}
-          </>
-        )}
-      </p>
+          {!target && (
+            <Setting
+              name="Save a file when I stop"
+              checked={saveWhenDone}
+              onChange={(on) => {
+                setSaveWhenDone(on);
+                localStorage.setItem(SAVE_FILE, on ? "yes" : "no");
+              }}
+            />
+          )}
+        </PopoverContent>
+      </Popover>
     </div>
+  );
+  const messages = (
+    <>
+      <DeviceMessage
+        name="microphone"
+        device={mic}
+        warning={silent ? "We can’t hear anything from this mic. Try speaking, or choose another." : undefined}
+      />
+      <DeviceMessage name="camera" device={camera} />
+      {notes}
+    </>
+  );
+  const after = shareWhenDone
+    ? target
+      ? "When you stop, it goes to the project."
+      : "When you stop, you get a link."
+    : "When you stop, you can edit it first.";
+
+  if (target && !target.fixes) {
+    return (
+      <>
+        <Unfinished />
+        <NewIssue
+          target={target}
+          draft={draft}
+          onChange={setDraft}
+          recording={
+            <>
+              {camera.track && <Preview track={camera.track} className="aspect-video" />}
+              {controls}
+              {messages}
+            </>
+          }
+          start={start}
+        />
+      </>
+    );
+  }
+  return (
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
+      <Unfinished />
+      <div className="mb-1">
+        <h1 className="page-title">{target?.fixes ? "Show that it’s fixed" : "New recording"}</h1>
+        {target?.fixes && <p className="mt-1.5 text-text-2 wrap-anywhere">{target.fixes.title}</p>}
+      </div>
+      {/* As tall as leaves the button on the screen. A project has its own header above this. */}
+      <Preview track={camera.track} className={target ? "h-[clamp(12rem,100svh-28rem,27rem)]" : "h-[clamp(12rem,100svh-19rem,27rem)]"} />
+      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap [&>button]:shrink-0">
+        {controls}
+        {start}
+      </div>
+      {messages}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-small font-normal text-text-2">{after} Up to 30 minutes.</p>
+        {target && <UseVideo target={target} draft={draft} />}
+      </div>
+    </div>
+  );
+}
+
+type SettingProps = { name: string; checked: boolean; onChange: (on: boolean) => void };
+
+function Setting({ name, checked, onChange }: SettingProps) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+      {name}
+      <Toggle checked={checked} onChange={onChange} />
+    </label>
   );
 }
 
@@ -185,20 +243,31 @@ function useMicCheck(track?: MediaStreamTrack) {
   return check && check.track === track ? check : { analyser: undefined, silent: false };
 }
 
-function CameraPreview({ track }: { track: MediaStreamTrack }) {
+/** How the camera looks, or that it's off. */
+function Preview({ track, className }: { track?: MediaStreamTrack; className: string }) {
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (video.current) video.current.srcObject = new MediaStream([track]);
+    if (video.current && track) video.current.srcObject = new MediaStream([track]);
   }, [track]);
   return (
-    <video
-      ref={video}
-      autoPlay
-      muted
-      playsInline
-      aria-label="Your camera"
-      className="mt-6 aspect-video w-full -scale-x-100 rounded-panel bg-surface object-cover ring-1 ring-line"
-    />
+    <div className={`card grid place-items-center overflow-hidden ${className}`}>
+      {track ? (
+        <video
+          ref={video}
+          autoPlay
+          muted
+          playsInline
+          aria-label="Your camera"
+          className="size-full -scale-x-100 bg-black object-cover"
+        />
+      ) : (
+        <div className="grid justify-items-center gap-3 text-center">
+          <MonitorArrowUpIcon aria-hidden size={28} className="text-text-2" />
+          <p className="font-medium">Only your screen</p>
+          <p className="-mt-2 text-text-2">Turn on the camera to be in it too.</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -229,7 +298,7 @@ function Recording({ live }: { live: Live }) {
       </p>
       {!saving && (
         <p className="mt-3 max-w-[42ch] text-text-2">
-          Press B to mark a bug, C for a change, D for a decision.
+          Press B to mark a bug, C for a change, and D for a decision.
         </p>
       )}
     </div>

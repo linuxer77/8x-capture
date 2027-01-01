@@ -12,7 +12,7 @@ export function Unfinished() {
   return (
     <ul className="mb-10 space-y-3 @container" aria-label="Unfinished recordings">
       {lists.unfinished.map((recording) => (
-        <li key={recording.id} className="gap-6 rounded-panel bg-surface p-5 ring-1 ring-line-strong @2xl:flex @2xl:items-center">
+        <li key={recording.id} className="card gap-6 p-5 @2xl:flex @2xl:items-center">
           <div className="min-w-0 flex-1">
             <p className="text-title-3">Unfinished recording</p>
             <p className="mt-1 text-text-2">

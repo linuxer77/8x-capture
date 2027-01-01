@@ -200,7 +200,7 @@ Then build:
 - [x] Edit, add a note, move and delete afterwards
 - [x] Markers on the shared timeline
 - [x] Fallback where floating controls are not available
-- [x] Draw while recording: pen, arrow and box. Each can be removed afterwards
+- [x] Draw on any frame in the editor: pen, arrow and box
 - [x] Firefox opens no window by itself: the controls are at the bottom of the page, with a button that moves them into one
 
 **Done when**
@@ -288,13 +288,16 @@ Then build:
 ### Recordings and account pages, after the UI review
 
 - [x] One place for **Start recording**, whether or not there are recordings
-- [x] Recordings on this computer and uploaded ones apart, each with its own next step
-- [x] Private recordings offer **Manage access** before the link
+- [x] Every video in one list, each saying where it is and who can see it
+- [x] Private videos have no link to copy until access is changed
 - [x] Account page with details, this browser and every device
-- [x] The demo plays and grows as you scroll
-- [x] Prism light on the landing page, and thin glass edges on panels inside
+- [x] The demo plays as soon as the page opens, and grows as you scroll
+- [x] The landing page follows one bug: record, hide, assign, watch the fix
+- [x] Record page: a large preview, microphone and camera buttons, and the rest behind Options
+- [x] A small picture of the video on every issue that has one
+- [x] Prism light on the landing page only. Plain panels inside
 - [x] Notes beside the video instead of under it
-- [x] A plain bar on the landing page with a way into the app, and a sidebar on every page inside
+- [x] A plain bar on the landing page with a way into the app, and one bar on every page inside
 - [x] Recording controls on one line, and no extra window in Firefox
 - [x] Landing page headings and descriptions of two lines at most
 - [x] Tab icon for browsers that ask for `favicon.ico`
@@ -327,11 +330,21 @@ Covers P1-5 and the rest of P1-6.
 - [ ] View counts without storing addresses
 - [x] Search inside transcripts that opens at the right moment
 
-### Hide while recording, by hand
-Covers the first part of P2-4.
-- [x] Hide in the recording controls: drag over the live picture, undo, and show everything again
-- [x] **Done when** text that was hidden while recording can't be read in the shared file from that moment to the end
-- [ ] Tried on a real recording by a person
+### Projects and issues
+Covers P1-9.
+- [x] Projects with areas, for everyone in an organization or chosen people
+- [x] Recording from a project makes an issue, named after the bug's note
+- [x] Comments, assigning, moving, completing with a video of the fix, and opening again
+- [x] Open issues assigned to you, on top of your projects
+- [x] **Done when** one person reports a bug by recording it, and another finds it, answers and completes it with a recorded fix. Tested in Chrome with two accounts
+- [ ] Tried by two people on the live site
+- [ ] Tell people when something is assigned to them
+
+### Draw while recording
+- [x] Freeze the picture from the controls, draw on it, and carry on. Tested in Chrome and Firefox
+- [ ] Tried by a person on a recording of the whole screen
+
+Hiding while recording was built, then removed on 1 January 2027: it needed watching a second window. It's in the editor.
 
 ### Live masks
 Covers the rest of P2-4. Starts with an experiment. If it finds private details by itself, that has to happen on the user's computer: our server would need the screen before anything is hidden.

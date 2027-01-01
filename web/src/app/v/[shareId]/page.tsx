@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
+import { Shell } from "@/components/shell";
 import { LoadingMark } from "@/components/loading-mark";
 import { SiteHeader } from "@/components/site-header";
 import { getShared, getUser } from "@/lib/server-api";
@@ -34,13 +35,26 @@ export async function generateMetadata({ params }: PageProps<"/v/[shareId]">): P
 
 export default function SharePage(props: PageProps<"/v/[shareId]">) {
   return (
+    <Suspense fallback={<LoadingMark />}>
+      <Around>
+        <main data-inside className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-16 sm:px-6 sm:pt-2">
+          <Suspense fallback={<LoadingMark />}>
+            <Content {...props} />
+          </Suspense>
+        </main>
+      </Around>
+    </Suspense>
+  );
+}
+
+/** Inside, it's one more page. For everyone else there's only the way in. */
+async function Around({ children }: { children: ReactNode }) {
+  const user = await getUser().catch(() => null);
+  if (user) return <Shell wide>{children}</Shell>;
+  return (
     <>
       <SiteHeader />
-      <main data-inside className="mx-auto w-full max-w-[100rem] flex-1 px-4 pb-16 sm:px-6 sm:pt-2">
-        <Suspense fallback={<LoadingMark />}>
-          <Content {...props} />
-        </Suspense>
-      </main>
+      {children}
     </>
   );
 }

@@ -10,14 +10,15 @@ const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 
 test("a password hides the video until it's entered", async ({ page, browser }, info) => {
   const path = await shareRecording(page, makeVideo(3, 1), 3);
+  await page.getByRole("button", { name: "Sharing" }).click();
   const who = page.getByRole("combobox", { name: "Who can watch" });
   const setPassword = async (item: string, password: string) => {
     await who.click();
     await page.getByRole("option", { name: item }).click();
-    await page.getByRole("dialog").getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("dialog", { name: / password$/ }).getByLabel("Password", { exact: true }).fill(password);
     if (item.startsWith("Link")) await info.attach("setting", { body: await page.screenshot(), contentType: "image/png" });
     await page.getByRole("button", { name: "Save password" }).click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: / password$/ })).toHaveCount(0);
   };
   await setPassword("Link and password", "open sesame");
   await expect(who).toContainText("Link and password");
@@ -44,6 +45,8 @@ test("a password hides the video until it's entered", async ({ page, browser }, 
 
 test("the owner chooses when a video expires", async ({ page, browser }, info) => {
   const path = await shareRecording(page, makeVideo(3, 1), 3);
+  const sharing = page.getByRole("button", { name: "Sharing" });
+  await sharing.click();
   const expiry = page.getByRole("combobox", { name: "When it expires" });
   const choose = async (item: string) => {
     await expiry.click();
@@ -60,7 +63,7 @@ test("the owner chooses when a video expires", async ({ page, browser }, info) =
   await info.attach("viewer", { body: await other.screenshot(), contentType: "image/png" });
 
   await choose("On a date…");
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Choose when it expires" });
   await dialog.getByLabel("Date and time").fill("2020-01-01T10:00");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Choose a time between");
@@ -73,6 +76,7 @@ test("the owner chooses when a video expires", async ({ page, browser }, info) =
   await expect(page.getByText(/^Expires on /)).toBeVisible();
 
   await page.goBack();
+  await sharing.click();
   await choose("Never expires");
   await expect(expiry).toHaveText("Never expires");
 });

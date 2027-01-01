@@ -16,7 +16,7 @@ export function Join({ token, workspace }: { token: string; workspace: string })
     setProblem(undefined);
     try {
       const { error } = await api.POST("/v1/invites/{token}", { params: { path: { token } } });
-      if (!error) return router.push(`/workspaces/${workspace}`);
+      if (!error) return router.push(`/organizations/${workspace}`);
       setProblem(error.message);
     } catch {
       setProblem(NO_CONNECTION);
@@ -27,7 +27,7 @@ export function Join({ token, workspace }: { token: string; workspace: string })
   return (
     <>
       <Button variant="primary" className="mt-6" aria-disabled={busy} onClick={() => void join()}>
-        {busy ? "Joining…" : "Join workspace"}
+        {busy ? "Joining…" : "Join organization"}
       </Button>
       {problem && (
         <p role="alert" className="mt-3 text-danger">

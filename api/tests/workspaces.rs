@@ -143,7 +143,7 @@ async fn an_agent_reads_only_what_its_owner_can_watch(db: PgPool) {
         (&json!(7), &json!("2025-06-18"))
     );
     let tools = ask(&app, &key, "tools/list", json!({})).await.body;
-    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 7);
     assert_eq!(ask(&app, &key, "nonsense", json!({})).await.body["error"]["code"], -32601);
 
     let share_id = video["share_id"].as_str().unwrap();

@@ -1,7 +1,7 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { Captions, Maximize, MessageSquare, Minimize, Pause, Play, ScanText, Volume2, VolumeX } from "lucide-react";
+import { ChatCircleIcon, ClosedCaptioningIcon, CornersInIcon, CornersOutIcon, PauseIcon, PlayIcon, ScanIcon, SpeakerHighIcon, SpeakerXIcon } from "@phosphor-icons/react/ssr";
 import { type ReactNode, type Ref, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BookmarkMark, bookmarkLabels } from "@/components/bookmark-mark";
 import { Choice } from "@/components/choice";
@@ -16,6 +16,7 @@ export type PlayerHandle = {
   seek: (to: number) => void;
   /** Goes there and stops, to look at it. */
   show: (at: number) => void;
+  pause: () => void;
 };
 
 type PlayerProps = {
@@ -135,7 +136,7 @@ export function Player({
     seek(at);
   }
 
-  useImperativeHandle(ref, () => ({ seek, show }));
+  useImperativeHandle(ref, () => ({ seek, show, pause: () => video.current?.pause() }));
 
   const paused = !playing && (started || time > 0);
   const ms = Math.round(time * 1000);
@@ -286,8 +287,6 @@ export function Player({
           onSeeking={(event) => event.currentTarget.currentTime > 0.01 && stopLooking()}
           onPlay={() => {
             stopLooking();
-            // By the time it's paused, the reader is ready.
-            if (ratio && !isSavingData()) prepareToLook();
             setStarted(true);
             setPlaying(true);
           }}
@@ -319,9 +318,9 @@ export function Player({
         {!started && !looked && !found.length && (
           <span
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-1/2 grid size-16 -translate-1/2 place-items-center rounded-full bg-black/60 ring-1 ring-white/20 backdrop-blur-md"
+            className="pointer-events-none absolute top-1/2 left-1/2 grid size-20 -translate-1/2 place-items-center rounded-full bg-action text-on-action shadow-[0_12px_40px_rgb(0_0_0/0.45)]"
           >
-            <Play size={24} strokeWidth={1.5} className="translate-x-0.5 fill-text" />
+            <PlayIcon size={24} weight="fill" />
           </span>
         )}
         {waiting && (
@@ -333,21 +332,21 @@ export function Player({
           </span>
         )}
       </div>
-      <div className={`flex flex-wrap items-center gap-1 sm:flex-nowrap sm:gap-2 ${full ? "px-4 py-2" : "mt-2"}`}>
+      <div className={`flex flex-wrap items-center gap-x-1 sm:gap-x-2 ${full ? "px-4 py-2" : "mt-2"}`}>
         <IconButton label={playing ? "Pause" : "Play"} onClick={toggle}>
-          {playing ? <Pause aria-hidden size={20} strokeWidth={1.5} /> : <Play aria-hidden size={20} strokeWidth={1.5} />}
+          {playing ? <PauseIcon aria-hidden size={20} weight="fill" /> : <PlayIcon aria-hidden size={20} weight="fill" />}
         </IconButton>
-        <span className="mr-auto font-mono sm:mr-2 text-small whitespace-nowrap tabular-nums">
+        <span className="mr-auto font-mono text-small whitespace-nowrap tabular-nums">
           {clock(time * 1000)} <span className="text-text-2">/ {clock(durationMs)}</span>
         </span>
-        {/* On phones it gets a row of its own, so it's long enough to aim at. */}
-        <div className="relative order-first min-w-0 basis-full sm:order-none sm:flex-1 sm:basis-0">
+        {/* A row of its own, so it's long enough to aim at. */}
+        <div className="relative order-first min-w-0 basis-full">
           <Markers
             plural="bookmarks"
             marks={bookmarks.map(({ at_ms, label, note }) => ({
               at_ms,
               name: `${bookmarkLabels[label]} at ${clock(at_ms)}${note ? `: ${note}` : ""}`,
-              icon: <BookmarkMark label={label} size={10} />,
+              icon: <BookmarkMark label={label} size={14} />,
             }))}
             durationMs={durationMs}
             onSeek={seek}
@@ -358,7 +357,7 @@ export function Player({
             marks={comments.map(({ at_ms, kind, body, author }) => ({
               at_ms,
               name: `${author ?? "A guest"} at ${clock(at_ms)}: ${body.slice(0, 100)}`,
-              icon: kind === "reaction" ? body : <MessageSquare aria-hidden size={12} strokeWidth={1.5} />,
+              icon: kind === "reaction" ? body : <ChatCircleIcon aria-hidden size={12} />,
             }))}
             durationMs={durationMs}
             onSeek={seek}
@@ -374,7 +373,7 @@ export function Player({
         >
           <SliderControl className="group flex h-11 cursor-pointer items-center">
             <SliderTrack className="relative h-1 w-full rounded-full bg-line-strong transition-[height] duration-(--dur-fast) group-hover:h-2">
-              <SliderIndicator className="h-full rounded-full bg-text" />
+              <SliderIndicator className="prism-line h-full rounded-full" />
               <SliderThumb
                 aria-label="Position"
                 className="h-5 w-0.5 rounded-full bg-text has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-text"
@@ -384,7 +383,7 @@ export function Player({
           </Slider>
         </div>
         <IconButton label={silent ? "Turn sound on" : "Turn sound off"} onClick={toggleSound}>
-          {silent ? <VolumeX aria-hidden size={20} strokeWidth={1.5} /> : <Volume2 aria-hidden size={20} strokeWidth={1.5} />}
+          {silent ? <SpeakerXIcon aria-hidden size={20} /> : <SpeakerHighIcon aria-hidden size={20} />}
         </IconButton>
         {/* Phones have buttons for this, and iPhones ignore it. */}
         <Slider
@@ -415,7 +414,7 @@ export function Player({
             title="Copy text from the picture"
             className={`press flex h-11 shrink-0 items-center gap-2 rounded-control px-3 text-small font-medium whitespace-nowrap hover:bg-raised ${looked && !looked.quiet ? "bg-raised" : ""}`}
           >
-            <ScanText aria-hidden size={20} strokeWidth={1.5} />
+            <ScanIcon aria-hidden size={20} />
             <span className="max-sm:sr-only">Copy text</span>
           </button>
         )}
@@ -425,7 +424,7 @@ export function Player({
             pressed={captioned}
             onClick={() => setCaptioned(!captioned)}
           >
-            <Captions aria-hidden size={20} strokeWidth={1.5} />
+            <ClosedCaptioningIcon aria-hidden size={20} />
           </IconButton>
         )}
         {/* Menus open outside the frame, where full screen would hide them. */}
@@ -442,7 +441,7 @@ export function Player({
           />
         )}
         <IconButton label={full ? "Leave full screen" : "Full screen"} onClick={toggleFull}>
-          {full ? <Minimize aria-hidden size={20} strokeWidth={1.5} /> : <Maximize aria-hidden size={20} strokeWidth={1.5} />}
+          {full ? <CornersInIcon aria-hidden size={20} /> : <CornersOutIcon aria-hidden size={20} />}
         </IconButton>
       </div>
     </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, Pencil } from "lucide-react";
+import { ClosedCaptioningIcon, PencilSimpleIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState } from "react";
 import { Blank } from "@/components/blank";
 import { Button } from "@/components/button";
@@ -90,10 +90,10 @@ export function Transcript({ videoId, shareId, title, bookmarks, notes, current,
   if (quiet || status === "silent") return <p role="status">No speech found in this video.</p>;
   return (
     <Blank
-      icon={Captions}
+      icon={ClosedCaptioningIcon}
       title={status === "failed" ? "The transcript couldn’t be made" : "Turn what’s said into text"}
       action={
-        <Button variant="glass" onClick={() => void start()}>
+        <Button onClick={() => void start()}>
           {status === "failed" ? "Try again" : "Make a transcript"}
         </Button>
       }
@@ -157,7 +157,7 @@ function Lines({ videoId, lines, current, onSeek, onChanged }: LinesProps) {
                   title="Correct this line"
                   className="press grid size-10 shrink-0 place-items-center rounded-control text-text-2 opacity-0 group-hover:opacity-100 hover:bg-raised hover:text-text focus-visible:opacity-100 pointer-coarse:size-11 pointer-coarse:opacity-100"
                 >
-                  <Pencil aria-hidden size={16} strokeWidth={1.5} />
+                  <PencilSimpleIcon aria-hidden size={16} />
                 </button>
               )}
             </>

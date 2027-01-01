@@ -7,7 +7,7 @@ import {
   PasswordInputControl,
   PasswordInputToggle,
 } from "@ui-sdk/react/password-input";
-import { Eye, EyeOff } from "lucide-react";
+import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react/ssr";
 import type { ReactNode } from "react";
 
 const box =
@@ -68,6 +68,24 @@ export function TextField({ type = "text", autoComplete, defaultValue, maxLength
   );
 }
 
+type TextAreaProps = { name: string; label: string; defaultValue?: string };
+
+/** Several lines, and never required. */
+export function TextArea({ name, label, defaultValue }: TextAreaProps) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-small text-text">{label}</span>
+      <textarea
+        name={name}
+        rows={4}
+        maxLength={10_000}
+        defaultValue={defaultValue}
+        className="field-sizing-content block max-h-80 min-h-28 w-full resize-none rounded-control bg-surface px-3 py-2.5 text-base text-text ring-1 ring-inset ring-control-line hover:ring-text-2 focus:ring-2 focus:ring-text focus:outline-none sm:text-body"
+      />
+    </label>
+  );
+}
+
 type PasswordFieldProps = Omit<FieldFrameProps, "children"> & {
   isNew?: boolean;
   minLength?: number;
@@ -95,9 +113,9 @@ export function PasswordField({ isNew = false, minLength = isNew ? 10 : undefine
         >
           {(state) =>
             state.visible ? (
-              <EyeOff aria-hidden size={20} strokeWidth={1.5} />
+              <EyeSlashIcon aria-hidden size={20} />
             ) : (
-              <Eye aria-hidden size={20} strokeWidth={1.5} />
+              <EyeIcon aria-hidden size={20} />
             )
           }
         </PasswordInputToggle>

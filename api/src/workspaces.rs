@@ -1,4 +1,4 @@
-//! Places where a team keeps its videos together.
+//! Places where a team keeps its projects and videos together. On the website they're called organizations.
 
 use axum::{
     Json,
@@ -168,7 +168,7 @@ pub async fn create_workspace(
         .fetch_one(&state.db)
         .await?;
     if count >= MOST_OWNED {
-        return Err(invalid("name", "workspace_limit", "You can have up to 20 workspaces."));
+        return Err(invalid("name", "workspace_limit", "You can have up to 20 organizations."));
     }
     let id = Uuid::now_v7();
     let mut change = state.db.begin().await?;
@@ -288,7 +288,7 @@ pub async fn remove_member(
 ) -> Result<StatusCode, ApiError> {
     let owns = owned_by(&state.db, id, user).await.is_ok();
     if owns && member == user {
-        let message = "You own this workspace. Delete it instead.";
+        let message = "You own this organization. Delete it instead.";
         return Err(invalid("member", "owner_stays", message));
     }
     if !owns && member != user {
@@ -309,6 +309,23 @@ pub async fn remove_member(
         .bind(member)
         .execute(&mut *change)
         .await?;
+    // So that they aren't back in a project just because they join again.
+    sqlx::query(
+        "DELETE FROM project_people USING projects p
+         WHERE p.id = project_id AND p.workspace_id = $1 AND user_id = $2",
+    )
+    .bind(id)
+    .bind(member)
+    .execute(&mut *change)
+    .await?;
+    sqlx::query(
+        "UPDATE issues SET assignee_id = NULL FROM projects p
+         WHERE p.id = project_id AND p.workspace_id = $1 AND assignee_id = $2 AND done_at IS NULL",
+    )
+    .bind(id)
+    .bind(member)
+    .execute(&mut *change)
+    .await?;
     change.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -380,7 +397,7 @@ pub async fn join_workspace(
             .fetch_one(&mut *change)
             .await?;
     if count > MOST_MEMBERS {
-        return Err(invalid("invite", "workspace_full", "This workspace is full."));
+        return Err(invalid("invite", "workspace_full", "This organization is full."));
     }
     change.commit().await?;
     Ok(StatusCode::NO_CONTENT)

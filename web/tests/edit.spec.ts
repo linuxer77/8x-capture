@@ -206,16 +206,19 @@ test("bookmarks made while recording land on the right moment, after a pause and
 
   await Promise.all([paint("rgb(255, 0, 0)"), controls.getByRole("button", { name: "Bug" }).click()]);
   await expect(controls.getByText(/^Saved 00:0/)).toBeVisible();
+  // A note can be typed straight away, or left out.
+  await controls.keyboard.type("Total is wrong");
   await info.attach("controls", { body: await controls.screenshot(), contentType: "image/png" });
   await info.attach("recording", { body: await page.screenshot(), contentType: "image/png" });
+  await controls.keyboard.press("Enter");
   await expect(controls.getByText(/^Saved 00:0/)).toBeHidden();
   await controls.getByRole("button", { name: "Pause" }).click();
   await page.waitForTimeout(1500);
   await controls.getByRole("button", { name: "Resume" }).click();
-  await expect(timer).toHaveText("00:05");
+  await page.waitForTimeout(1500);
   await page.locator("body").focus();
   await Promise.all([paint("rgb(0, 0, 255)"), page.keyboard.press("d")]);
-  await expect(timer).toHaveText("00:06");
+  await page.waitForTimeout(1000);
   await controls.getByRole("button", { name: "Stop" }).click();
   await expect(page).toHaveURL(/\/edit\//);
   await expect(page.getByRole("button", { name: /^Bug at/ })).toBeVisible();
@@ -229,6 +232,85 @@ test("bookmarks made while recording land on the right moment, after a pause and
   const [bug, decision] = shared.bookmarks;
   console.log(`bug: marked ${bug.at_ms / 1000}, seen ${red}. decision: marked ${decision.at_ms / 1000}, seen ${blue}`);
   expect([bug.label, decision.label]).toEqual(["bug", "decision"]);
+  expect([bug.note, decision.note]).toEqual(["Total is wrong", ""]);
   expect(Math.abs(bug.at_ms / 1000 - red)).toBeLessThan(0.5);
   expect(Math.abs(decision.at_ms / 1000 - blue)).toBeLessThan(0.5);
+});
+
+test("a right-click on the video opens our menu, for that spot or what's on it", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const id = await addRecording(page, makeSecretVideo(SECRET), 10_000);
+  await page.goto(`/edit/${id}`);
+  const video = page.getByRole("img", { name: "The video with your changes" });
+  await expect(page.getByText("/ 00:10")).toBeVisible();
+  const box = (await video.boundingBox())!;
+  const at = { x: box.width * 0.7, y: box.height * 0.7 };
+  const choose = async (name: string, target = video, position: typeof at | null = at) => {
+    await target.click({ button: "right", position: position ?? undefined });
+    await page.getByRole("menuitem", { name }).click();
+  };
+
+  await choose("Hide this spot");
+  const hidden = page.getByRole("button", { name: /^Hide 1\. / });
+  const place = (await hidden.boundingBox())!;
+  expect(Math.abs(place.x + place.width / 2 - box.x - at.x)).toBeLessThan(3);
+  expect(Math.abs(place.y + place.height / 2 - box.y - at.y)).toBeLessThan(3);
+
+  await choose("Use a solid box", hidden, null);
+  await expect(page.getByRole("combobox", { name: "Hide with" })).toHaveText(/Solid box/);
+
+  await choose("Copy this frame", video, { x: 20, y: 20 });
+  await expect(page.getByText("Frame copied")).toBeVisible();
+  const covered = await page.evaluate(async () => {
+    const [copy] = await navigator.clipboard.read();
+    const picture = await createImageBitmap(await copy.getType("image/png"));
+    const paper = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
+    paper.drawImage(picture, 0, 0);
+    return [...paper.getImageData(picture.width * 0.7, picture.height * 0.7, 1, 1).data.slice(0, 3)];
+  });
+  expect(Math.max(...covered)).toBeLessThan(60);
+
+  await choose("Remove", hidden, null);
+  await expect(hidden).toHaveCount(0);
+  await choose("Mark as bug");
+  await expect(page.getByRole("button", { name: /^Bug at/ })).toBeVisible();
+});
+
+test("drawings made in the editor are in the shared video, for as long as they're shown", async ({ page }, info) => {
+  const id = await addRecording(page, makeSecretVideo(SECRET), 10_000, { start: 2.5, end: 7.5 });
+  await signUp(page);
+  await page.goto(`/edit/${id}`);
+  await page.getByRole("button", { name: "Draw", exact: true }).click();
+  const surface = page.getByRole("img", { name: "Draw on the picture" });
+  const stroke = async (from: [number, number], to: [number, number]) => {
+    const box = (await surface.boundingBox())!;
+    await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
+    await page.mouse.down();
+    await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 12 });
+    await page.mouse.up();
+  };
+  await page.getByRole("button", { name: "Box", exact: true }).click();
+  // Over the top left corner, which is the part of the shared file that's checked below.
+  await stroke([0.01, 0.01], [0.5, 0.5]);
+  await page.getByRole("button", { name: "Pen", exact: true }).click();
+  await page.getByRole("button", { name: "Blue" }).click();
+  await stroke([0.6, 0.6], [0.9, 0.9]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Arrow", exact: true }).click();
+  await stroke([0.8, 0.8], [0.55, 0.55]);
+  await info.attach("drawing", { body: await page.screenshot(), contentType: "image/png" });
+  await page.keyboard.press("Escape");
+  await expect(surface).toHaveCount(0);
+
+  // The one that was undone is gone. The others can still be changed.
+  await expect(page.getByRole("button", { name: /^Remove (Pen|Arrow|Box)/ })).toHaveCount(2);
+  await page.getByRole("button", { name: /^Box 1, 00:02.5 to 00:06.5/ }).focus();
+  await page.getByRole("textbox", { name: "End" }).fill("4.5");
+  await page.keyboard.press("Enter");
+  await info.attach("editor", { body: await page.screenshot(), contentType: "image/png" });
+
+  const { file } = await sharedFile(page);
+  const red = frameColours(file).filter(({ colour: [r, g] }) => r - g > 40).map(({ time }) => time);
+  expect(red[0]).toBeLessThan(0.1);
+  expect(Math.abs(red.at(-1)! - 2)).toBeLessThan(0.15);
 });

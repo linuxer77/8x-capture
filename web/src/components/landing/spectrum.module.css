@@ -1,0 +1,141 @@
+/* The light measures these places, so they're only said once. */
+.track {
+  position: relative;
+  height: 320svh;
+}
+.stage {
+  --size: min(29vw, 60svh);
+  --card: clamp(8.25rem, 24svh, 14rem);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 32rem;
+  overflow: hidden;
+}
+.prism {
+  position: absolute;
+  top: 50%;
+  left: 45.5%;
+  height: var(--size);
+  aspect-ratio: 16 / 10;
+  transform: translate(-50%, -50%);
+}
+.light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.title {
+  position: absolute;
+  top: 11%;
+  left: 6%;
+  font-size: clamp(2.25rem, 4.3vw, 4.75rem);
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.now {
+  position: absolute;
+  top: 57%;
+  left: 6%;
+  width: clamp(15rem, 23%, 25rem);
+}
+/* Every band covers the stage, and is cut to its own shape. */
+.bands {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.band {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.away .band {
+  pointer-events: none;
+}
+/* Without the light, a flat picture of it. */
+.bands[data-flat] .band {
+  --much: 70%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) var(--much), #000) 52%, color-mix(in srgb, var(--tone) calc(var(--much) / 2.5), #000));
+}
+.bands[data-flat][data-step] .band:not([data-on]) {
+  --much: 30%;
+}
+.name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: clamp(1.25rem, 2.25vw, 2.5rem);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: 0 0 0.6em rgb(0 0 0 / 0.55);
+  transform-origin: 0 50%;
+  transition: color var(--dur-panel) ease;
+}
+.number {
+  margin-right: 0.35em;
+  font-size: 0.6em;
+  font-weight: 500;
+  letter-spacing: 0;
+  vertical-align: 0.14em;
+}
+.bands[data-step] .band:not([data-on]) .name {
+  color: rgb(255 255 255 / 0.66);
+}
+.band:focus-visible .name {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+  border-radius: var(--radius-small);
+}
+.land {
+  position: absolute;
+  top: calc(50% + var(--size) * 0.42 + 11svh + 1rem);
+  left: 45.5%;
+  transform: translate(-50%, -50%);
+}
+/* Out of sight is also out of reach. */
+.away {
+  visibility: hidden;
+  opacity: 0;
+}
+.fades {
+  transition:
+    opacity 400ms var(--ease-out),
+    visibility 400ms;
+}
+
+@media (max-width: 819px) {
+  .stage {
+    --size: min(39vw, 34svh);
+    --card: clamp(7.75rem, 17svh, 11rem);
+    min-height: 30rem;
+  }
+  .prism {
+    top: 42%;
+    left: 25%;
+  }
+  .title {
+    top: 5.5%;
+    font-size: clamp(2rem, 9vw, 3.25rem);
+  }
+  .now {
+    top: 66%;
+    width: 88%;
+    max-width: 30rem;
+  }
+  .name {
+    font-size: clamp(0.9375rem, 4.4vw, 1.5rem);
+  }
+  .land {
+    top: calc(42% + var(--size) * 0.42 + 11svh + 1rem);
+    /* Under the prism, but never closer to the edge than the title. */
+    left: max(25%, 6.75rem);
+  }
+}

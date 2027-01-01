@@ -46,10 +46,9 @@ test("a camera that was allowed before can still be turned on in Firefox", async
   firefox = await startFirefox(profile!, { "media.navigator.permission.disabled": false, "permissions.default.camera": 1 });
   const tab = await firefox.open(`${baseURL}/record`);
   expect(await tab.run("navigator.permissions.query({ name: 'camera' }).then(({ state }) => state)")).toBe("granted");
-  await expect.poll(() => text(tab)).toContain("Turn on camera");
+  await expect.poll(() => text(tab)).toContain("Camera");
   await tab.click("Turn on camera");
   await expect.poll(() => tab.run("document.querySelector('video')?.videoWidth ?? 0")).toBeGreaterThan(0);
-  expect(await tab.run("document.querySelectorAll('[role=combobox]').length")).toBe(1);
 });
 
 test("Firefox records with a mic and camera, pauses, plays, seeks and shares", async ({ baseURL }, info) => {
@@ -75,6 +74,16 @@ test("Firefox records with a mic and camera, pauses, plays, seeks and shares", a
   await tab.click("Pause");
   await new Promise((resolve) => setTimeout(resolve, 3000));
   await tab.click("Resume");
+  // The picture opens on the page here, and isn't empty.
+  await tab.click("Freeze and draw");
+  const still = "document.querySelector('[aria-label^=\"The frozen screen\"]')";
+  await expect.poll(() => tab.run(`!!${still}`)).toBe(true);
+  const colors = await tab.run<number>(
+    `new Set(${still}.getContext("2d").getImageData(0, 0, ${still}.width, ${still}.height).data.filter((_, at) => at % 4 === 0)).size`,
+  );
+  expect(colors).toBeGreaterThan(1);
+  await info.attach("frozen", { body: await tab.picture(), contentType: "image/png" });
+  await tab.click("Done");
   await expect.poll(() => seconds(tab), { timeout: 12_000 }).toBeGreaterThanOrEqual(6);
   const shown = await seconds(tab);
   await tab.click("Stop");

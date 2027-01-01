@@ -16,7 +16,7 @@ export function Bookmarks({ bookmarks, onSeek }: BookmarksProps) {
           >
             <span className="font-mono text-small text-text-2 tabular-nums">{clock(bookmark.at_ms)}</span>
             <span className="flex w-24 shrink-0 items-center gap-2 self-start">
-              <BookmarkMark label={bookmark.label} size={10} />
+              <BookmarkMark label={bookmark.label} size={16} />
               {bookmarkLabels[bookmark.label]}
             </span>
             <span className="min-w-0 flex-1 whitespace-pre-line text-text-2 wrap-anywhere">{bookmark.note}</span>

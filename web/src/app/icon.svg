@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -4 48 48" role="img" aria-label="8x Capture">
-<defs><linearGradient id="light" x2="100%" y2="25%"><stop stop-color="#fff"/><stop offset=".16" stop-color="#7deaff"/><stop offset=".32" stop-color="#9171ff"/><stop offset=".5" stop-color="#fff"/><stop offset=".72" stop-color="#ffb447"/><stop offset=".86" stop-color="#ff8cae"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+<defs><linearGradient id="light" x2="100%" y2="25%"><stop stop-color="#3f9dff"/><stop offset=".28" stop-color="#8b5cff"/><stop offset=".5" stop-color="#fff"/><stop offset=".74" stop-color="#e03cf2"/><stop offset="1" stop-color="#ff5f7e"/></linearGradient></defs>
 <style>.tile{display:none}@media (prefers-color-scheme:light){.tile{display:block}.mark{transform:translate(3.36px,2.8px) scale(.86)}}</style>
 <rect class="tile" y="-4" width="48" height="48" rx="10" fill="#050505"/>
 <g class="mark"><path fill="#fff" d="M1 3H11L47 37H37Z"/>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, FileDown } from "lucide-react";
+import { CheckIcon, CopyIcon, FileArrowDownIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
 
@@ -26,15 +26,15 @@ export function MarkdownButtons({ name, write }: { name: string; write: () => st
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
 
-  const Icon = copied === "yes" ? Check : Copy;
+  const Icon = copied === "yes" ? CheckIcon : CopyIcon;
   return (
     <>
       <Button onClick={() => void copy()} aria-live="polite">
-        <Icon aria-hidden size={16} strokeWidth={1.5} />
+        <Icon aria-hidden size={16} />
         {copied === "yes" ? "Copied" : copied === "no" ? "Couldn’t copy" : "Copy as Markdown"}
       </Button>
       <Button onClick={save}>
-        <FileDown aria-hidden size={16} strokeWidth={1.5} />
+        <FileArrowDownIcon aria-hidden size={16} />
         Download .md
       </Button>
     </>

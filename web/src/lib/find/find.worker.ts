@@ -1,4 +1,5 @@
 import { ALL_FORMATS, BlobSource, Input, VideoSampleSink } from "mediabunny";
+import { editsOf, pictureTime } from "../edits";
 import { getFile, type LocalRecording } from "../recorder/store";
 import { loadFlinch, type Reading } from "./flinch";
 
@@ -36,12 +37,14 @@ async function prepare(recording: LocalRecording) {
   const paper = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true, alpha: false })!;
   const small = new OffscreenCanvas(SMALL_WIDE, SMALL_HIGH).getContext("2d", { willReadFrequently: true, alpha: false })!;
 
+  const edits = editsOf(recording);
   let last: { picture: Uint8ClampedArray; reading: Reading } | undefined;
   return async (times: number[]) => {
     const seen: Seen[] = [];
     let skipped = 0;
     let index = 0;
-    for await (const sample of sink.samplesAtTimestamps(times)) {
+    // While it's frozen, the picture people see is an earlier one.
+    for await (const sample of sink.samplesAtTimestamps(times.map((time) => pictureTime(edits, time)))) {
       const time = times[index++];
       if (sample) {
         sample.draw(paper, 0, 0, width, height);

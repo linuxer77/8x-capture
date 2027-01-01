@@ -1,4 +1,4 @@
-import type { Bookmark, Line, Plan } from "@/lib/api";
+import type { Bookmark, Issue, Line, Plan } from "@/lib/api";
 import { clock } from "@/lib/format";
 
 /** Captions in the format browsers read. */
@@ -42,5 +42,16 @@ export function toMarkdown(title: string, plan: Plan, link: string) {
     ...list("Done when", plan.acceptance_checks, "- [ ]"),
     ...list("Open questions", plan.open_questions, "-"),
     `Video: ${link}`,
+  ].join("\n\n");
+}
+
+/** An issue for a coding agent or another tracker. */
+export function issueMarkdown(issue: Issue, plan: Plan | undefined, site: string) {
+  const { title, details, share_id, project, number } = issue;
+  const video = share_id && `${site}/v/${share_id}`;
+  return [
+    plan && video ? toMarkdown(title, plan, video) : `# ${title}${video ? `\n\nVideo: ${video}` : ""}`,
+    ...(details ? [details] : []),
+    `Issue: ${site}/projects/${project}/${number}`,
   ].join("\n\n");
 }

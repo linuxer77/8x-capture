@@ -1,11 +1,13 @@
 "use client";
 
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { Sparkles } from "lucide-react";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
+import { CaretDownIcon, ChatCircleIcon, SparkleIcon } from "@phosphor-icons/react/ssr";
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { Blank } from "@/components/blank";
 import { Button } from "@/components/button";
 import { LoadingMark } from "@/components/loading-mark";
+import { item, menu } from "@/components/menu";
 import type { Notes as NotesData, ScreenLine, SharedVideo } from "@/lib/api";
 import { Ask } from "./ask";
 import { Bookmarks } from "./bookmarks";
@@ -28,23 +30,26 @@ type NotesProps = {
   /** Goes to a moment and stops there. */
   onShow: (ms: number) => void;
   /** Missing until it has loaded. */
-  discussion?: Pick<ComponentProps<typeof Comments>, "signedIn" | "data" | "second" | "onChanged">;
+  discussion?: Pick<ComponentProps<typeof Comments>, "signedIn" | "data" | "second" | "onWrite" | "onChanged">;
   /** It couldn't be loaded, for now. */
   noDiscussion: boolean;
+  onRetry: () => void;
   getUrl: () => Promise<string | undefined>;
   onSeek: (ms: number) => void;
   onChanged: () => Promise<void>;
 };
 
-const labels = { plan: "Handoff", transcript: "Transcript", ask: "Ask AI", comments: "Comments", bookmarks: "Bookmarks" };
+const labels = { comments: "Comments", transcript: "Transcript", plan: "Handoff", ask: "Ask AI", bookmarks: "Bookmarks" };
 type Tab = keyof typeof labels;
+/** What most people come for. The others wait in a menu until they're chosen. */
+const MAIN: Tab[] = ["comments", "transcript"];
 
 /** Beside the video on a wide screen and always in view, under it on a narrow one. */
 function Frame({ children }: { children: ReactNode }) {
   return (
     <aside
       aria-label="Notes"
-      className="prism-rim flex min-w-0 flex-col overflow-hidden rounded-video bg-surface lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)] lg:min-h-[30rem] lg:max-w-[34rem] lg:self-start"
+      className="card flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)] lg:min-h-[30rem] lg:max-w-[34rem] lg:self-start"
     >
       {children}
     </aside>
@@ -74,6 +79,7 @@ export function Notes({
   onShow,
   discussion,
   noDiscussion,
+  onRetry,
   getUrl,
   onSeek,
   onChanged,
@@ -87,13 +93,14 @@ export function Notes({
     // The owner sees it before there's anything to answer from, so that they know it exists.
     ask: notes.can_ask || Boolean(videoId && offers?.plan),
     bookmarks: video.bookmarks.length > 0,
-    comments: Boolean(discussion && (discussion.data.on || videoId)),
+    comments: discussion ? discussion.data.on || Boolean(videoId) : noDiscussion,
   };
-  const tabs = (Object.keys(labels) as Tab[]).filter((tab) => there[tab]);
-  if (!tabs.length) return discussion || noDiscussion ? null : <NotesLoading />;
-  // A plan needs a transcript first, so an owner without one starts there.
-  const first = there.plan && !notes.plan && there.transcript ? "transcript" : tabs[0];
-  const tab = chosen && there[chosen] ? chosen : first;
+  if (!discussion && !noDiscussion) return <NotesLoading />;
+  const all = (Object.keys(labels) as Tab[]).filter((tab) => there[tab]);
+  if (!all.length) return null;
+  const tab = chosen && there[chosen] ? chosen : all[0];
+  const tabs = all.filter((value) => MAIN.includes(value) || value === tab);
+  const more = all.filter((value) => !tabs.includes(value));
   const shared = { videoId, notes, onSeek, onChanged };
   return (
     <Frame>
@@ -101,12 +108,10 @@ export function Notes({
         <Find query={query} onQuery={onQuery} said={notes.lines} shown={screen} onShow={onShow} />
       )}
       <Tabs value={tab} onValueChange={(next) => next && setChosen(next)} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line pr-3">
         <TabsList
           aria-label="About this video"
-          className={`relative flex shrink-0 gap-4 overflow-x-auto overflow-y-hidden border-b border-line px-5 [scrollbar-width:none] ${
-            // Five don't always fit, and the fade shows that there's more.
-            tabs.length > 4 ? "scroll-pr-10 mask-r-from-90% pr-10" : ""
-          }`}
+          className="relative flex min-w-0 gap-5 overflow-x-auto overflow-y-hidden pl-5 [scrollbar-width:none]"
         >
           {tabs.map((value) => (
             <TabsTab
@@ -123,6 +128,29 @@ export function Notes({
           ))}
           <TabsIndicator className="prism-line absolute bottom-0 left-(--active-tab-left) h-0.5 w-(--active-tab-width) transition-[left,width] duration-(--dur-base) ease-out motion-reduce:transition-none" />
         </TabsList>
+        {more.length > 0 && (
+          <Menu>
+            <MenuTrigger
+              render={
+                <button
+                  type="button"
+                  className="press flex h-9 shrink-0 items-center gap-1 rounded-control px-2 text-small text-text-2 hover:bg-raised hover:text-text pointer-coarse:h-11"
+                />
+              }
+            >
+              More
+              <CaretDownIcon aria-hidden size={14} />
+            </MenuTrigger>
+            <MenuContent className={menu}>
+              {more.map((value) => (
+                <MenuItem key={value} className={item} onSelect={() => setChosen(value)}>
+                  {labels[value]}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        )}
+        </div>
         {there.plan && (
           <TabsPanel value="plan" className="flex-col p-5 not-[[hidden]]:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <Plan {...shared} shareId={shareId} title={video.title} bookmarks={video.bookmarks} screen={screen} />
@@ -150,14 +178,24 @@ export function Notes({
           </TabsPanel>
         )}
         {/* Kept, so that a half-written comment isn't lost. */}
+        {there.comments && !discussion && (
+          <TabsPanel value="comments" className="flex-col p-5 not-[[hidden]]:flex lg:flex-1">
+            <Blank icon={ChatCircleIcon} title="Comments didn’t load" action={<Button onClick={onRetry}>Try again</Button>}>
+              The video still works. Check your connection.
+            </Blank>
+          </TabsPanel>
+        )}
         {there.comments && discussion && (
           <TabsPanel value="comments" keepMounted className="flex-col p-5 not-[[hidden]]:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
             <Comments {...discussion} shareId={shareId} videoId={videoId} onSeek={onSeek} />
           </TabsPanel>
         )}
       </Tabs>
+      {/* Kept, because it may be reading. It only matters where its text is used. */}
       {videoId && (
-        <Screen videoId={videoId} durationMs={video.duration_ms} lines={notes.screen_lines} getUrl={getUrl} onChanged={onChanged} />
+        <div hidden={tab !== "ask" && tab !== "plan"}>
+          <Screen videoId={videoId} durationMs={video.duration_ms} lines={notes.screen_lines} getUrl={getUrl} onChanged={onChanged} />
+        </div>
       )}
     </Frame>
   );
@@ -167,10 +205,10 @@ function NothingToAsk({ writing, onStart }: { writing: boolean; onStart: () => v
   if (writing) return <p role="status">You can ask as soon as the transcript is written.</p>;
   return (
     <Blank
-      icon={Sparkles}
+      icon={SparkleIcon}
       title="Ask about this video"
       action={
-        <Button variant="glass" onClick={onStart}>
+        <Button onClick={onStart}>
           Go to transcript
         </Button>
       }

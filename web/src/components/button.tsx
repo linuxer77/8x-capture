@@ -5,9 +5,9 @@ export const variants = {
   secondary: "bg-raised text-text ring-1 ring-inset ring-line-strong hover:bg-[#222226]",
   /** Only for the header's one button. */
   prism: "prism-outline text-on-action",
-  /** Dark, with the same edge: the one thing to do in a panel. */
-  glass: "prism-dark text-text",
   quiet: "text-text hover:bg-surface",
+  /** An icon that waits beside something, without an edge. */
+  bare: "w-9! h-9! px-0! text-text-2 hover:bg-raised hover:text-text pointer-coarse:w-11! pointer-coarse:h-11!",
   danger: "bg-raised text-danger ring-1 ring-inset ring-line-strong hover:bg-[#222226]",
   icon: "w-10 bg-raised px-0! text-text ring-1 ring-inset ring-line-strong hover:bg-[#222226] pointer-coarse:w-11",
 };

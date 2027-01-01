@@ -1,4 +1,4 @@
-import { editsOf } from "../edits";
+import { editsOf, pictureTime } from "../edits";
 import { makePainter } from "../paint";
 import { getFile, type LocalRecording } from "./store";
 
@@ -39,7 +39,7 @@ async function draw(recording: LocalRecording) {
     await loaded;
     const at = edits.start + Math.min(1, (edits.end - edits.start) / 2);
     const moved = wait("seeked");
-    video.currentTime = at;
+    video.currentTime = pictureTime(edits, at);
     await moved;
     const width = Math.min(WIDTH, video.videoWidth);
     const canvas = new OffscreenCanvas(width, Math.round((width * video.videoHeight) / video.videoWidth));

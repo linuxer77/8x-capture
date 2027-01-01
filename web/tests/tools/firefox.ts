@@ -87,7 +87,7 @@ export async function startFirefox(profile: string, more: Record<string, unknown
       return JSON.parse(answer.result.value);
     }
     async function click(name: string) {
-      const find = `[...document.querySelectorAll("button, a, [role=button]")].find((item) => item.checkVisibility() && (item.ariaLabel ?? item.textContent).trim() === ${JSON.stringify(name)})`;
+      const find = `[...document.querySelectorAll("button, a, [role=button], [role=switch]")].find((item) => item.checkVisibility() && (item.ariaLabel ?? (item.labels?.[0]?.querySelector("span") ?? item.labels?.[0] ?? item).textContent).trim() === ${JSON.stringify(name)})`;
       for (let tries = 0; tries < 40 && !(await run(`!!${find}`)); tries++) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }

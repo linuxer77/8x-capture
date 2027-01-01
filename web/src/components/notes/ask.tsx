@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { SparkleIcon } from "@phosphor-icons/react/ssr";
 import { useEffect, useRef, useState } from "react";
 import { Blank } from "@/components/blank";
 import { Button } from "@/components/button";
@@ -57,10 +57,10 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
   if (!signedIn) {
     return (
       <Blank
-        icon={Sparkles}
+        icon={SparkleIcon}
         title="Ask about this video"
         action={
-          <LinkButton variant="glass" href={withNext("/sign-in", pathname)}>
+          <LinkButton href={withNext("/sign-in", pathname)}>
             Sign in to ask
           </LinkButton>
         }
@@ -75,7 +75,7 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
       {!before.length && !asking && (
         <div className="-mx-5 -mt-5 flex flex-1 flex-col p-5 lg:min-h-60 lg:overflow-y-auto">
           <Blank
-            icon={Sparkles}
+            icon={SparkleIcon}
             title="Ask about this video"
             action={
               <ul className="grid gap-2">
@@ -146,7 +146,7 @@ export function Ask({ shareId, signedIn, onSeek }: AskProps) {
           className={`${area} py-2`}
         />
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button type="submit" variant="glass" aria-disabled={!!asking || !question.trim()}>
+          <Button type="submit" aria-disabled={!!asking || !question.trim()}>
             Ask
           </Button>
           <p className="min-w-0 flex-1 basis-52 text-small font-normal text-text-2">

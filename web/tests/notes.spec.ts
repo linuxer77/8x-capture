@@ -3,7 +3,8 @@ import { createServer, type Server } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
 import { somethingToRecord } from "./tools/chrome";
 import { makeSilentBug, makeVideo } from "./tools/recordings";
-import { shareRecording, signUp } from "./tools/share";
+import { openNotes, shareRecording, signUp } from "./tools/share";
+import { openSidebar } from "./tools/sidebar";
 
 /**
  * Stands in for the outside services. `./check` starts the API with these
@@ -71,7 +72,7 @@ test("Stop is enough: the link, transcript and handoff make themselves", async (
   await page.goto("/record");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.getByRole("switch", { name: /Share when I stop/ })).toBeChecked();
+  await expect(page.getByText("When you stop, you get a link.")).toBeVisible();
   const record = async () => {
     await page.getByRole("combobox", { name: "Microphone" }).click();
     await page.getByRole("option", { name: /fake/i }).first().click();
@@ -98,6 +99,7 @@ test("Stop is enough: the link, transcript and handoff make themselves", async (
   const plans = asked.plan.length;
   await record();
   await expect(page).toHaveURL(/\/v\//, { timeout: 40_000 });
+  await openNotes(page, "Handoff");
   await expect(page.getByRole("heading", { name: "Fix the total of an empty cart" })).toBeVisible({ timeout: 20_000 });
   expect(asked.plan).toHaveLength(plans + 1);
   await shot("done");
@@ -114,6 +116,7 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
 
   // An owner without a transcript starts there.
   await shot("nothing-yet");
+  await page.getByRole("tab", { name: "Transcript" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
   const second = page.getByRole("button", { name: /It should just say zero/ });
   await expect(second).toBeVisible({ timeout: 20_000 });
@@ -146,7 +149,7 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
   await expect.poll(caption).toBe("It should say zero.");
 
   // The dialog shows what will be sent, and nothing is sent before a yes.
-  await page.getByRole("tab", { name: "Handoff" }).click();
+  await openNotes(page, "Handoff");
   await page.getByRole("button", { name: "Create a plan" }).click();
   const dialog = page.getByRole("dialog");
   for (const text of ["Cart total", "It should say zero.", "NaN here"]) await expect(dialog).toContainText(text);
@@ -178,6 +181,7 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const other = await phone.newPage();
   await other.goto(path);
+  await openNotes(other, "Handoff");
   await expect(other.getByText("Fix the cart total.")).toBeVisible();
   await expect(other.getByRole("button", { name: /^(Edit|Remove|Create again)$/ })).toHaveCount(0);
   await shot("phone-plan", other);
@@ -191,6 +195,7 @@ test("a walkthrough becomes a transcript, captions and a handoff", async ({ page
 test("a video without speech sends nothing", async ({ page }) => {
   const before = asked.sound.length;
   await shareRecording(page, makeVideo(4, 1, "1280x720", "anullsrc=r=48000"), 4);
+  await page.getByRole("tab", { name: "Transcript" }).click();
   await page.getByRole("button", { name: "Make a transcript" }).click();
   await expect(page.getByText("No speech found in this video.")).toBeVisible({ timeout: 20_000 });
   expect(asked.sound).toHaveLength(before);
@@ -275,6 +280,7 @@ test("a silent video can be read: copied from, searched and asked about", async 
   await guest.context().close();
 
   // The owner has it read for search and AI.
+  await openNotes(page, "Handoff");
   await page.getByRole("button", { name: "Read the screen" }).click();
   const find = page.getByRole("textbox", { name: "Find in this video" });
   await find.fill("typeerror", { timeout: 40_000 });
@@ -287,12 +293,12 @@ test("a silent video can be read: copied from, searched and asked about", async 
   await expect(page.locator("[data-found]")).toHaveCount(0);
 
   // The plan's dialog shows it, and the question brings it along.
-  await page.getByRole("tab", { name: "Handoff" }).click();
+  await openNotes(page, "Handoff");
   await page.getByRole("button", { name: "Create a plan" }).click();
   await expect(page.getByRole("region", { name: "What will be sent" })).toContainText(sure);
   await shot("sending");
   await page.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("tab", { name: "Ask AI" }).click();
+  await openNotes(page, "Ask AI");
   await page.getByRole("textbox", { name: "Your question" }).fill("What broke?");
   await page.keyboard.press("Enter");
   await expect(page.getByText("The total of an empty cart.")).toBeVisible();
@@ -310,7 +316,7 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   const copied = () => page.evaluate(() => navigator.clipboard.readText());
   const path = await shareRecording(page, makeVideo(12, 1), 12);
-  await page.getByRole("tab", { name: "Ask AI" }).click();
+  await openNotes(page, "Ask AI");
   await shot("ask-first");
   await expect(page.getByRole("button", { name: "Read the screen" })).toBeVisible();
   await page.getByRole("button", { name: "Go to transcript" }).click();
@@ -324,7 +330,7 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await page.getByRole("button", { name: "Download .md" }).click();
   expect((await saving).suggestedFilename()).toMatch(/transcript\.md$/);
 
-  await page.getByRole("tab", { name: "Ask AI" }).click();
+  await openNotes(page, "Ask AI");
   await page.getByRole("textbox", { name: "Your question" }).fill("What’s wrong?");
   await page.keyboard.press("Enter");
   await expect(page.getByText("The total of an empty cart.")).toBeVisible();
@@ -333,10 +339,10 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   expect(asked.questions[0]).toContain("What’s wrong?");
   await shot("ask");
 
-  await page.goto("/workspaces");
+  await page.goto("/organizations");
   await shot("no-workspaces");
   await page.getByRole("textbox", { name: "Name" }).fill("Shop team");
-  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.getByRole("button", { name: "Create organization" }).click();
   await expect(page.getByRole("heading", { name: "Shop team" })).toBeVisible();
   await page.getByRole("button", { name: "Copy invite link" }).click();
   await expect.poll(copied).toContain("/join/");
@@ -344,12 +350,13 @@ test("a team watches a private video, asks about it, and lets an agent read it",
 
   await page.goto("/library");
   await page.getByRole("button", { name: /^More for/ }).first().click();
-  await page.getByRole("menuitem", { name: "Add to workspace" }).click();
-  await expect(page.getByRole("combobox", { name: "Workspace" })).toContainText("Shop team");
+  await page.getByRole("menuitem", { name: "Add to organization" }).click();
+  await expect(page.getByRole("combobox", { name: "Organization" })).toContainText("Shop team");
   await shot("choose");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("In a workspace")).toBeVisible();
+  await expect(page.getByText("In an organization")).toBeVisible();
   await page.goto(path);
+  await page.getByRole("button", { name: "Sharing" }).click();
   await page.getByRole("combobox", { name: "Who can watch" }).click();
   await page.getByRole("option", { name: "Only you" }).click();
 
@@ -358,17 +365,17 @@ test("a team watches a private video, asks about it, and lets an agent read it",
   await other.goto(path);
   await expect(video(other)).toHaveCount(0);
   await signUp(other, new URL(invite).pathname);
-  await expect(other.getByRole("button", { name: "Join workspace" })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Join organization" })).toBeVisible();
   await shot("join", other);
-  await other.getByRole("button", { name: "Join workspace" }).click();
-  await expect(other.getByRole("heading", { name: "Members" })).toBeVisible();
+  await other.getByRole("button", { name: "Join organization" }).click();
+  await expect(other.getByRole("tab", { name: /People/ })).toBeVisible();
   await shot("workspace", other);
   await other.goto(path);
   await expect(video(other)).toBeVisible();
 
   // A key an agent can use, until it's removed.
   await page.goto("/account");
-  await page.getByRole("link", { name: "Open MCP" }).click();
+  await (await openSidebar(page)).getByRole("link", { name: "MCP" }).click();
   await page.getByRole("textbox", { name: "Key name" }).fill("Laptop");
   await page.getByRole("button", { name: "Create key" }).click();
   await page.getByRole("button", { name: "Copy key" }).click();
