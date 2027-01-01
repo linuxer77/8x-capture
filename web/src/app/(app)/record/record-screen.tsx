@@ -15,6 +15,7 @@ import { canKeepFiles, minutesOfSpace } from "@/lib/recorder/store";
 import { useDevice } from "@/lib/recorder/use-device";
 import { type Live, RecordingState, Sound } from "@/components/recording-controls";
 import { DeviceControl, DeviceMessage } from "./device-control";
+import { Stage } from "./stage";
 import { emptyDraft, forIssue, NewIssue, type Target, UseVideo } from "./report";
 
 const noChange = () => () => {};
@@ -282,32 +283,24 @@ const surfaceNames = { tab: "a tab", window: "a window", screen: "your whole scr
 
 function Recording({ live }: { live: Live }) {
   const saving = live.phase === "saving";
-  const time = clock(live.elapsedMs);
-
   return (
-    <div className="m-auto flex w-full max-w-[27.5rem] flex-col items-center text-center">
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center gap-4">
       <h1 className="sr-only">Recording {surfaceNames[live.surface]}</h1>
-      <RecordingState live={live} />
-      <p className="mt-4 font-mono text-[4rem] leading-none font-medium tracking-[-0.04em] tabular-nums" role="timer">
-        {time}
-      </p>
-      <div className="mt-6 flex h-5 items-center">
+      <div className="flex min-h-8 items-center gap-4">
+        <RecordingState live={live} />
+        <p className="font-mono text-title-2 tabular-nums" role="timer">
+          {clock(live.elapsedMs)}
+        </p>
         <Sound live={live} />
       </div>
-      <p className="mt-8 max-w-[42ch] text-text-2" role="status">
+      {!saving && <Stage live={live} />}
+      <p className="max-w-[60ch] text-center text-small text-text-2" role="status">
         {saving
           ? "Keep this tab open for a moment."
           : live.elapsedMs >= WARN_MS
             ? `This recording stops by itself at ${clock(LIMIT_MS)}. Everything is kept.`
-            : live.surface === "screen"
-              ? "You’re sharing your whole screen, so the controls appear in the recording too."
-              : `You’re recording ${surfaceNames[live.surface]}. It’s saved on this computer every second.`}
+            : `You’re recording ${surfaceNames[live.surface]}. It’s saved on this computer every second.`}
       </p>
-      {!saving && (
-        <p className="mt-3 max-w-[42ch] text-text-2">
-          Press B to mark a bug, C for a change, and D for a decision.
-        </p>
-      )}
     </div>
   );
 }

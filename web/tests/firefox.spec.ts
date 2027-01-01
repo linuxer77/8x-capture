@@ -75,7 +75,8 @@ test("Firefox records with a mic and camera, pauses, plays, seeks and shares", a
   await new Promise((resolve) => setTimeout(resolve, 3000));
   await tab.click("Resume");
   // The picture opens on the page here, and isn't empty.
-  await tab.click("Freeze and draw");
+  await tab.click("Show it live");
+  await tab.click("Draw");
   const still = "document.querySelector('[aria-label^=\"The frozen screen\"]')";
   await expect.poll(() => tab.run(`!!${still}`)).toBe(true);
   const colors = await tab.run<number>(

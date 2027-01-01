@@ -263,6 +263,15 @@ input:autofill {
 }
 
 /* Dark glass, lit from above, for what floats over the page. */
+/* In the middle of the page, not of the window. */
+@utility beside-sidebar {
+  @media (width >= 48rem) {
+    body:has([data-slot="sidebar"][data-state="expanded"]) & {
+      left: 15rem;
+    }
+  }
+}
+
 @utility floating {
   background: rgb(16 16 18 / 0.88);
   backdrop-filter: blur(20px) saturate(1.4);

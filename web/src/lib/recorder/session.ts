@@ -1,5 +1,6 @@
 import type { Bookmark, BookmarkLabel } from "@/lib/edits";
 import { type Board, makeBoard } from "./board";
+import { type Before, lookBack } from "./picture";
 import {
   type ForIssue,
   holdRecording,
@@ -46,6 +47,7 @@ let active:
       board: Board;
       /** The recorded screen, playing where nobody sees it. */
       watching: HTMLVideoElement;
+      before(): Before | undefined;
       stop(by: LocalRecording["endedBy"]): void;
     }
   | undefined;
@@ -74,6 +76,8 @@ export const recorder = {
   note: (id: string, note: string) => active?.note(id, note),
   board: () => active?.board,
   watching: () => active?.watching,
+  /** How the recorded screen looked before they came back to our page. */
+  before: () => active?.before(),
   stop: () => active?.stop("person"),
   reset: () => update(idle),
 };
@@ -272,7 +276,8 @@ async function record(screen: MediaStream, whenDone: WhenDone, mic?: MediaStream
     recording.edits = { bookmarks: [...bookmarks], ...board.edits() };
     if (session.phase === "recording" || session.phase === "paused") show(session.phase);
   };
-  const board = makeBoard(() => Math.round(elapsed()) / 1000, keepEdits);
+  const seconds = () => Math.round(elapsed()) / 1000;
+  const board = makeBoard(seconds, keepEdits);
   const show = (phase: "recording" | "paused" | "saving") =>
     update({
       phase,
@@ -368,6 +373,7 @@ async function record(screen: MediaStream, whenDone: WhenDone, mic?: MediaStream
     await saveRecording(recording).catch(() => {});
     unlock();
     active = undefined;
+    past?.end();
     watching.srcObject = null;
     closeControls();
     update({ phase: "done", id: recording.id });
@@ -379,6 +385,8 @@ async function record(screen: MediaStream, whenDone: WhenDone, mic?: MediaStream
   watching.muted = true;
   watching.srcObject = new MediaStream([picture]);
   void watching.play().catch(() => {});
+  // Only the whole screen can have our own page in it. Firefox doesn't always say what it is.
+  const past = surface === "screen" || surface === "unknown" ? lookBack(watching, seconds) : undefined;
 
   const ticker = setInterval(() => session.phase === "recording" && show("recording"), 250);
 
@@ -414,6 +422,7 @@ async function record(screen: MediaStream, whenDone: WhenDone, mic?: MediaStream
     },
     board,
     watching,
+    before: () => past?.get(),
     stop,
   };
 

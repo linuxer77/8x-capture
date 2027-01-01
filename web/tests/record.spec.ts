@@ -183,6 +183,97 @@ test("drawing while recording freezes the picture and keeps the sound", async ({
   expect(jump).toBeGreaterThan(8);
 });
 
+test("what's recorded is shown, and something in it can be hidden", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const { source } = await open(page);
+  await source.setContent(`<title>Something to record</title><body style="margin:0;background:#fff;font:700 80px sans-serif">
+    <p style="position:fixed;top:80px;left:60px;margin:0">KEY 48151623</p><p style="position:fixed;top:420px;left:60px;margin:0">Order list</p>
+    <p id="n" style="position:fixed;bottom:0;right:0;margin:0;font-size:20px"></p><script>let n = 0; setInterval(() => (document.getElementById("n").textContent = n++), 100)</script>`);
+  await signUp(page, "/record");
+  await choose(page).click();
+  const view = page.getByLabel("What’s being recorded");
+  await expect(page.getByRole("timer")).toHaveText("00:02", { timeout: 10_000 });
+  await expect.poll(() => view.evaluate((video: HTMLVideoElement) => video.videoWidth)).toBeGreaterThan(0);
+  const box = (await view.boundingBox())!;
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await page.mouse.move(box.x + 5, box.y + 0.06 * box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 0.75 * box.width, box.y + 0.34 * box.height, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator("[data-hidden]")).toHaveCount(1);
+  await page.waitForTimeout(400);
+  await info.attach("stage", { body: await page.screenshot(), contentType: "image/png" });
+  await page.waitForTimeout(1200);
+  await page.getByRole("group", { name: "Recording controls" }).getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
+  const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
+  const { url } = await (await page.request.get(`/api/v1/share/${path.slice(3)}`)).json();
+  const { texts } = readFrames(await (await page.request.get(url)).body(), 2);
+  // From the first picture on, also before it was hidden.
+  expect(texts.length).toBeGreaterThan(3);
+  for (const text of texts) {
+    expect(text).toContain("Order list");
+    expect(text).not.toMatch(/481|KEY/);
+  }
+});
+
+test("a recording of the whole screen shows how it looked before they came back", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    const real = MediaStreamTrack.prototype.getSettings;
+    MediaStreamTrack.prototype.getSettings = function () {
+      return { ...real.call(this), ...(this.kind === "video" && { displaySurface: "monitor" }) };
+    };
+  });
+  const { source } = await open(page);
+  const look = (word: string) =>
+    source.setContent(`<title>Something to record</title><body style="margin:0;background:#fff;font:700 120px sans-serif"><p>${word}</p><i id="n"></i><script>let n = 0; setInterval(() => (document.getElementById("n").textContent = n++), 100)</script>`);
+  await look("WORKING");
+  await signUp(page, "/record");
+  await choose(page).click();
+  await expect(page.getByText("Go to what you want to show.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide", exact: true })).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.waitForTimeout(3300);
+  // Coming back changes the screen to our page.
+  await look("OURPAGE");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const still = page.getByRole("img", { name: "How your screen looked" });
+  await expect(still).toBeVisible();
+  // Nothing is done on this visit. It still isn't in the video.
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(still).toBeHidden();
+  await look("WORKING");
+  await page.waitForTimeout(2600);
+  await look("OURPAGE");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(still).toBeVisible();
+  await page.getByRole("button", { name: "Draw", exact: true }).click();
+  const box = (await page.getByRole("img", { name: "The frozen screen" }).boundingBox())!;
+  await page.mouse.move(box.x + 0.9 * box.width, box.y + 0.9 * box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 0.6 * box.width, box.y + 0.6 * box.height, { steps: 6 });
+  await page.mouse.up();
+  await info.attach("drawing", { body: await page.screenshot(), contentType: "image/png" });
+  await page.waitForTimeout(1500);
+  // They go back to work. The picture is held until our page is gone.
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await look("WORKING");
+  await page.waitForTimeout(2200);
+  await page.getByRole("group", { name: "Recording controls" }).getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await expect(page.getByText("Your video is ready")).toBeVisible({ timeout: 40_000 });
+  const path = (await page.getByRole("link", { name: "Open" }).getAttribute("href"))!;
+  const { url } = await (await page.request.get(`/api/v1/share/${path.slice(3)}`)).json();
+  const file = await (await page.request.get(url)).body();
+  const red = redness(file, 2).map((share) => (share > 0.001 ? "r" : "-")).join("");
+  console.log("arrow:", red);
+  expect(red).toMatch(/^-+r{2,}-+$/);
+  expect(readFrames(file, 4).texts.join(" ")).not.toContain("OURPAGE");
+});
+
 test("closing what's being recorded keeps the recording", async ({ page }) => {
   const { source } = await open(page);
   await choose(page).click();

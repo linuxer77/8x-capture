@@ -190,6 +190,7 @@ One shared component for the player and the editor. In the editor it's directly 
 ### Editor masks
 
 - **Paused:** the text in the picture gets a thin outline and can be tapped. The picture stays as it is.
+- **The recording page shows what's recorded**, as large as fits, with Hide and Draw under it (`H` and `P`). A tab or window is live. The whole screen has our page in it, so that shows how it looked just before they came back, and the shared video holds the same picture until they leave.
 - **Draw while recording:** the pencil in the controls freezes the picture and the small window grows to show it, with pen, arrow, box, three colours, undo and Done. `Esc` is Done too. Where the desktop keeps that window small, the picture opens in our tab. The voice goes on, and the shared video holds the same picture meanwhile.
 - **Copy text:** the picture goes dark except for its text, which gets a thin white outline. A bar at the bottom says what to do and what was copied. On a phone the bar is under the picture.
 - **Hide:** the real blur or box in the preview, with a thin white outline while selected.

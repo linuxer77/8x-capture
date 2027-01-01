@@ -34,7 +34,9 @@ The detailed plan is in [ROADMAP.md](ROADMAP.md).
 - [ ] Record a window and a whole screen (built, needs a person to choose one)
 - [x] A one-line bar with the controls, at the bottom of the page. In Chrome it's also a small window above other apps. Firefox opens no window unless you ask
 - [x] Draw while recording, on a frozen picture. Your voice goes on, and the shared video holds the picture until you're done
-- [x] Hiding is in the editor, not while recording
+- [x] See what's being recorded, on our page. Hide and draw right on it, without another window. What's hidden is hidden from the first picture of the shared video
+- [x] When the whole screen is recorded, our page stays out of the shared video while it shows that picture
+- [ ] That picture tried by a person with a real whole screen
 - [x] Private windows in Firefox and Zen can record but not keep files. The page says so before recording, and a recording made anyway can be saved
 - [ ] Drawing tried by a person while recording the whole screen
 - [x] A note on a bug, change or decision, right after marking it

@@ -156,7 +156,7 @@ function Controls({ live, target, keys = true }: ControlsProps) {
   }, [target, keys]);
 
   const place = onPage
-    ? "pointer-events-none fixed inset-x-0 bottom-0 z-40 max-sm:bottom-16"
+    ? "beside-sidebar pointer-events-none fixed inset-x-0 bottom-0 z-40 max-sm:bottom-16"
     : "contents";
   if (frozen && !saving) {
     const surface = (
@@ -216,7 +216,8 @@ function Controls({ live, target, keys = true }: ControlsProps) {
                 <BookmarkMark label={label} />
               </DockButton>
             ))}
-            {freezing === "failed" ? (
+            {/* The recording page has its own, with the picture. */}
+            {onPage && keys ? null : freezing === "failed" ? (
               <span role="alert" className="px-1 text-small text-warning">
                 Couldn’t freeze
               </span>

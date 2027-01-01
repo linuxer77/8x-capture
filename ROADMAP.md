@@ -344,7 +344,10 @@ Covers P1-9.
 - [x] Freeze the picture from the controls, draw on it, and carry on. Tested in Chrome and Firefox
 - [ ] Tried by a person on a recording of the whole screen
 
-Hiding while recording was built, then removed on 1 January 2027: it needed watching a second window. It's in the editor.
+- [x] The recording page shows what's recorded, to hide and draw on. Tested in Chrome, and drawing in Firefox
+- [ ] Tried with a real whole screen
+
+An earlier version of hiding was removed on 1 January 2027 because it needed a second window. This one is on our own page.
 
 ### Live masks
 Covers the rest of P2-4. Starts with an experiment. If it finds private details by itself, that has to happen on the user's computer: our server would need the screen before anything is hidden.

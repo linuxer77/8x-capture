@@ -149,7 +149,7 @@ Sign in with GitHub, or with email and password.
 - **AC5** Works with our tab in the background for at least 10 minutes.
 - **AC6** Audio and video stay within 100 ms of each other after 10 minutes.
 - **AC7** A small bar has pause, stop and bookmarks. It's at the bottom of our page, and in Chrome and Edge also in a window of one line above other apps. Firefox opens that window only when asked.
-- **AC8** Drawing while recording freezes the picture while the sound goes on. Hiding happens in the editor. Both are edits, so the original stays clean. A drawing made in the editor shows for 4 seconds unless changed.
+- **AC8** Drawing while recording freezes the picture while the sound goes on. Something hidden while recording is hidden from the start of the video, unless it's shown again. Both are edits, so the original stays clean. A drawing made in the editor shows for 4 seconds unless changed.
 
 **Limits:** 30 minutes per recording, with a warning at 25. Up to 1080p at 30 frames per second.
 
@@ -368,7 +368,7 @@ Turns a walkthrough into: goal, ordered steps, acceptance checks, and open quest
 
 ### P2-4. Live masks while recording
 
-**Built by hand, then removed:** covering the screen from the recording controls. Hiding after recording does the same with less to watch.
+**Built by hand:** hiding a spot in the picture on the recording page. An earlier version that covered the screen from the small controls was removed, because it needed a second window.
 
 **Later:** an area that is never written to disk, and hiding that finds things by itself. Both need live processing that keeps working in a background tab, so they start with an experiment.
 
@@ -448,5 +448,5 @@ One run on the live site, from a clean browser profile:
 | 3 | Can viewers comment without an account? | Yes, with a name. Can still change |
 | 4 | Can viewers download by default? | No, the owner turns it on. Can still change |
 | 5 | Free limits | As listed in section 7. Can still change |
-| 6 | Hide and draw while recording? | Draw, yes: on a frozen picture, from the controls. Hide, no: it needed watching a second window, so it's in the editor |
+| 6 | Hide and draw while recording? | Yes, on the picture on the recording page. Drawing also works from the small controls |
 | 7 | Call them repositories? | **Projects.** They hold no code, so "repository" would promise something else |
